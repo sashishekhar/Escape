@@ -1,0 +1,268 @@
+import { weekday, type ISODate } from "./dates";
+import {
+  COMMUTE_MINUTES,
+  DSA_REVIEW_SHARE,
+  FLASHCARD_CAP,
+  MAX_OPEN_FOLLOWUPS,
+  WEEKDAY_DESK,
+  phaseFor,
+  programDay,
+  programWeek,
+  type Phase,
+} from "./program";
+import type { ItemStatus, Mode, Track } from "./types";
+
+export interface QueueItem {
+  id: string;
+  track: Track;
+  kind: string;
+  mode: Mode;
+  estMinutes: number;
+  order: number;
+  status: ItemStatus;
+  completedOn: ISODate | null;
+  availableOn: ISODate | null;
+  afterId: string | null;
+}
+
+export interface QueueReview {
+  id: string;
+  itemId: string;
+  track: Track;
+  mode: Mode;
+  estMinutes: number;
+  dueOn: ISODate;
+  status: "PENDING" | "DONE";
+  completedOn: ISODate | null;
+}
+
+export interface Entry {
+  type: "item" | "review";
+  id: string;
+  estMinutes: number;
+  done: boolean;
+}
+
+export interface StaticBlock {
+  title: string;
+  url?: string;
+  note?: string;
+}
+
+export interface Section {
+  key: string;
+  title: string;
+  budget: number;
+  entries: Entry[];
+  block?: StaticBlock;
+}
+
+export interface Today {
+  date: ISODate;
+  day: number;
+  week: number;
+  phase: Phase;
+  dayType: "WEEKDAY" | "SUNDAY";
+  lowEnergy: boolean;
+  commute: Section[];
+  desk: Section[];
+}
+
+const CONTEST: StaticBlock = {
+  title: "LeetCode Weekly Contest (08:00 IST)",
+  url: "https://leetcode.com/contest/",
+  note: "Live and timed. Upsolve in the next block.",
+};
+const RETRO: StaticBlock = {
+  title: "Weekly retro",
+  note: "Check Progress, pick next week's weak patterns, reorder backlogs.",
+};
+const FREE_LISTENING: StaticBlock = {
+  title: "Free listening: mock interviews",
+  url: "https://www.youtube.com/results?search_query=software+engineer+mock+interview",
+  note: "Nothing new is unlocked yet. Watch a mock interview and note how candidates structure answers.",
+};
+
+/** Builds today's commute + desk lists from the backlogs (Features §2). Pure: no I/O. */
+export function buildToday(args: {
+  date: ISODate;
+  startDate: ISODate;
+  items: QueueItem[];
+  reviews: QueueReview[];
+  lowEnergy?: boolean;
+}): Today {
+  const { date, startDate, items, reviews, lowEnergy = false } = args;
+  const week = programWeek(date, startDate);
+  const phase = phaseFor(week);
+  const isSunday = weekday(date) === 0;
+  const scale = (minutes: number) => (lowEnergy ? Math.round(minutes / 2) : minutes);
+
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const used = new Set<string>();
+
+  const doneToday = (i: QueueItem) => i.status === "DONE" && i.completedOn === date;
+  const available = (i: QueueItem) => {
+    if (i.status !== "TODO") return false;
+    if (i.availableOn && i.availableOn > date) return false;
+    if (!i.afterId) return true;
+    const parent = byId.get(i.afterId);
+    // A follow-up unlocks the day after its parent, so recall happens on a fresh day
+    return !parent || (parent.status === "DONE" && !!parent.completedOn && parent.completedOn < date);
+  };
+
+  // Follow-ups (recall / implement) waiting per track gate how far ahead videos may run
+  const openFollowups = (track: Track) => items.filter((i) => i.track === track && i.afterId && available(i)).length;
+  const watchBlocked = (track: Track) => {
+    const max = MAX_OPEN_FOLLOWUPS[track as "HLD" | "LLD"];
+    return max !== undefined && openFollowups(track) >= max;
+  };
+
+  const candidates = (filter: (i: QueueItem) => boolean) => {
+    const list = items.filter((i) => filter(i) && !used.has(i.id));
+    const sorted = (xs: QueueItem[]) => xs.sort((a, b) => a.order - b.order);
+    return [...sorted(list.filter(doneToday)), ...sorted(list.filter(available))];
+  };
+
+  const reviewCandidates = (filter: (r: QueueReview) => boolean) => {
+    const list = reviews.filter((r) => filter(r) && !used.has(r.id));
+    const today = list.filter((r) => r.status === "DONE" && r.completedOn === date);
+    const due = list
+      .filter((r) => r.status === "PENDING" && r.dueOn <= date)
+      .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+    return [...today, ...due];
+  };
+
+  /**
+   * Reviews first (up to reviewCap), then items in order until the budget is full.
+   * An empty section still takes its first item when it's at most 2× the budget,
+   * so long items aren't starved; larger ones wait for Sunday.
+   */
+  const fill = (
+    budget: number,
+    itemList: QueueItem[],
+    reviewList: QueueReview[] = [],
+    reviewCap = 0
+  ): Entry[] => {
+    const entries: Entry[] = [];
+    let spent = 0;
+    for (const r of reviewList) {
+      if (spent + r.estMinutes > reviewCap) continue;
+      entries.push({ type: "review", id: r.id, estMinutes: r.estMinutes, done: r.status === "DONE" });
+      spent += r.estMinutes;
+    }
+    for (const i of itemList) {
+      if (spent + i.estMinutes <= budget) {
+        entries.push({ type: "item", id: i.id, estMinutes: i.estMinutes, done: i.status === "DONE" });
+        spent += i.estMinutes;
+        continue;
+      }
+      if (entries.length === 0 && budget > 0 && i.estMinutes <= budget * 2) {
+        entries.push({ type: "item", id: i.id, estMinutes: i.estMinutes, done: i.status === "DONE" });
+      }
+      break;
+    }
+    entries.forEach((e) => used.add(e.id));
+    return entries;
+  };
+
+  const section = (key: string, title: string, budget: number, entries: Entry[], block?: StaticBlock): Section => ({
+    key,
+    title,
+    budget,
+    entries,
+    block,
+  });
+
+  const deskOf = (track: Track) => (i: QueueItem) => i.track === track && i.mode === "DESK";
+  const deskReviewsOf = (...tracks: Track[]) => (r: QueueReview) => r.mode === "DESK" && tracks.includes(r.track);
+
+  const base = { date, day: programDay(date, startDate), week, phase, lowEnergy };
+
+  if (isSunday) {
+    // Fill the other blocks first; whatever they leave unused goes to DSA
+    const lld = fill(scale(120), candidates(deskOf("LLD")), reviewCandidates(deskReviewsOf("LLD")), scale(30));
+    const hld = fill(scale(90), candidates(deskOf("HLD")));
+    const webdev = fill(scale(90), candidates(deskOf("WEBDEV")));
+    const career = fill(scale(60), candidates(deskOf("CAREER")));
+    const spare = unused(scale(120), lld) + unused(scale(90), hld) + unused(scale(90), webdev) + unused(scale(60), career);
+    const upsolveBudget = scale(60) + spare;
+    const upsolve = fill(upsolveBudget, candidates(deskOf("DSA")), reviewCandidates(deskReviewsOf("DSA")), scale(60));
+    const catchUp = fill(0, [], reviewCandidates(() => true), scale(60));
+
+    const desk: Section[] = [
+      section("contest", "Contest", 90, [], CONTEST),
+      section("upsolve", "Upsolve + DSA", upsolveBudget, upsolve),
+      section("lld", "LLD machine coding", scale(120), lld),
+      section("hld", "HLD mock design", scale(90), hld),
+      section("webdev", "WebDev", scale(90), webdev),
+      section("reviews", "Review catch-up", scale(60), catchUp),
+      section("career", "Career", scale(60), career),
+      section("retro", "Retro", 30, [], RETRO),
+    ];
+    return { ...base, dayType: "SUNDAY", commute: [], desk: dropEmpty(desk) };
+  }
+
+  // Weekday: commute (mobile) first
+  const commuteBudget = scale(COMMUTE_MINUTES);
+  const flashcards = fill(0, [], reviewCandidates((r) => r.mode === "COMMUTE"), Math.min(FLASHCARD_CAP, commuteBudget));
+  const flashMinutes = sum(flashcards);
+  const watchable = roundRobin(
+    (["HLD", "WEBDEV", "LLD"] as Track[]).map((t) =>
+      candidates(
+        (i) => i.track === t && i.mode === "COMMUTE" && (doneToday(i) || i.kind !== "WATCH" || !watchBlocked(t))
+      )
+    )
+  );
+  const watching = fill(commuteBudget - flashMinutes, watchable);
+  const spare = commuteBudget - flashMinutes - sum(watching);
+  const commute = dropEmpty([
+    section("flashcards", "Review flashcards", Math.min(FLASHCARD_CAP, commuteBudget), flashcards),
+    section("watch", "Watch & learn", commuteBudget - flashMinutes, watching),
+    ...(spare >= 20 ? [section("free", "Free listening", spare, [], FREE_LISTENING)] : []),
+  ]);
+
+  // Desk (laptop). HLD leads Mon/Wed/Fri, LLD leads Tue/Thu/Sat.
+  const b = WEEKDAY_DESK[phase];
+  const hldFirst = [1, 3, 5].includes(weekday(date));
+  const sdTracks: Track[] = hldFirst ? ["HLD", "LLD"] : ["LLD", "HLD"];
+  const sdItems = [...candidates(deskOf(sdTracks[0])), ...candidates(deskOf(sdTracks[1]))];
+  const sdBudget = scale(b.SD);
+  const webdevBudget = scale(b.WEBDEV);
+  const careerBudget = scale(b.CAREER);
+
+  // Fill the smaller buckets first; DSA gets everything they don't use (or loses what they overflow)
+  const sd = fill(sdBudget, sdItems, reviewCandidates(deskReviewsOf("HLD", "LLD")), Math.round(sdBudget / 3));
+  const webdev = fill(webdevBudget, candidates(deskOf("WEBDEV")));
+  const career = fill(careerBudget, candidates(deskOf("CAREER")));
+  const deskTotal = scale(b.DSA + b.SD + b.WEBDEV + b.CAREER);
+  const dsaBudget = Math.max(0, deskTotal - sum(sd) - sum(webdev) - sum(career));
+  const dsa = fill(dsaBudget, candidates(deskOf("DSA")), reviewCandidates(deskReviewsOf("DSA")), Math.round(dsaBudget * DSA_REVIEW_SHARE));
+
+  const desk = dropEmpty([
+    section("dsa", "DSA", dsaBudget, dsa),
+    section("sd", hldFirst ? "System Design: HLD day" : "System Design: LLD day", sdBudget, sd),
+    section("webdev", "WebDev", webdevBudget, webdev),
+    section("career", "Career", careerBudget, career),
+  ]);
+
+  return { ...base, dayType: "WEEKDAY", commute, desk };
+}
+
+function unused(budget: number, entries: Entry[]): number {
+  return Math.max(0, budget - sum(entries));
+}
+
+function sum(entries: Entry[]): number {
+  return entries.reduce((n, e) => n + e.estMinutes, 0);
+}
+
+function dropEmpty(sections: Section[]): Section[] {
+  return sections.filter((s) => s.block || s.entries.length > 0);
+}
+
+function roundRobin<T>(lists: T[][]): T[] {
+  const out: T[] = [];
+  const longest = Math.max(0, ...lists.map((l) => l.length));
+  for (let i = 0; i < longest; i++) for (const l of lists) if (i < l.length) out.push(l[i]);
+  return out;
+}

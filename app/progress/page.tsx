@@ -1,0 +1,137 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { ListSkeleton, MissingDb, PageShell } from "@/components/page-shell";
+import { CutButton } from "@/components/progress/cut-button";
+import { HudLabel, PixelBar, PixelTitle } from "@/components/retro";
+import { getProgress, type PatternStat, type TrackProgress } from "@/lib/data";
+import { todayIST } from "@/lib/dates";
+import { MIN_ACTIVE_DAYS } from "@/lib/projection";
+import { TRACK_STYLE, formatMinutes } from "@/lib/track-style";
+import { TRACK_LABEL } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+export default function ProgressPage() {
+  return (
+    <PageShell title="Stats" subtitle="Projected against 9 Dec">
+      <Suspense fallback={<ListSkeleton rows={5} />}>
+        <ProgressView />
+      </Suspense>
+    </PageShell>
+  );
+}
+
+const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+
+async function ProgressView() {
+  await connection();
+  if (!process.env.DATABASE_URL) return <MissingDb />;
+  const { tracks, patterns, totals } = await getProgress(todayIST());
+
+  return (
+    <div className="space-y-10">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          ["Time played", formatMinutes(totals.minutes)],
+          ["Days active", String(totals.activeDays)],
+          ["Quests", String(totals.attempts - totals.reviewsDone)],
+          ["Rematches", String(totals.reviewsDone)],
+        ].map(([label, value]) => (
+          <div key={label} className="pixel-box space-y-2 bg-panel p-3">
+            <dt>
+              <HudLabel>{label}</HudLabel>
+            </dt>
+            <dd className="font-pixel text-[15px] text-coin">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <section className="space-y-3">
+        <PixelTitle as="h2">▸ Tracks</PixelTitle>
+        {tracks.map((t) => (
+          <TrackRow key={t.track} t={t} />
+        ))}
+      </section>
+
+      <PatternTable patterns={patterns} />
+    </div>
+  );
+}
+
+function TrackRow({ t }: { t: TrackProgress }) {
+  const p = t.projection;
+  const status =
+    p.status === "DONE"
+      ? "★ All core quests cleared"
+      : p.status === "NOT_ENOUGH_DATA"
+        ? `Projection after ${MIN_ACTIVE_DAYS} days of logs`
+        : p.status === "ON_TRACK"
+          ? `On track · finishes ~${fmtDate(p.finishOn!)}`
+          : `~${p.daysLate} days past 9 Dec at ${Math.round(p.pace)} min/day`;
+
+  return (
+    <div className="pixel-box space-y-2.5 bg-panel p-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className={cn("font-pixel text-[11px] uppercase", TRACK_STYLE[t.track].text)}>{TRACK_LABEL[t.track]}</span>
+        <HudLabel>
+          {t.coreDone}/{t.coreTotal}
+          {t.stretchOpen > 0 && ` · +${t.stretchOpen} bonus`}
+          {t.skipped > 0 && ` · ${t.skipped} cut`}
+        </HudLabel>
+      </div>
+      <PixelBar value={t.coreTotal ? t.coreDone / t.coreTotal : 0} fill={TRACK_STYLE[t.track].fill} label={`${TRACK_LABEL[t.track]} progress`} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Amber, never red: being behind is information, not an alarm (UiUx §1) */}
+        <p className={cn("text-base", p.status === "BEHIND" ? "text-rematch" : "text-dim")}>{status}</p>
+        {p.status === "BEHIND" && p.suggestedCut > 0 && <CutButton track={t.track} count={p.suggestedCut} />}
+      </div>
+    </div>
+  );
+}
+
+function PatternTable({ patterns }: { patterns: PatternStat[] }) {
+  const sorted = [...patterns].sort((a, b) => (a.cleanRate ?? 2) - (b.cleanRate ?? 2) || a.pattern.localeCompare(b.pattern));
+  return (
+    <section className="space-y-3">
+      <PixelTitle as="h2">▸ DSA skills · weakest first</PixelTitle>
+      <p className="text-sm text-dim">Clean = solved without hints on the first attempt. Move weak patterns up in the Backlog.</p>
+      <div className="pixel-box overflow-hidden bg-panel">
+        <table className="w-full text-base">
+          <thead className="border-b-2 border-black bg-panel-2 text-left">
+            <tr>
+              <th className="px-3 py-2.5"><HudLabel>Pattern</HudLabel></th>
+              <th className="px-3 py-2.5 text-right"><HudLabel>Done</HudLabel></th>
+              <th className="px-3 py-2.5"><HudLabel>Clean</HudLabel></th>
+              <th className="hidden px-3 py-2.5 text-right sm:table-cell"><HudLabel>Avg</HudLabel></th>
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((s) => (
+              <tr key={s.pattern} className="border-t-2 border-ink">
+                <td className="px-3 py-2 text-foreground">{s.pattern}</td>
+                <td className="px-3 py-2 text-right tabular-nums text-dim">
+                  {s.done}/{s.total}
+                </td>
+                <td className="w-28 px-3 py-2 sm:w-40">
+                  {s.cleanRate === null ? (
+                    <span className="text-dim">–</span>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <PixelBar
+                        value={s.cleanRate}
+                        segments={5}
+                        fill={s.cleanRate < 0.5 ? "bg-rematch" : s.cleanRate >= 0.8 ? "bg-dsa" : "bg-coin"}
+                        className="flex-1"
+                      />
+                      <span className="w-10 text-right tabular-nums text-dim">{Math.round(s.cleanRate * 100)}%</span>
+                    </div>
+                  )}
+                </td>
+                <td className="hidden px-3 py-2 text-right tabular-nums text-dim sm:table-cell">{s.avgMinutes === null ? "–" : `${s.avgMinutes}m`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

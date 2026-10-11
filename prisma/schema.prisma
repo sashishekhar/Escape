@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Track {
+  DSA
+  HLD
+  LLD
+  WEBDEV
+  CAREER
+}
+
+enum Mode {
+  COMMUTE
+  DESK
+}
+
+enum Priority {
+  CORE
+  STRETCH
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum ItemStatus {
+  TODO
+  DONE
+  SKIPPED
+}
+
+enum Result {
+  CLEAN
+  HINTED
+  FAILED
+}
+
+enum ReviewStatus {
+  PENDING
+  DONE
+}
+
+model Item {
+  id          String      @id @default(cuid())
+  /// Stable seed key, e.g. "dsa:lru-cache" or "hld:consistent-hashing:recall"
+  key         String      @unique
+  track       Track
+  /// WATCH | RECALL | IMPLEMENT | CONCEPT | WALKTHROUGH | HANDS_ON | MOCK_WATCH | PROBLEM | TASK
+  kind        String
+  title       String
+  url         String?
+  pattern     String?
+  difficulty  Difficulty?
+  mode        Mode
+  estMinutes  Int
+  priority    Priority    @default(CORE)
+  order       Int
+  diagnostic  Boolean     @default(false)
+  /// Guidance shown on the card (e.g. walkthrough template)
+  hint        String?
+  status      ItemStatus  @default(TODO)
+  /// IST calendar date the item was completed
+  completedOn DateTime?   @db.Date
+  /// Hidden from Today before this IST date (e.g. applications from week 3)
+  availableOn DateTime?   @db.Date
+  /// Item only becomes available the day after this one is done
+  afterId     String?
+  after       Item?       @relation("ItemDependency", fields: [afterId], references: [id], onDelete: SetNull)
+  dependents  Item[]      @relation("ItemDependency")
+  attempts    Attempt[]
+  reviews     Review[]
+  createdAt   DateTime    @default(now())
+
+  @@index([track, status, order])
+}
+
+model Attempt {
+  id         String   @id @default(cuid())
+  itemId     String
+  item       Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  reviewId   String?
+  review     Review?  @relation(fields: [reviewId], references: [id], onDelete: SetNull)
+  /// IST calendar date of the attempt
+  doneOn     DateTime @db.Date
+  result     Result
+  minutes    Int
+  confidence Int
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@index([doneOn])
+}
+
+model Review {
+  id          String       @id @default(cuid())
+  itemId      String
+  item        Item         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  mode        Mode
+  estMinutes  Int
+  dueOn       DateTime     @db.Date
+  /// Days between reviews, e.g. [3, 7, 15] = due +3, +10, +25; `step` indexes into it
+  gaps        Int[]
+  step        Int          @default(0)
+  status      ReviewStatus @default(PENDING)
+  completedOn DateTime?    @db.Date
+  attempts    Attempt[]
+  createdAt   DateTime     @default(now())
+
+  @@index([status, dueOn])
+}
+
+model Setting {
+  id             Int      @id @default(1)
+  startDate      DateTime @db.Date
+  /// IST dates (YYYY-MM-DD) where low-energy mode is on
+  lowEnergyDates String[]
+}

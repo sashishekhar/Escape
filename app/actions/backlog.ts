@@ -1,0 +1,136 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import type { ActionResult } from "@/lib/action";
+import { todayIST } from "@/lib/dates";
+import { prisma } from "@/lib/prisma";
+import { hasSession } from "@/lib/session";
+import { logAttempt } from "./log";
+
+const TRACKS = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"] as const;
+
+async function run(fn: () => Promise<void>, fallback: string): Promise<ActionResult> {
+  if (!(await hasSession())) return { success: false, error: "Session expired. Log in again." };
+  try {
+    await fn();
+    revalidatePath("/", "layout");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : fallback };
+  }
+}
+
+/** Skips (scope cut) or restores a single item. */
+export async function setSkipped(itemId: string, skipped: boolean): Promise<ActionResult> {
+  return run(async () => {
+    const item = await prisma.item.findUniqueOrThrow({ where: { id: itemId } });
+    if (item.status === "DONE") throw new Error("Finished items can't be skipped");
+    await prisma.item.update({ where: { id: itemId }, data: { status: skipped ? "SKIPPED" : "TODO" } });
+  }, "Could not update item");
+}
+
+export async function setPriority(itemId: string, priority: "CORE" | "STRETCH"): Promise<ActionResult> {
+  return run(async () => {
+    await prisma.item.update({ where: { id: itemId }, data: { priority } });
+  }, "Could not update priority");
+}
+
+/** Skips the last `count` open STRETCH items of a track (the one-click cut on Progress). */
+export async function cutStretch(track: (typeof TRACKS)[number], count: number): Promise<ActionResult> {
+  return run(async () => {
+    const items = await prisma.item.findMany({
+      where: { track, priority: "STRETCH", status: "TODO" },
+      orderBy: { order: "desc" },
+      take: count,
+      select: { id: true },
+    });
+    await prisma.item.updateMany({ where: { id: { in: items.map((i) => i.id) } }, data: { status: "SKIPPED" } });
+  }, "Could not cut items");
+}
+
+/**
+ * Moves an item one step up/down among the open items of its track, or straight to the front.
+ * Follow-ups (recall/implement) move with nothing else; they still wait for their parent.
+ */
+export async function moveItem(itemId: string, direction: "up" | "down" | "top"): Promise<ActionResult> {
+  return run(async () => {
+    const item = await prisma.item.findUniqueOrThrow({ where: { id: itemId } });
+    const open = await prisma.item.findMany({
+      where: { track: item.track, status: "TODO" },
+      orderBy: { order: "asc" },
+      select: { id: true, order: true },
+    });
+    const idx = open.findIndex((i) => i.id === itemId);
+    if (idx < 0) throw new Error("Only open items can be reordered");
+
+    if (direction === "top") {
+      if (idx === 0) return;
+      await prisma.item.update({ where: { id: itemId }, data: { order: open[0].order - 10 } });
+      return;
+    }
+    const other = open[direction === "up" ? idx - 1 : idx + 1];
+    if (!other) return;
+    await prisma.$transaction([
+      prisma.item.update({ where: { id: itemId }, data: { order: other.order } }),
+      prisma.item.update({ where: { id: other.id }, data: { order: item.order } }),
+    ]);
+  }, "Could not move item");
+}
+
+const addSchema = z.object({
+  track: z.enum(TRACKS),
+  title: z.string().trim().min(2).max(200),
+  url: z.union([z.url(), z.literal("")]).optional(),
+  pattern: z.string().trim().max(60).optional(),
+  difficulty: z.enum(["EASY", "MEDIUM", "HARD"]).optional(),
+  mode: z.enum(["COMMUTE", "DESK"]),
+  estMinutes: z.number().int().min(3).max(300),
+  priority: z.enum(["CORE", "STRETCH"]),
+  next: z.boolean(),
+});
+
+export type AddItemInput = z.infer<typeof addSchema>;
+
+/** Adds a custom item at the end of its backlog, or at the front when `next` is set. */
+export async function addItem(input: AddItemInput): Promise<ActionResult> {
+  const parsed = addSchema.safeParse(input);
+  if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
+  const { next, url, pattern, difficulty, ...data } = parsed.data;
+  return run(async () => {
+    const edge = await prisma.item.aggregate({ where: { track: data.track }, _min: { order: true }, _max: { order: true } });
+    const order = next ? (edge._min.order ?? 0) - 10 : (edge._max.order ?? 0) + 10;
+    await prisma.item.create({
+      data: {
+        ...data,
+        key: `custom:${crypto.randomUUID()}`,
+        kind: data.track === "DSA" ? "PROBLEM" : data.track === "CAREER" ? "TASK" : data.mode === "COMMUTE" ? "CONCEPT" : "HANDS_ON",
+        url: url || null,
+        pattern: pattern || null,
+        difficulty: data.track === "DSA" ? (difficulty ?? "MEDIUM") : null,
+        order,
+      },
+    });
+  }, "Could not add item");
+}
+
+export async function setLowEnergy(on: boolean): Promise<ActionResult> {
+  return run(async () => {
+    const date = todayIST();
+    const setting = await prisma.setting.findUniqueOrThrow({ where: { id: 1 } });
+    const dates = new Set(setting.lowEnergyDates);
+    if (on) dates.add(date);
+    else dates.delete(date);
+    await prisma.setting.update({ where: { id: 1 }, data: { lowEnergyDates: [...dates] } });
+  }, "Could not update");
+}
+
+/** Flashcard shortcut: "Got it" counts as a clean, confident review; "Shaky" restarts the plan. */
+export async function logFlashcard(reviewId: string, gotIt: boolean) {
+  return logAttempt({
+    reviewId,
+    result: gotIt ? "CLEAN" : "HINTED",
+    confidence: gotIt ? 4 : 2,
+    minutes: 3,
+  });
+}

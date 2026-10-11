@@ -1,0 +1,19 @@
+[
+  { "title": "OOP & SOLID refresh (in C++)", "kind": "CONCEPT", "query": "SOLID principles low level design", "priority": "CORE" },
+  { "title": "Patterns: Strategy, Factory, Singleton", "kind": "CONCEPT", "query": "strategy factory singleton design pattern low level design", "priority": "CORE" },
+  { "title": "Patterns: Observer, State, Decorator, Builder", "kind": "CONCEPT", "query": "observer state decorator builder design pattern", "priority": "CORE" },
+  { "title": "UML class diagrams & machine coding round approach", "kind": "CONCEPT", "query": "machine coding round how to approach low level design interview", "priority": "CORE" },
+
+  { "title": "Parking Lot", "kind": "PROBLEM", "query": "parking lot low level design", "priority": "CORE" },
+  { "title": "Splitwise", "kind": "PROBLEM", "query": "splitwise low level design", "priority": "CORE" },
+  { "title": "BookMyShow", "kind": "PROBLEM", "query": "bookmyshow low level design", "priority": "CORE" },
+  { "title": "Snake & Ladder / Tic-Tac-Toe", "kind": "PROBLEM", "query": "snake and ladder low level design", "priority": "CORE" },
+  { "title": "Elevator system", "kind": "PROBLEM", "query": "elevator system low level design", "priority": "CORE" },
+  { "title": "Vending machine (State pattern)", "kind": "PROBLEM", "query": "vending machine low level design state pattern", "priority": "CORE" },
+  { "title": "Rate limiter (token bucket, sliding window)", "kind": "PROBLEM", "query": "rate limiter low level design token bucket", "priority": "CORE" },
+  { "title": "In-memory key-value cache with eviction", "kind": "PROBLEM", "query": "design cache low level design eviction policy", "priority": "CORE" },
+  { "title": "Pub-sub / message queue", "kind": "PROBLEM", "query": "pub sub message queue low level design", "priority": "CORE" },
+  { "title": "Logger framework (Chain of Responsibility)", "kind": "PROBLEM", "query": "logger low level design chain of responsibility", "priority": "STRETCH" },
+  { "title": "Food delivery / Zomato", "kind": "PROBLEM", "query": "food delivery app low level design", "priority": "STRETCH" },
+  { "title": "Library management system", "kind": "PROBLEM", "query": "library management system low level design", "priority": "STRETCH" }
+]

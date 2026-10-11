@@ -1,0 +1,24 @@
+[
+  { "title": "Project walkthrough #1: gymlog-ai", "kind": "WALKTHROUGH", "mode": "DESK", "estMinutes": 90, "priority": "CORE", "note": "Architecture diagram, hardest bug, 2 tradeoffs, what you'd change, how it scales. Record a 5-min explanation." },
+  { "title": "Project walkthrough #2: Vault--AI-Finance-App", "kind": "WALKTHROUGH", "mode": "DESK", "estMinutes": 90, "priority": "CORE", "note": "Same template as #1." },
+  { "title": "Project walkthrough #3: Network_SocialMedia", "kind": "WALKTHROUGH", "mode": "DESK", "estMinutes": 90, "priority": "STRETCH", "note": "Same template as #1." },
+  { "title": "Escape app README + architecture write-up", "kind": "WALKTHROUGH", "mode": "DESK", "estMinutes": 60, "priority": "CORE", "note": "This app is a portfolio piece: explain the queue algorithm." },
+
+  { "title": "JS: closures, scope, hoisting, this", "kind": "CONCEPT", "mode": "COMMUTE", "query": "namaste javascript closures scope hoisting", "priority": "CORE" },
+  { "title": "JS: event loop, promises, async/await", "kind": "CONCEPT", "mode": "COMMUTE", "query": "javascript event loop promises async await explained", "priority": "CORE" },
+  { "title": "JS: prototypes, debounce/throttle, polyfills", "kind": "CONCEPT", "mode": "COMMUTE", "query": "javascript interview polyfills debounce throttle", "priority": "CORE" },
+  { "title": "TS: generics, utility types, narrowing", "kind": "CONCEPT", "mode": "COMMUTE", "query": "typescript generics utility types narrowing", "priority": "CORE" },
+  { "title": "React: rendering, reconciliation, keys", "kind": "CONCEPT", "mode": "COMMUTE", "query": "react rendering reconciliation explained", "priority": "CORE" },
+  { "title": "React: hooks pitfalls, memo, useCallback, state management", "kind": "CONCEPT", "mode": "COMMUTE", "query": "react hooks interview useMemo useCallback pitfalls", "priority": "CORE" },
+  { "title": "Next.js: App Router, RSC vs client, caching & revalidation", "kind": "CONCEPT", "mode": "COMMUTE", "query": "next.js app router server components caching explained", "priority": "CORE" },
+  { "title": "Web: HTTP caching, CORS, cookies vs JWT auth", "kind": "CONCEPT", "mode": "COMMUTE", "query": "cors cookies vs jwt authentication explained", "priority": "CORE" },
+  { "title": "Web: security (XSS, CSRF) & performance (Core Web Vitals)", "kind": "CONCEPT", "mode": "COMMUTE", "query": "web security xss csrf core web vitals", "priority": "CORE" },
+  { "title": "Backend: REST design, SQL indexes, transactions, N+1", "kind": "CONCEPT", "mode": "COMMUTE", "query": "sql indexing transactions n+1 problem explained", "priority": "CORE" },
+
+  { "title": "Frontend machine coding: autocomplete with debounce", "kind": "HANDS_ON", "mode": "DESK", "estMinutes": 60, "priority": "CORE" },
+  { "title": "Frontend machine coding: infinite scroll + pagination", "kind": "HANDS_ON", "mode": "DESK", "estMinutes": 60, "priority": "STRETCH" },
+  { "title": "Take-home practice: 3-hour full-stack app", "kind": "HANDS_ON", "mode": "DESK", "estMinutes": 180, "priority": "CORE" },
+
+  { "title": "Watch a recorded mock interview (DSA)", "kind": "MOCK_WATCH", "mode": "COMMUTE", "query": "mock coding interview software engineer", "priority": "CORE" },
+  { "title": "Watch a recorded mock interview (system design)", "kind": "MOCK_WATCH", "mode": "COMMUTE", "query": "mock system design interview", "priority": "CORE" }
+]

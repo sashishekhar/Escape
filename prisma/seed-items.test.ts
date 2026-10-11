@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import { addDays, fromDbDate, type ISODate } from "../lib/dates";
+import { PROGRAM_START, PROGRAM_WEEKS } from "../lib/program";
+import { buildToday, type QueueItem, type QueueReview } from "../lib/queue";
+import { nextReview, planReviews, isReviewSuccess } from "../lib/review";
+import type { Result, Track } from "../lib/types";
+import { buildSeedItems } from "./seed-items";
+
+const seeds = buildSeedItems();
+
+describe("seed data", () => {
+  it("has unique keys", () => {
+    expect(new Set(seeds.map((s) => s.key)).size).toBe(seeds.length);
+  });
+
+  it("lists every parent before its follow-up", () => {
+    const seen = new Set<string>();
+    for (const s of seeds) {
+      if (s.afterKey) expect(seen.has(s.afterKey), s.key).toBe(true);
+      seen.add(s.key);
+    }
+  });
+
+  it("starts the DSA backlog with one diagnostic problem per pattern", () => {
+    const dsa = seeds.filter((s) => s.track === "DSA").sort((a, b) => a.order - b.order);
+    const diagnostics = dsa.filter((s) => s.diagnostic);
+    expect(dsa.slice(0, diagnostics.length).every((s) => s.diagnostic)).toBe(true);
+    expect(new Set(diagnostics.map((s) => s.pattern)).size).toBe(diagnostics.length);
+  });
+});
+
+/** Simulates a user who finishes everything Today shows, every day of the program. */
+function simulate() {
+  const items: (QueueItem & { priority: string })[] = seeds.map((s) => ({
+    id: s.key,
+    priority: s.priority ?? "CORE",
+    track: s.track as Track,
+    kind: s.kind,
+    mode: s.mode as QueueItem["mode"],
+    estMinutes: s.estMinutes,
+    order: s.order,
+    status: "TODO",
+    completedOn: null,
+    availableOn: s.availableOn ? fromDbDate(new Date(s.availableOn as Date)) : null,
+    afterId: s.afterKey ?? null,
+  }));
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const reviews: QueueReview[] = [];
+  const finished = new Map<Track, ISODate>();
+  const days: { date: ISODate; commute: number; desk: number }[] = [];
+  let n = 0;
+
+  for (let d = 0; d < PROGRAM_WEEKS * 7; d++) {
+    const date = addDays(PROGRAM_START, d);
+    const today = buildToday({ date, startDate: PROGRAM_START, items, reviews });
+    const mins = (part: "commute" | "desk") =>
+      today[part].flatMap((s) => s.entries).reduce((m, e) => m + e.estMinutes, 0);
+    days.push({ date, commute: mins("commute"), desk: mins("desk") });
+
+    for (const entry of [...today.commute, ...today.desk].flatMap((s) => s.entries)) {
+      // Every third attempt needs a hint, to exercise re-solves
+      const result: Result = ++n % 3 === 0 ? "HINTED" : "CLEAN";
+      if (entry.type === "item") {
+        const item = byId.get(entry.id)!;
+        Object.assign(item, { status: "DONE", completedOn: date });
+        const plan = planReviews({ track: item.track, kind: item.kind, result, confidence: 3, estMinutes: item.estMinutes });
+        if (plan) {
+          reviews.push({ id: `rv${n}`, itemId: item.id, track: item.track, mode: plan.mode, estMinutes: plan.estMinutes, dueOn: addDays(date, plan.gaps[0]), status: "PENDING", completedOn: null, ...{ gaps: plan.gaps, step: 0 } } as QueueReview);
+        }
+      } else {
+        const r = reviews.find((x) => x.id === entry.id)! as QueueReview & { gaps: number[]; step: number };
+        Object.assign(r, { status: "DONE", completedOn: date });
+        const next = nextReview(r.gaps, r.step, isReviewSuccess(result, 3), date);
+        if (next) reviews.push({ ...r, id: `rv${++n}`, status: "PENDING", completedOn: null, dueOn: next.dueOn, step: next.step } as QueueReview);
+      }
+    }
+    for (const t of ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"] as Track[]) {
+      if (!finished.has(t) && items.filter((i) => i.track === t && i.priority !== "STRETCH").every((i) => i.status === "DONE")) {
+        finished.set(t, date);
+      }
+    }
+  }
+  return { items, days, finished };
+}
+
+export function summarize() {
+  const sim = simulate();
+  const tracks = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"] as Track[];
+  return {
+    finished: Object.fromEntries(sim.finished),
+    done: Object.fromEntries(tracks.map((t) => {
+      const all = sim.items.filter((i) => i.track === t);
+      const core = all.filter((i) => i.priority !== "STRETCH");
+      return [t, `core ${core.filter((i) => i.status === "DONE").length}/${core.length}, all ${all.filter((i) => i.status === "DONE").length}/${all.length}`];
+    })),
+    avgDesk: Math.round(sim.days.reduce((n, d) => n + d.desk, 0) / sim.days.length),
+    avgCommute: Math.round(sim.days.reduce((n, d) => n + d.commute, 0) / sim.days.length),
+    weekly: Array.from({ length: 8 }, (_, w) => sim.days.slice(w * 7, w * 7 + 7).map((d) => `${d.commute}/${d.desk}`).join(" ")),
+  };
+}
+
+describe("8-week simulation on the real syllabus", () => {
+  const sim = simulate();
+
+  it("never plans more than the available time", () => {
+    for (const d of sim.days) {
+      expect(d.commute, d.date).toBeLessThanOrEqual(180);
+      expect(d.desk, d.date).toBeLessThanOrEqual(new Date(`${d.date}T00:00:00Z`).getUTCDay() === 0 ? 600 : 180);
+    }
+  });
+
+  it("starts day 1 with diagnostics and a commute video list", () => {
+    const t = buildToday({
+      date: PROGRAM_START,
+      startDate: PROGRAM_START,
+      items: buildSeedItems().map((s) => ({
+        id: s.key, track: s.track as Track, kind: s.kind, mode: s.mode as QueueItem["mode"], estMinutes: s.estMinutes,
+        order: s.order, status: "TODO", completedOn: null, availableOn: null, afterId: s.afterKey ?? null,
+      })),
+      reviews: [],
+    });
+    expect(t.desk.find((s) => s.key === "dsa")!.entries.length).toBeGreaterThanOrEqual(3);
+    expect(t.commute.find((s) => s.key === "watch")!.entries.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("uses most of the weekday desk time while backlogs last", () => {
+    const firstMonth = sim.days.slice(0, 28).filter((d) => d.commute > 0 || d.desk < 200);
+    const avg = firstMonth.reduce((n, d) => n + d.desk, 0) / firstMonth.length;
+    expect(avg).toBeGreaterThanOrEqual(160);
+  });
+
+  it("finishes every CORE item in DSA, HLD, LLD and WebDev within the 8 weeks", () => {
+    for (const t of ["DSA", "HLD", "LLD", "WEBDEV"] as Track[]) {
+      expect(sim.finished.get(t), t).toBeDefined();
+    }
+  });
+});
