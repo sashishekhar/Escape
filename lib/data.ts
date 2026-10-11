@@ -1,0 +1,243 @@
+import { addDays, fromDbDate, toDbDate, type ISODate } from "./dates";
+import { prisma } from "./prisma";
+import { PROGRAM_START, PROGRAM_WEEKS } from "./program";
+import { projectTrack, type Projection } from "./projection";
+import type { Result, Track } from "./types";
+
+export const TRACKS: Track[] = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"];
+
+// ---------- Review ----------
+
+export interface Flashcard {
+  reviewId: string;
+  title: string;
+  track: Track;
+  pattern: string | null;
+  url: string | null;
+  note: string | null;
+  step: number;
+  total: number;
+}
+
+export async function getReviewDeck(today: ISODate) {
+  const [due, upcoming] = await Promise.all([
+    prisma.review.findMany({
+      where: { status: "PENDING", dueOn: { lte: toDbDate(today) } },
+      orderBy: { dueOn: "asc" },
+      include: {
+        item: {
+          select: {
+            title: true,
+            track: true,
+            pattern: true,
+            url: true,
+            attempts: { where: { note: { not: null } }, orderBy: { createdAt: "desc" }, take: 1, select: { note: true } },
+          },
+        },
+      },
+    }),
+    prisma.review.groupBy({
+      by: ["dueOn"],
+      where: { status: "PENDING", dueOn: { gt: toDbDate(today), lte: toDbDate(addDays(today, 7)) } },
+      _count: true,
+      orderBy: { dueOn: "asc" },
+    }),
+  ]);
+
+  const flashcards: Flashcard[] = due
+    .filter((r) => r.mode === "COMMUTE")
+    .map((r) => ({
+      reviewId: r.id,
+      title: r.item.title,
+      track: r.item.track,
+      pattern: r.item.pattern,
+      url: r.item.url,
+      note: r.item.attempts[0]?.note ?? null,
+      step: r.step,
+      total: r.gaps.length,
+    }));
+
+  return {
+    flashcards,
+    deskDue: due.filter((r) => r.mode === "DESK").length,
+    upcoming: upcoming.map((u) => ({ date: fromDbDate(u.dueOn), count: u._count })),
+  };
+}
+
+// ---------- Notes ----------
+
+export interface NoteEntry {
+  attemptId: string;
+  itemId: string;
+  title: string;
+  track: Track;
+  pattern: string | null;
+  url: string | null;
+  note: string;
+  result: Result;
+  doneOn: ISODate;
+  isReview: boolean;
+}
+
+export async function getNotes(): Promise<NoteEntry[]> {
+  const attempts = await prisma.attempt.findMany({
+    where: { note: { not: null } },
+    orderBy: { createdAt: "desc" },
+    include: { item: { select: { title: true, track: true, pattern: true, url: true } } },
+  });
+  return attempts.map((a) => ({
+    attemptId: a.id,
+    itemId: a.itemId,
+    title: a.item.title,
+    track: a.item.track,
+    pattern: a.item.pattern,
+    url: a.item.url,
+    note: a.note!,
+    result: a.result,
+    doneOn: fromDbDate(a.doneOn),
+    isReview: a.reviewId !== null,
+  }));
+}
+
+// ---------- Backlog ----------
+
+export interface BacklogItem {
+  id: string;
+  title: string;
+  url: string | null;
+  kind: string;
+  pattern: string | null;
+  difficulty: string | null;
+  mode: "COMMUTE" | "DESK";
+  estMinutes: number;
+  priority: "CORE" | "STRETCH";
+  status: "TODO" | "DONE" | "SKIPPED";
+  diagnostic: boolean;
+  completedOn: ISODate | null;
+  lastResult: Result | null;
+  waitingFor: string | null;
+}
+
+export async function getBacklog(track: Track): Promise<BacklogItem[]> {
+  const items = await prisma.item.findMany({
+    where: { track },
+    orderBy: { order: "asc" },
+    include: {
+      attempts: { orderBy: { createdAt: "desc" }, take: 1, select: { result: true } },
+      after: { select: { title: true, status: true } },
+    },
+  });
+  return items.map((i) => ({
+    id: i.id,
+    title: i.title,
+    url: i.url,
+    kind: i.kind,
+    pattern: i.pattern,
+    difficulty: i.difficulty,
+    mode: i.mode,
+    estMinutes: i.estMinutes,
+    priority: i.priority,
+    status: i.status,
+    diagnostic: i.diagnostic,
+    completedOn: fromDbDate(i.completedOn),
+    lastResult: i.attempts[0]?.result ?? null,
+    waitingFor: i.after && i.after.status !== "DONE" ? i.after.title : null,
+  }));
+}
+
+// ---------- Progress ----------
+
+export interface TrackProgress {
+  track: Track;
+  coreTotal: number;
+  coreDone: number;
+  stretchOpen: number;
+  skipped: number;
+  projection: Projection;
+}
+
+export interface PatternStat {
+  pattern: string;
+  total: number;
+  done: number;
+  /** Share of first attempts solved CLEAN, 0–1; null until something is done */
+  cleanRate: number | null;
+  avgMinutes: number | null;
+}
+
+export async function getProgress(today: ISODate) {
+  const endDate = addDays(PROGRAM_START, PROGRAM_WEEKS * 7 - 1);
+  const [items, attempts, reviewsDone] = await Promise.all([
+    prisma.item.findMany({
+      select: { id: true, track: true, pattern: true, priority: true, status: true, estMinutes: true, order: true },
+      orderBy: { order: "desc" },
+    }),
+    prisma.attempt.findMany({ select: { itemId: true, reviewId: true, result: true, minutes: true, doneOn: true, createdAt: true } }),
+    prisma.review.count({ where: { status: "DONE" } }),
+  ]);
+  const trackOf = new Map(items.map((i) => [i.id, i.track]));
+
+  const tracks: TrackProgress[] = TRACKS.map((track) => {
+    const own = items.filter((i) => i.track === track);
+    const core = own.filter((i) => i.priority === "CORE" && i.status !== "SKIPPED");
+    const minutesByDay: Record<ISODate, number> = {};
+    for (const a of attempts) {
+      if (a.reviewId || trackOf.get(a.itemId) !== track) continue;
+      const d = fromDbDate(a.doneOn);
+      minutesByDay[d] = (minutesByDay[d] ?? 0) + a.minutes;
+    }
+    // `items` is ordered by order desc, so stretch items come out in cut order (end of backlog first)
+    const stretch = own.filter((i) => i.priority === "STRETCH" && i.status === "TODO");
+    return {
+      track,
+      coreTotal: core.length,
+      coreDone: core.filter((i) => i.status === "DONE").length,
+      stretchOpen: stretch.length,
+      skipped: own.filter((i) => i.status === "SKIPPED").length,
+      projection: projectTrack({
+        today,
+        endDate,
+        remainingMinutes: core.filter((i) => i.status === "TODO").reduce((n, i) => n + i.estMinutes, 0),
+        minutesByDay,
+        stretchMinutes: stretch.map((i) => i.estMinutes),
+      }),
+    };
+  });
+
+  // DSA patterns: first attempt per item tells how rusty the pattern is
+  const firstAttempt = new Map<string, (typeof attempts)[number]>();
+  for (const a of [...attempts].sort((x, y) => x.createdAt.getTime() - y.createdAt.getTime())) {
+    if (!a.reviewId && !firstAttempt.has(a.itemId)) firstAttempt.set(a.itemId, a);
+  }
+  const byPattern = new Map<string, PatternStat & { minutes: number; clean: number; attempted: number }>();
+  for (const i of items.filter((x) => x.track === "DSA" && x.status !== "SKIPPED")) {
+    const key = i.pattern ?? "Other";
+    const s = byPattern.get(key) ?? { pattern: key, total: 0, done: 0, cleanRate: null, avgMinutes: null, minutes: 0, clean: 0, attempted: 0 };
+    s.total++;
+    if (i.status === "DONE") s.done++;
+    const a = firstAttempt.get(i.id);
+    if (a) {
+      s.attempted++;
+      s.minutes += a.minutes;
+      if (a.result === "CLEAN") s.clean++;
+    }
+    byPattern.set(key, s);
+  }
+  const patterns: PatternStat[] = [...byPattern.values()].map(({ minutes, clean, attempted, ...s }) => ({
+    ...s,
+    cleanRate: attempted ? clean / attempted : null,
+    avgMinutes: attempted ? Math.round(minutes / attempted) : null,
+  }));
+
+  return {
+    endDate,
+    tracks,
+    patterns,
+    totals: {
+      minutes: attempts.reduce((n, a) => n + a.minutes, 0),
+      attempts: attempts.length,
+      reviewsDone,
+      activeDays: new Set(attempts.map((a) => fromDbDate(a.doneOn))).size,
+    },
+  };
+}

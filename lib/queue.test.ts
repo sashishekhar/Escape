@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+import { buildToday, type QueueItem, type QueueReview, type Today } from "./queue";
+
+const START = "2026-10-15"; // Thursday
+const MON_W1 = "2026-10-19";
+const TUE_W1 = "2026-10-20";
+const SUN_W1 = "2026-10-18";
+const MON_W3 = "2026-11-02";
+
+let seq = 0;
+function item(over: Partial<QueueItem> = {}): QueueItem {
+  seq++;
+  return {
+    id: `i${seq}`,
+    track: "DSA",
+    kind: "PROBLEM",
+    mode: "DESK",
+    estMinutes: 35,
+    order: seq,
+    status: "TODO",
+    completedOn: null,
+    availableOn: null,
+    afterId: null,
+    ...over,
+  };
+}
+
+function review(over: Partial<QueueReview> = {}): QueueReview {
+  seq++;
+  return {
+    id: `r${seq}`,
+    itemId: "x",
+    track: "DSA",
+    mode: "DESK",
+    estMinutes: 35,
+    dueOn: MON_W1,
+    status: "PENDING",
+    completedOn: null,
+    ...over,
+  };
+}
+
+const ids = (t: Today, key: string, part: "desk" | "commute" = "desk") =>
+  t[part].find((s) => s.key === key)?.entries.map((e) => e.id) ?? [];
+
+const dsaItems = (n: number) => Array.from({ length: n }, () => item());
+
+describe("buildToday: weekday", () => {
+  it("gives DSA the whole 3h desk when nothing else is ready", () => {
+    const items = dsaItems(6);
+    const t = buildToday({ date: MON_W1, startDate: START, items, reviews: [] });
+    expect(t.phase).toBe("REACTIVATE");
+    expect(ids(t, "dsa")).toEqual(items.slice(0, 5).map((i) => i.id)); // 5 × 35 = 175
+  });
+
+  it("gives DSA what system design leaves, per phase (45 min SD in weeks 1–2, 60 in Build)", () => {
+    const recalls = () => [1, 2].map(() => item({ track: "HLD", kind: "RECALL", estMinutes: 30 }));
+    const w1 = buildToday({ date: MON_W1, startDate: START, items: [...dsaItems(6), ...recalls()], reviews: [] });
+    expect(ids(w1, "sd")).toHaveLength(1);
+    expect(ids(w1, "dsa")).toHaveLength(4); // 150 min
+    const w3 = buildToday({ date: MON_W3, startDate: START, items: [...dsaItems(6), ...recalls()], reviews: [] });
+    expect(w3.phase).toBe("BUILD");
+    expect(ids(w3, "sd")).toHaveLength(2);
+    expect(ids(w3, "dsa")).toHaveLength(3); // 120 min
+  });
+
+  it("puts due re-solves first but caps them so new problems still flow", () => {
+    const items = dsaItems(3);
+    const reviews = [review(), review(), review(), review()]; // 140 min due, cap = 108
+    const t = buildToday({ date: MON_W1, startDate: START, items, reviews });
+    const entries = t.desk.find((s) => s.key === "dsa")!.entries;
+    expect(entries.filter((e) => e.type === "review")).toHaveLength(3);
+    expect(entries.filter((e) => e.type === "item")).toHaveLength(2);
+    expect(entries[0].type).toBe("review");
+  });
+
+  it("ignores reviews not yet due", () => {
+    const t = buildToday({
+      date: MON_W1,
+      startDate: START,
+      items: [],
+      reviews: [review({ dueOn: "2026-10-25" })],
+    });
+    expect(t.desk).toHaveLength(0);
+  });
+
+  it("never marks anything overdue: unfinished items simply stay first in line", () => {
+    const items = dsaItems(4);
+    const mon = buildToday({ date: MON_W1, startDate: START, items, reviews: [] });
+    const tue = buildToday({ date: TUE_W1, startDate: START, items, reviews: [] });
+    expect(ids(tue, "dsa")).toEqual(ids(mon, "dsa"));
+  });
+
+  it("keeps items finished today visible and counted against the budget", () => {
+    const items = dsaItems(6);
+    items[0] = { ...items[0], status: "DONE", completedOn: MON_W1 };
+    const t = buildToday({ date: MON_W1, startDate: START, items, reviews: [] });
+    const entries = t.desk.find((s) => s.key === "dsa")!.entries;
+    expect(entries.map((e) => e.id)).toEqual(items.slice(0, 5).map((i) => i.id));
+    expect(entries[0].done).toBe(true);
+  });
+
+  it("leads with HLD on Mon/Wed/Fri and LLD on Tue/Thu/Sat", () => {
+    const hld = item({ track: "HLD", kind: "RECALL", estMinutes: 30 });
+    const lld = item({ track: "LLD", kind: "CONCEPT", estMinutes: 30 });
+    expect(ids(buildToday({ date: MON_W1, startDate: START, items: [hld, lld], reviews: [] }), "sd")[0]).toBe(hld.id);
+    expect(ids(buildToday({ date: TUE_W1, startDate: START, items: [hld, lld], reviews: [] }), "sd")[0]).toBe(lld.id);
+  });
+
+  it("leaves items over 2× the budget (e.g. 120-min LLD builds) for Sunday", () => {
+    const big = item({ track: "LLD", kind: "IMPLEMENT", estMinutes: 120 });
+    const t = buildToday({ date: TUE_W1, startDate: START, items: [big], reviews: [] });
+    expect(ids(t, "sd")).toEqual([]);
+    const sun = buildToday({ date: SUN_W1, startDate: START, items: [big], reviews: [] });
+    expect(ids(sun, "lld")).toEqual([big.id]);
+  });
+
+  it("unlocks a follow-up only the day after its parent is done", () => {
+    const watch = item({ track: "HLD", kind: "WATCH", mode: "COMMUTE", estMinutes: 45, status: "DONE", completedOn: MON_W1 });
+    const recall = item({ track: "HLD", kind: "RECALL", estMinutes: 30, afterId: watch.id });
+    const items = [watch, recall];
+    expect(ids(buildToday({ date: MON_W1, startDate: START, items, reviews: [] }), "sd")).toEqual([]);
+    expect(ids(buildToday({ date: TUE_W1, startDate: START, items, reviews: [] }), "sd")).toEqual([recall.id]);
+  });
+
+  it("hides items before their availableOn date", () => {
+    const apply = item({ track: "CAREER", kind: "TASK", estMinutes: 10, availableOn: "2026-10-29" });
+    expect(ids(buildToday({ date: MON_W1, startDate: START, items: [apply], reviews: [] }), "career")).toEqual([]);
+    expect(ids(buildToday({ date: MON_W3, startDate: START, items: [apply], reviews: [] }), "career")).toEqual([apply.id]);
+  });
+
+  it("halves budgets on a low-energy day", () => {
+    const items = dsaItems(6);
+    const t = buildToday({ date: MON_W1, startDate: START, items, reviews: [], lowEnergy: true });
+    expect(ids(t, "dsa")).toHaveLength(2); // 90 min
+  });
+});
+
+describe("buildToday: commute", () => {
+  it("interleaves HLD, WebDev and LLD videos after flashcards", () => {
+    const h = item({ track: "HLD", kind: "WATCH", mode: "COMMUTE", estMinutes: 40 });
+    const w = item({ track: "WEBDEV", kind: "CONCEPT", mode: "COMMUTE", estMinutes: 40 });
+    const l = item({ track: "LLD", kind: "CONCEPT", mode: "COMMUTE", estMinutes: 40 });
+    const h2 = item({ track: "HLD", kind: "WATCH", mode: "COMMUTE", estMinutes: 40 });
+    const card = review({ mode: "COMMUTE", estMinutes: 3 });
+    const t = buildToday({ date: MON_W1, startDate: START, items: [h, h2, w, l], reviews: [card] });
+    expect(ids(t, "flashcards", "commute")).toEqual([card.id]);
+    expect(ids(t, "watch", "commute")).toEqual([h.id, w.id, l.id, h2.id]);
+  });
+
+  it("stops new HLD videos while 3 recalls are waiting, and offers free listening instead", () => {
+    const watched = [1, 2, 3].map(() =>
+      item({ track: "HLD", kind: "WATCH", mode: "COMMUTE", status: "DONE", completedOn: "2026-10-16" })
+    );
+    const recalls = watched.map((w) => item({ track: "HLD", kind: "RECALL", estMinutes: 30, afterId: w.id }));
+    const next = item({ track: "HLD", kind: "WATCH", mode: "COMMUTE", estMinutes: 45 });
+    const t = buildToday({ date: MON_W1, startDate: START, items: [...watched, ...recalls, next], reviews: [] });
+    expect(ids(t, "watch", "commute")).toEqual([]);
+    expect(t.commute.find((s) => s.key === "free")).toBeDefined();
+  });
+});
+
+describe("buildToday: Sunday", () => {
+  it("uses the Sunday template with no commute", () => {
+    const t = buildToday({ date: SUN_W1, startDate: START, items: dsaItems(3), reviews: [] });
+    expect(t.dayType).toBe("SUNDAY");
+    expect(t.commute).toEqual([]);
+    expect(t.desk[0].key).toBe("contest");
+    expect(t.desk.at(-1)!.key).toBe("retro");
+  });
+
+  it("catches up on any leftover reviews, commute flashcards included", () => {
+    const card = review({ mode: "COMMUTE", estMinutes: 3, dueOn: "2026-10-16" });
+    const t = buildToday({ date: SUN_W1, startDate: START, items: [], reviews: [card] });
+    expect(ids(t, "reviews")).toEqual([card.id]);
+  });
+});
+
+describe("buildToday: program calendar", () => {
+  it("reports day and week relative to the start date", () => {
+    const t = buildToday({ date: MON_W3, startDate: START, items: [], reviews: [] });
+    expect(t.day).toBe(19);
+    expect(t.week).toBe(3);
+  });
+
+  it("treats build days before the start as week 1 with a non-positive day", () => {
+    const t = buildToday({ date: "2026-10-12", startDate: START, items: [], reviews: [] });
+    expect(t.day).toBe(-2);
+    expect(t.week).toBe(1);
+  });
+});

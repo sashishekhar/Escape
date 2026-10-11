@@ -1,0 +1,102 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import type { ActionResult } from "@/lib/action";
+import { addDays, fromDbDate, toDbDate, todayIST } from "@/lib/dates";
+import { prisma } from "@/lib/prisma";
+import { isReviewSuccess, nextReview, planReviews } from "@/lib/review";
+import { hasSession } from "@/lib/session";
+
+const logSchema = z
+  .object({
+    itemId: z.string().optional(),
+    reviewId: z.string().optional(),
+    result: z.enum(["CLEAN", "HINTED", "FAILED"]),
+    minutes: z.number().int().min(1).max(600),
+    confidence: z.number().int().min(1).max(5),
+    note: z.string().max(4000).optional(),
+  })
+  .refine((v) => !!v.itemId !== !!v.reviewId, { message: "Provide exactly one of itemId or reviewId" });
+
+export type LogInput = z.infer<typeof logSchema>;
+
+/** Logs an attempt on an item or a review and schedules the next spaced review. */
+export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDueOn: string | null }>> {
+  if (!(await hasSession())) return { success: false, error: "Session expired. Log in again." };
+  const parsed = logSchema.safeParse(input);
+  if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
+  const { itemId, reviewId, result, minutes, confidence } = parsed.data;
+  const note = parsed.data.note?.trim() || null;
+  const today = todayIST();
+  const doneOn = toDbDate(today);
+
+  try {
+    const nextDueOn = await prisma.$transaction(async (tx) => {
+      if (reviewId) {
+        const review = await tx.review.findUnique({ where: { id: reviewId } });
+        if (!review) throw new Error("Review not found");
+        if (review.status === "DONE") throw new Error("Review already logged");
+
+        await tx.attempt.create({ data: { itemId: review.itemId, reviewId, doneOn, result, minutes, confidence, note } });
+        await tx.review.update({ where: { id: reviewId }, data: { status: "DONE", completedOn: doneOn } });
+
+        const next = nextReview(review.gaps, review.step, isReviewSuccess(result, confidence), today);
+        if (!next) return null;
+        await tx.review.create({
+          data: {
+            itemId: review.itemId,
+            mode: review.mode,
+            estMinutes: review.estMinutes,
+            gaps: review.gaps,
+            step: next.step,
+            dueOn: toDbDate(next.dueOn),
+          },
+        });
+        return next.dueOn;
+      }
+
+      const item = await tx.item.findUnique({ where: { id: itemId! } });
+      if (!item) throw new Error("Item not found");
+      if (item.status === "DONE") throw new Error("Item already logged today");
+
+      await tx.attempt.create({ data: { itemId: item.id, doneOn, result, minutes, confidence, note } });
+      await tx.item.update({ where: { id: item.id }, data: { status: "DONE", completedOn: doneOn } });
+
+      const plan = planReviews({ track: item.track, kind: item.kind, result, confidence, estMinutes: item.estMinutes });
+      if (!plan) return null;
+      const dueOn = addDays(today, plan.gaps[0]);
+      await tx.review.create({
+        data: { itemId: item.id, mode: plan.mode, estMinutes: plan.estMinutes, gaps: plan.gaps, step: 0, dueOn: toDbDate(dueOn) },
+      });
+      return dueOn;
+    });
+
+    revalidatePath("/", "layout");
+    return { success: true, data: { nextDueOn: nextDueOn } };
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "Could not save" };
+  }
+}
+
+/** Reverts a mis-tapped completion from today: removes today's attempt and the review it scheduled. */
+export async function undoItem(itemId: string): Promise<ActionResult> {
+  if (!(await hasSession())) return { success: false, error: "Session expired. Log in again." };
+  const today = toDbDate(todayIST());
+  try {
+    await prisma.$transaction(async (tx) => {
+      const item = await tx.item.findUnique({ where: { id: itemId } });
+      if (!item || item.status !== "DONE" || fromDbDate(item.completedOn) !== todayIST()) {
+        throw new Error("Only items finished today can be undone");
+      }
+      await tx.attempt.deleteMany({ where: { itemId, reviewId: null, doneOn: today } });
+      // Finished today, so any pending review was scheduled by today's completion
+      await tx.review.deleteMany({ where: { itemId, status: "PENDING" } });
+      await tx.item.update({ where: { id: itemId }, data: { status: "TODO", completedOn: null } });
+    });
+    revalidatePath("/", "layout");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "Could not undo" };
+  }
+}

@@ -1,0 +1,14 @@
+[
+  { "title": "Rewrite resume for SWE roles (projects first, electrical experience reframed)", "estMinutes": 120, "week": 1, "hint": "Lead with Next.js/TypeScript projects + this app. Reframe core electrical work around problem solving, automation, data." },
+  { "title": "LinkedIn: headline, about, open-to-work (remote)", "estMinutes": 45, "week": 2 },
+  { "title": "GitHub: profile README + pin best 4 repos", "estMinutes": 45, "week": 2 },
+  { "title": "Build a target list: 30 remote-first product companies", "estMinutes": 60, "week": 2, "hint": "Check careers pages for remote India roles; note salary bands where public." },
+  { "title": "Apply to 5+ roles (week 3)", "estMinutes": 60, "week": 3 },
+  { "title": "Apply to 5+ roles (week 4)", "estMinutes": 60, "week": 4 },
+  { "title": "Ask 3 people for referrals", "estMinutes": 30, "week": 4 },
+  { "title": "Apply to 5+ roles (week 5)", "estMinutes": 60, "week": 5 },
+  { "title": "Apply to 5+ roles (week 6)", "estMinutes": 60, "week": 6 },
+  { "title": "Prepare 'why switch from electrical to software' story", "estMinutes": 30, "week": 6 },
+  { "title": "Apply to 5+ roles (week 7)", "estMinutes": 60, "week": 7 },
+  { "title": "Apply to 5+ roles (week 8)", "estMinutes": 60, "week": 8 }
+]
