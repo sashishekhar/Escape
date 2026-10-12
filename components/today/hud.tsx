@@ -21,7 +21,11 @@ export function TodayHud({ view }: { view: TodayView }) {
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-2">
           <HudLabel className="text-coin">
-            {view.day >= 1 ? `World ${view.week}-${level} · ${PHASE_LABEL[view.phase]}` : `Starts in ${1 - view.day} day${view.day === 0 ? "" : "s"} · Preview`}
+            {view.phase === "KEEP_WARM"
+              ? `Bonus stage · ${PHASE_LABEL[view.phase]}`
+              : view.day >= 1
+                ? `World ${view.week}-${level} · ${PHASE_LABEL[view.phase]}`
+                : `Starts in ${1 - view.day} day${view.day === 0 ? "" : "s"} · Preview`}
           </HudLabel>
           <PixelTitle>{dateLabel}</PixelTitle>
         </div>

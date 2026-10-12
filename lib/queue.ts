@@ -5,6 +5,7 @@ import {
   FLASHCARD_CAP,
   MAX_OPEN_FOLLOWUPS,
   WEEKDAY_DESK,
+  isKeepWarm,
   phaseFor,
   programDay,
   programWeek,
@@ -114,8 +115,10 @@ export function buildToday(args: {
   const dayMode: DayMode = args.dayMode ?? (args.lowEnergy ? "EASY" : "NORMAL");
   const lowEnergy = dayMode === "EASY";
   const week = programWeek(date, startDate);
-  const phase = phaseFor(week);
-  const isSunday = weekday(date) === 0;
+  const keepWarm = isKeepWarm(date, startDate);
+  const phase: Phase = keepWarm ? "KEEP_WARM" : phaseFor(week);
+  // Keep-warm Sundays are ordinary light days, not the 10-hour template
+  const isSunday = weekday(date) === 0 && !keepWarm;
   const scale = (minutes: number) => (lowEnergy ? Math.round(minutes / 2) : minutes);
 
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -198,7 +201,7 @@ export function buildToday(args: {
   const deskOf = (track: Track) => (i: QueueItem) => i.track === track && i.mode === "DESK";
   const deskReviewsOf = (...tracks: Track[]) => (r: QueueReview) => r.mode === "DESK" && tracks.includes(r.track);
 
-  const base = { date, day: programDay(date, startDate), week, phase, dayMode, lowEnergy, dayType: isSunday ? ("SUNDAY" as const) : ("WEEKDAY" as const) };
+  const base = { date, day: programDay(date, startDate), week, phase, dayMode, lowEnergy, dayType: weekday(date) === 0 ? ("SUNDAY" as const) : ("WEEKDAY" as const) };
 
   // Off: nothing planned; due flashcards stay available on the commute, marked optional
   if (dayMode === "OFF") {
@@ -249,8 +252,9 @@ export function buildToday(args: {
       )
     )
   );
-  const watching = fill(commuteBudget - flashMinutes, watchable);
-  const spare = commuteBudget - flashMinutes - sum(watching);
+  // Keep warm: no new lectures, the commute is for flashcards only
+  const watching = keepWarm ? [] : fill(commuteBudget - flashMinutes, watchable);
+  const spare = keepWarm ? 0 : commuteBudget - flashMinutes - sum(watching);
   const commute = dropEmpty([
     section("flashcards", "Review flashcards", Math.min(FLASHCARD_CAP, commuteBudget), flashcards),
     section("watch", "Watch & learn", commuteBudget - flashMinutes, watching),

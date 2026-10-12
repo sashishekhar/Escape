@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action";
-import { todayIST } from "@/lib/dates";
+import { addDays, toDbDate, todayIST } from "@/lib/dates";
 import { DAY_MODES, withDayMode, type DayMode } from "@/lib/day-mode";
 import { APPLICATION_KIND } from "@/lib/pipeline";
 import { prisma } from "@/lib/prisma";
@@ -116,6 +116,13 @@ export async function addItem(input: AddItemInput): Promise<ActionResult> {
       },
     });
   }, "Could not add item");
+}
+
+/** Starts another 8-week cycle tomorrow (Stats, once the program is over). Backlogs and history carry on. */
+export async function startNewCycle(): Promise<ActionResult> {
+  return run(async () => {
+    await prisma.setting.update({ where: { id: 1 }, data: { startDate: toDbDate(addDays(todayIST(), 1)) } });
+  }, "Could not start a new cycle");
 }
 
 /** Sets today's mode (Normal / Easy / Off / Interview), stored in Setting.lowEnergyDates (lib/day-mode.ts). */
