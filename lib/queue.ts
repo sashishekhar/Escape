@@ -30,6 +30,8 @@ export interface QueueItem {
   /** DSA only: used to serve weak patterns first */
   pattern?: string | null;
   diagnostic?: boolean;
+  /** Bonus items are served after core ones where order would otherwise mix them */
+  priority?: "CORE" | "STRETCH";
 }
 
 export interface QueueReview {
@@ -303,7 +305,7 @@ export function buildToday(args: {
   let room = deskTotal - mockBudget - sum(sd);
   // First-fit: the weekday slot takes a short JS exercise and leaves long WebDev tasks (walkthrough
   // rehearsals, machine coding, the take-home) to Sunday's 90-minute block
-  const webdev = fill(Math.min(webdevBudget, room), candidates(deskOf("WEBDEV")), [], 0, Math.min(webdevBudget * 2, room - careerBudget), true);
+  const webdev = fill(Math.min(webdevBudget, room), candidates(deskOf("WEBDEV")), [], 0, Math.min(WEEKDAY_WEBDEV_MAX, webdevBudget * 2, room - careerBudget), true);
   room -= sum(webdev);
   const career = fill(Math.min(careerBudget, room), candidates(deskOf("CAREER")), [], 0, Math.min(careerBudget * 2, room));
   const dsaBudget = Math.max(0, deskTotal - sum(sd) - sum(webdev) - sum(career) - mockBudget);
@@ -321,9 +323,13 @@ export function buildToday(args: {
   return { ...base, commute, desk };
 }
 
-/** Items too long for a weekday slot (> 30 min) first, each group in backlog order */
+/** Longest WebDev item a weekday slot takes: longer ones wait for Sunday's block */
+const WEEKDAY_WEBDEV_MAX = 30;
+
+/** Items too long for a weekday slot (> 30 min) first, core before bonus, each group in backlog order */
 function longFirst(xs: QueueItem[]): QueueItem[] {
-  return sorted(xs).sort((a, b) => Number(b.estMinutes > 30) - Number(a.estMinutes > 30));
+  const bonus = (i: QueueItem) => Number(i.priority === "STRETCH");
+  return sorted(xs).sort((a, b) => Number(b.estMinutes > WEEKDAY_WEBDEV_MAX) - Number(a.estMinutes > WEEKDAY_WEBDEV_MAX) || bonus(a) - bonus(b));
 }
 
 function sorted(xs: QueueItem[]): QueueItem[] {

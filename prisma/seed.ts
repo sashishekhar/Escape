@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaClient } from "../generated/prisma/client";
-import { toDbDate } from "../lib/dates";
+import { fromDbDate, toDbDate } from "../lib/dates";
 import { PROGRAM_START } from "../lib/program";
 import { buildSeedItems, newItemOrders, seedUpdate, staleSeedKeys } from "./seed-items";
 
@@ -51,6 +51,16 @@ async function main() {
     // A sync runs before anything is logged, so it can also move the start date to PROGRAM_START
     update: sync ? { startDate: toDbDate(PROGRAM_START) } : {},
   });
+
+  if (!sync) {
+    // A plain seed only adds and refreshes: say what it left behind, so the backlog isn't half-applied silently
+    const stale = staleSeedKeys(seeds, (await prisma.item.findMany({ select: { key: true } })).map((i) => i.key));
+    if (stale.length) console.warn(`Warning: ${stale.length} items are no longer in the syllabus and were kept:`, stale, "Run SEED_SYNC=1 (before logging anything) to remove them.");
+    const setting = await prisma.setting.findUnique({ where: { id: 1 } });
+    if (setting && fromDbDate(setting.startDate) !== PROGRAM_START) {
+      console.warn(`Warning: start date is ${fromDbDate(setting.startDate)}, the syllabus expects ${PROGRAM_START}. SEED_SYNC=1 updates it.`);
+    }
+  }
 
   const counts = await prisma.item.groupBy({ by: ["track"], _count: true });
   console.log("Seeded:", Object.fromEntries(counts.map((c) => [c.track, c._count])));

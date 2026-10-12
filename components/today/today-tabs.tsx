@@ -11,7 +11,7 @@ import { formatMinutes } from "@/lib/track-style";
 import { cn } from "@/lib/utils";
 import { ItemCard } from "./item-card";
 import { LogSheet, type LogTarget } from "./log-sheet";
-import { ItemLink, isInApp } from "@/components/item-link";
+import { ItemLink, isInApp, precacheReading } from "@/components/item-link";
 
 type Slot = "commute" | "desk";
 
@@ -39,6 +39,12 @@ export function TodayTabs({ view }: { view: TodayView }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- depends on the browser clock/viewport
     if (hasCommute && phone && (hour < 10 || hour >= 18)) setTab("commute");
   }, [hasCommute]);
+
+  // Cache today's in-app reading pages while online, so they open on the commute without a signal
+  useEffect(() => {
+    const urls = [...view.commute, ...view.desk].flatMap((s) => s.cards.map((c) => c.item.url ?? ""));
+    precacheReading(urls);
+  }, [view]);
 
   const onDone: Parameters<typeof ItemCard>[0]["onDone"] = (card, elapsedMinutes, clearTimer) =>
     setTarget({ card, elapsedMinutes, clearTimer });

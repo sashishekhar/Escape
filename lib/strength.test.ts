@@ -44,6 +44,12 @@ describe("rankDsa", () => {
   let n = 0;
   const p = (pattern: string, over: { order?: number; diagnostic?: boolean } = {}) => ({ id: `p${++n}`, pattern, order: n * 10, ...over });
 
+  it("serves every core problem before any bonus one, whatever the pattern", () => {
+    const items = [p("Trie"), p("Trie", { priority: "STRETCH" } as object), p("Graphs"), p("Graphs"), p("Graphs")];
+    const ranked = rankDsa(items as typeof items, new Map([["Graphs", 0.9]]));
+    expect(ranked.at(-1)).toBe(items[1]);
+  });
+
   it("keeps plain backlog order until something is logged", () => {
     const items = [p("B"), p("A"), p("B")];
     expect(rankDsa([...items].reverse(), new Map())).toEqual(items);

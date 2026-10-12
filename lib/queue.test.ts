@@ -190,6 +190,27 @@ describe("buildToday: keep warm after the 8 weeks", () => {
   });
 });
 
+describe("buildToday: WebDev slots", () => {
+  const long = (over: Partial<QueueItem> = {}) => item({ track: "WEBDEV", kind: "WALKTHROUGH", estMinutes: 60, ...over });
+  const exercise = () => item({ track: "WEBDEV", kind: "EXERCISE", estMinutes: 20 });
+
+  it("gives the weekday slot a short exercise, never a long task, even in week 7", () => {
+    const items = [long(), exercise(), ...dsaItems(6)];
+    for (const date of [MON_W1, "2026-11-24"]) {
+      const t = buildToday({ date, startDate: START, items, reviews: [] });
+      expect(ids(t, "webdev"), date).toEqual([items[1].id]);
+    }
+  });
+
+  it("gives Sunday's block to long core tasks first, then bonus, then exercises", () => {
+    const bonus = long({ priority: "STRETCH", estMinutes: 90 });
+    const core = long({ priority: "CORE", estMinutes: 60 });
+    const ex = exercise();
+    const t = buildToday({ date: SUN_W1, startDate: START, items: [ex, bonus, core], reviews: [] });
+    expect(ids(t, "webdev")).toEqual([core.id, ex.id]);
+  });
+});
+
 describe("buildToday: weekday", () => {
   it("gives DSA the whole 3h desk when nothing else is ready", () => {
     const items = dsaItems(6);
