@@ -178,7 +178,7 @@ function simulate() {
   const byId = new Map(items.map((i) => [i.id, i]));
   const reviews: QueueReview[] = [];
   const finished = new Map<Track, ISODate>();
-  const days: { date: ISODate; commute: number; desk: number }[] = [];
+  const days: { date: ISODate; commute: number; desk: number; deskPlanned: number; commutePlanned: number }[] = [];
   let n = 0;
 
   for (let d = 0; d < PROGRAM_WEEKS * 7; d++) {
@@ -186,7 +186,9 @@ function simulate() {
     const today = buildToday({ date, startDate: PROGRAM_START, items, reviews });
     const mins = (part: "commute" | "desk") =>
       today[part].flatMap((s) => s.entries).reduce((m, e) => m + e.estMinutes, 0);
-    days.push({ date, commute: mins("commute"), desk: mins("desk") });
+    // Fixed blocks (contest, retro, mock) take time too, though they have no entries
+    const blocks = (part: "commute" | "desk") => today[part].filter((s) => s.block && !s.entries.length).reduce((m, s) => m + s.budget, 0);
+    days.push({ date, commute: mins("commute"), desk: mins("desk"), deskPlanned: mins("desk") + blocks("desk"), commutePlanned: mins("commute") + blocks("commute") });
 
     for (const entry of [...today.commute, ...today.desk].flatMap((s) => s.entries)) {
       // Every third attempt needs a hint, to exercise re-solves
@@ -235,8 +237,8 @@ describe("8-week simulation on the real syllabus", () => {
 
   it("never plans more than the available time", () => {
     for (const d of sim.days) {
-      expect(d.commute, d.date).toBeLessThanOrEqual(180);
-      expect(d.desk, d.date).toBeLessThanOrEqual(new Date(`${d.date}T00:00:00Z`).getUTCDay() === 0 ? 600 : 180);
+      expect(d.commutePlanned, d.date).toBeLessThanOrEqual(180);
+      expect(d.deskPlanned, d.date).toBeLessThanOrEqual(new Date(`${d.date}T00:00:00Z`).getUTCDay() === 0 ? 600 : 180);
     }
   });
 

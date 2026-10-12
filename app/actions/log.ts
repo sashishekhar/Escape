@@ -41,10 +41,11 @@ export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDu
       if (reviewId) {
         const review = await tx.review.findUnique({ where: { id: reviewId } });
         if (!review) throw new Error("Review not found");
-        if (review.status === "DONE") throw new Error("Review already logged");
+        // Claim it atomically: two replays at once (two tabs, two devices) can't both pass a read-then-write check
+        const claimed = await tx.review.updateMany({ where: { id: reviewId, status: "PENDING" }, data: { status: "DONE", completedOn: doneOn } });
+        if (claimed.count === 0) throw new Error("Review already logged");
 
         await tx.attempt.create({ data: { itemId: review.itemId, reviewId, doneOn, result, minutes, confidence, note } });
-        await tx.review.update({ where: { id: reviewId }, data: { status: "DONE", completedOn: doneOn } });
 
         const next = nextReview(review.gaps, review.step, isReviewSuccess(result, confidence), today);
         if (!next) return null;
@@ -63,10 +64,10 @@ export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDu
 
       const item = await tx.item.findUnique({ where: { id: itemId! } });
       if (!item) throw new Error("Item not found");
-      if (item.status === "DONE") throw new Error("Already logged");
+      const claimed = await tx.item.updateMany({ where: { id: item.id, status: { not: "DONE" } }, data: { status: "DONE", completedOn: doneOn } });
+      if (claimed.count === 0) throw new Error("Already logged");
 
       await tx.attempt.create({ data: { itemId: item.id, doneOn, result, minutes, confidence, note } });
-      await tx.item.update({ where: { id: item.id }, data: { status: "DONE", completedOn: doneOn } });
 
       const plan = planReviews({ track: item.track, kind: item.kind, result, confidence, estMinutes: item.estMinutes });
       if (!plan) return null;

@@ -12,7 +12,7 @@ import { hasSession } from "@/lib/session";
 const TRACKS = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"] as const;
 
 async function run(fn: () => Promise<void>, fallback: string): Promise<ActionResult> {
-  if (!(await hasSession())) return { success: false, error: "Session expired. Log in again." };
+  if (!(await hasSession())) return { success: false, error: "Session expired. Log in again.", code: "AUTH" };
   try {
     await fn();
     revalidatePath("/", "layout");
