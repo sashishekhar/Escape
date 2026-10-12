@@ -42,8 +42,13 @@ export function ItemCard({
   const undo = () =>
     startUndo(async () => {
       if (queued) return discardQueued(logId);
-      const res = await (card.review ? undoReview(card.review.id) : undoItem(item.id));
-      if (!res.success) toast.error(res.error);
+      try {
+        const res = await (card.review ? undoReview(card.review.id) : undoItem(item.id));
+        if (!res.success) toast.error(res.error);
+      } catch {
+        // A Server Action can't reach the server offline; say so instead of failing silently
+        toast.error("No connection. Undo needs the server: try again when you're back online.");
+      }
     });
 
   return (

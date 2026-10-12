@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isReviewSuccess, nextReview, planReviews } from "./review";
+import { isReviewSuccess, nextReview, planReviews, weakBefore } from "./review";
 
 const dsa = { track: "DSA" as const, kind: "PROBLEM", estMinutes: 35 };
 
@@ -47,5 +47,18 @@ describe("nextReview", () => {
     expect(isReviewSuccess("CLEAN", 3)).toBe(true);
     expect(isReviewSuccess("CLEAN", 2)).toBe(false);
     expect(isReviewSuccess("HINTED", 5)).toBe(false);
+  });
+});
+
+describe("weakBefore", () => {
+  const D = "2026-12-07";
+  it("is weak when the latest result before today missed", () => {
+    expect(weakBefore([{ result: "CLEAN", doneOn: "2026-11-01" }, { result: "HINTED", doneOn: "2026-11-20" }], D)).toBe(true);
+    expect(weakBefore([{ result: "FAILED", doneOn: "2026-11-01" }, { result: "CLEAN", doneOn: "2026-11-20" }], D)).toBe(false);
+    expect(weakBefore([], D)).toBe(false);
+  });
+
+  it("isn't weak once attempted today, so a rematch failed today doesn't come straight back", () => {
+    expect(weakBefore([{ result: "FAILED", doneOn: "2026-11-20" }, { result: "FAILED", doneOn: D }], D)).toBe(false);
   });
 });

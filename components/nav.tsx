@@ -17,7 +17,18 @@ const LINKS = [
 
 /** Top bar on desktop, bottom tab bar on mobile (UiUx §4). */
 export function Nav() {
-  const pathname = usePathname();
+  return <NavBar pathname={usePathname()} />;
+}
+
+/**
+ * The same bar with no tab highlighted. Shown while the pathname isn't known yet: the layout wraps
+ * Nav in <Suspense> because /tracks/[track] can't resolve usePathname() during prerendering.
+ */
+export function NavFallback() {
+  return <NavBar pathname="" />;
+}
+
+function NavBar({ pathname }: { pathname: string }) {
   if (pathname === "/login") return null;
   return (
     <>

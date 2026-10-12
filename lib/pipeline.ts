@@ -1,5 +1,4 @@
 import { addDays, diffDays, type ISODate } from "./dates";
-import { programWeek } from "./program";
 
 /**
  * Interview pipeline (roadmap-v1 §1.2). No new table: an application is a CAREER `Item` with
@@ -101,7 +100,8 @@ export function hasInterviewOn(apps: Application[], date: ISODate): boolean {
 
 /** Applications sent in the current program week (weeks run Thu–Wed from the start date), and overall. */
 export function applicationCounts(apps: Application[], today: ISODate, startDate: ISODate) {
-  const weekStart = addDays(startDate, (programWeek(today, startDate) - 1) * 7);
+  // Not programWeek(): it stops at week 8, and "this week" would then count everything since week 8
+  const weekStart = addDays(startDate, Math.max(0, Math.floor(diffDays(today, startDate) / 7)) * 7);
   const thisWeek = apps.filter((a) => diffDays(a.appliedOn, weekStart) >= 0 && a.appliedOn <= today).length;
   return { thisWeek, total: apps.length, weeklyTarget: WEEKLY_TARGET, totalTarget: TOTAL_TARGET };
 }

@@ -81,6 +81,13 @@ describe("applicationCounts", () => {
   });
 });
 
+describe("applicationCounts after the program", () => {
+  it("keeps counting calendar weeks after week 8 instead of piling everything into week 8", () => {
+    const apps = ["2026-12-03", "2026-12-20", "2027-01-15"].map((d) => app({ appliedOn: d }));
+    expect(applicationCounts(apps, "2027-01-15", START).thisWeek).toBe(1);
+  });
+});
+
 describe("sortApplications", () => {
   it("puts active ones first by next step (undated last), then closed ones", () => {
     const soon = app({ nextStepOn: "2026-11-03" });

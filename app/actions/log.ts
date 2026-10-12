@@ -63,7 +63,7 @@ export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDu
 
       const item = await tx.item.findUnique({ where: { id: itemId! } });
       if (!item) throw new Error("Item not found");
-      if (item.status === "DONE") throw new Error("Item already logged today");
+      if (item.status === "DONE") throw new Error("Already logged");
 
       await tx.attempt.create({ data: { itemId: item.id, doneOn, result, minutes, confidence, note } });
       await tx.item.update({ where: { id: item.id }, data: { status: "DONE", completedOn: doneOn } });

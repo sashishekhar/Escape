@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SESSION_DAYS, checkBearer, checkPassword, createSession, verifySession } from "./auth";
+import { SESSION_DAYS, checkBearer, checkPassword, createSession, safeNextPath, verifySession } from "./auth";
 
 const PW = "correct horse";
 const NOW = Date.parse("2026-10-14T10:00:00Z");
@@ -43,5 +43,18 @@ describe("credential checks", () => {
     expect(checkBearer("Bearer wrong", "s3cret")).toBe(false);
     expect(checkBearer(null, "s3cret")).toBe(false);
     expect(checkBearer("Bearer ", "")).toBe(false);
+  });
+});
+
+describe("safeNextPath", () => {
+  it("keeps same-site paths with their query", () => {
+    expect(safeNextPath("/tracks/DSA?x=1")).toBe("/tracks/DSA?x=1");
+    expect(safeNextPath("/")).toBe("/");
+  });
+
+  it("refuses anything a browser would send off-site", () => {
+    for (const bad of ["//evil.com", "/\\evil.com", "/\\/evil.com", "https://evil.com", "evil.com", "", null, undefined]) {
+      expect(safeNextPath(bad), String(bad)).toBe("/");
+    }
   });
 });

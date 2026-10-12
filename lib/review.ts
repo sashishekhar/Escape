@@ -60,3 +60,14 @@ export function nextReview(
   if (next >= gaps.length) return null;
   return { step: next, dueOn: addDays(doneOn, gaps[next]) };
 }
+
+/**
+ * Week-8 sweep: is this problem weak as of `date`? Its latest result before today was FAILED or
+ * HINTED, and it hasn't been attempted today. Judging by today's result would bring a rematch you
+ * just failed straight back the same day.
+ */
+export function weakBefore(attempts: { result: Result; doneOn: ISODate }[], date: ISODate): boolean {
+  if (attempts.some((a) => a.doneOn === date)) return false;
+  const latest = attempts.filter((a) => a.doneOn < date).sort((a, b) => b.doneOn.localeCompare(a.doneOn))[0];
+  return latest?.result === "FAILED" || latest?.result === "HINTED";
+}
