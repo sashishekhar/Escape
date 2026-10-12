@@ -220,3 +220,36 @@
     animation: none;
   }
 }
+
+/* Revision sheet (/notes/sheet): plain black on white when printed, one page per track */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  nav,
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  body::after {
+    display: none !important;
+  }
+  body > div {
+    padding-bottom: 0 !important;
+  }
+  .print-sheet *,
+  main header * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    border-color: #999 !important;
+  }
+  .print-sheet section + section {
+    break-before: page;
+  }
+}

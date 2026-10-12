@@ -49,7 +49,8 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
       include: { attempts: { orderBy: { createdAt: "desc" }, take: 1, select: { note: true, result: true } } },
     }),
     prisma.review.findMany({
-      where: { OR: [{ status: "PENDING", dueOn: { lte: new Date(`${date}T00:00:00Z`) } }, { completedOn: new Date(`${date}T00:00:00Z`) }] },
+      // All pending reviews: buildToday decides what's due (the week-8 sweep pulls weak ones forward)
+      where: { OR: [{ status: "PENDING" }, { completedOn: new Date(`${date}T00:00:00Z`) }] },
       include: { item: { select: { track: true } } },
     }),
     prisma.setting.findUnique({ where: { id: 1 } }),
@@ -71,6 +72,9 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
           dsaStrength
         )
       : [];
+
+  const itemById = new Map(items.map((i) => [i.id, i]));
+  const isWeak = (itemId: string) => ["FAILED", "HINTED"].includes(itemById.get(itemId)?.attempts[0]?.result ?? "");
 
   const today = buildToday({
     date,
@@ -101,10 +105,10 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
       dueOn: fromDbDate(r.dueOn),
       status: r.status,
       completedOn: fromDbDate(r.completedOn),
+      weak: r.item.track === "DSA" && isWeak(r.itemId),
     })),
   });
 
-  const itemById = new Map(items.map((i) => [i.id, i]));
   const reviewById = new Map(reviews.map((r) => [r.id, r]));
 
   const toCard = (entry: Entry): Card => {

@@ -100,6 +100,25 @@ describe("buildToday: day modes", () => {
   });
 });
 
+describe("buildToday: week-8 sweep", () => {
+  const W8 = "2026-12-07"; // Monday of week 8
+  const later = "2026-12-30";
+
+  it("pulls every FAILED/HINTED rematch forward and lets rematches fill the DSA block", () => {
+    const weak = [1, 2, 3].map(() => review({ dueOn: later, weak: true, estMinutes: 20 }));
+    const notWeak = review({ dueOn: later, estMinutes: 20 });
+    const t = buildToday({ date: W8, startDate: START, items: dsaItems(3), reviews: [...weak, notWeak] });
+    expect(ids(t, "dsa").slice(0, 3)).toEqual(weak.map((r) => r.id));
+    expect(ids(t, "dsa")).not.toContain(notWeak.id);
+  });
+
+  it("leaves weak rematches on schedule before week 8", () => {
+    const weak = review({ dueOn: later, weak: true });
+    const t = buildToday({ date: "2026-11-30", startDate: START, items: dsaItems(2), reviews: [weak] });
+    expect(ids(t, "dsa")).not.toContain(weak.id);
+  });
+});
+
 describe("buildToday: keep warm after the 8 weeks", () => {
   const AFTER = "2026-12-14"; // Monday, day 61
   const SUNDAY_AFTER = "2026-12-13";
