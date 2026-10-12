@@ -3,6 +3,7 @@ import {
   COMMUTE_MINUTES,
   DSA_REVIEW_SHARE,
   FLASHCARD_CAP,
+  PROGRAM_WEEKS,
   MAX_OPEN_FOLLOWUPS,
   WEEKDAY_DESK,
   isKeepWarm,
@@ -40,6 +41,8 @@ export interface QueueReview {
   dueOn: ISODate;
   status: "PENDING" | "DONE";
   completedOn: ISODate | null;
+  /** The item's latest result was FAILED or HINTED: the week-8 sweep pulls it forward */
+  weak?: boolean;
 }
 
 export interface Entry {
@@ -117,6 +120,10 @@ export function buildToday(args: {
   const week = programWeek(date, startDate);
   const keepWarm = isKeepWarm(date, startDate);
   const phase: Phase = keepWarm ? "KEEP_WARM" : phaseFor(week);
+  // Week 8 (roadmap-v1 §1.5): every FAILED/HINTED problem comes back as a rematch, due or not
+  const sweep = !keepWarm && phase === "PERFORM" && week === PROGRAM_WEEKS;
+  // Only while weak rematches are actually waiting do they get the whole DSA block
+  const sweeping = sweep && reviews.some((r) => r.weak && r.status === "PENDING" && r.track === "DSA" && r.mode === "DESK");
   // Keep-warm Sundays are ordinary light days, not the 10-hour template
   const isSunday = weekday(date) === 0 && !keepWarm;
   const scale = (minutes: number) => (lowEnergy ? Math.round(minutes / 2) : minutes);
@@ -152,7 +159,7 @@ export function buildToday(args: {
     const list = reviews.filter((r) => filter(r) && !used.has(r.id));
     const today = list.filter((r) => r.status === "DONE" && r.completedOn === date);
     const due = list
-      .filter((r) => r.status === "PENDING" && r.dueOn <= date)
+      .filter((r) => r.status === "PENDING" && (r.dueOn <= date || (sweep && r.weak && r.mode === "DESK")))
       .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
     return [...today, ...due];
   };
@@ -276,7 +283,7 @@ export function buildToday(args: {
   const career = fill(careerBudget, candidates(deskOf("CAREER")));
   const deskTotal = scale(b.DSA + b.SD + b.WEBDEV + b.CAREER);
   const dsaBudget = Math.max(0, deskTotal - sum(sd) - sum(webdev) - sum(career));
-  const dsa = fill(dsaBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), Math.round(dsaBudget * DSA_REVIEW_SHARE));
+  const dsa = fill(dsaBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), Math.round(dsaBudget * (sweeping ? 1 : DSA_REVIEW_SHARE)));
 
   const desk = dropEmpty([
     section("dsa", "DSA", dsaBudget, dsa),

@@ -3,6 +3,7 @@ import { APPLICATION_KIND, applicationCounts, sortApplications, toStage, type Ap
 import { prisma } from "./prisma";
 import { CALIBRATION_DAYS, calibrated, calibrationFactors } from "./calibration";
 import { restDays } from "./day-mode";
+import { buildRevisionSheet } from "./revision";
 import { isMockNote } from "./mock";
 import { PROGRAM_START, PROGRAM_WEEKS } from "./program";
 import { projectTrack, type Projection } from "./projection";
@@ -176,6 +177,24 @@ export async function getNotes(): Promise<NoteEntry[]> {
     doneOn: fromDbDate(a.doneOn),
     isReview: a.reviewId !== null,
   }));
+}
+
+export async function getRevisionSheet() {
+  const items = await prisma.item.findMany({
+    where: { kind: { not: APPLICATION_KIND }, attempts: { some: {} } },
+    include: { attempts: { orderBy: { createdAt: "desc" }, select: { note: true, result: true } } },
+  });
+  return buildRevisionSheet(
+    items.map((i) => ({
+      id: i.id,
+      title: i.title,
+      track: i.track,
+      pattern: i.pattern,
+      url: i.url,
+      result: i.attempts[0].result,
+      note: i.attempts.find((a) => a.note)?.note ?? null,
+    }))
+  );
 }
 
 // ---------- Backlog ----------
