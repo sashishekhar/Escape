@@ -1,9 +1,11 @@
 import { fromDbDate, type ISODate } from "./dates";
-import { getDsaStrength, toApplication } from "./data";
+import { calibrated } from "./calibration";
+import { getCalibration, getDsaStrength, toApplication } from "./data";
 import { pickWarmup, resolveDayMode, type WarmupCandidate } from "./day-mode";
 import { dueSteps, hasInterviewOn, isApplication, type DueStep } from "./pipeline";
 import { prisma } from "./prisma";
 import { PROGRAM_START } from "./program";
+import { isRealNote } from "./mock";
 import { buildToday, type Entry, type Section, type Today } from "./queue";
 import type { Mode, Track } from "./types";
 
@@ -43,17 +45,20 @@ export interface ViewSection extends Omit<Section, "entries"> {
 }
 
 export async function getTodayView(date: ISODate): Promise<TodayView> {
-  const [allItems, reviews, setting, dsaStrength] = await Promise.all([
+  const [allItems, reviews, setting, dsaStrength, calibration] = await Promise.all([
     prisma.item.findMany({
-      include: { attempts: { orderBy: { createdAt: "desc" }, take: 1, select: { note: true, result: true } } },
+      // Latest few: [0] gives the latest result; the note is the latest real one (a bare [Mock] tag isn't)
+      include: { attempts: { orderBy: { createdAt: "desc" }, take: 5, select: { note: true, result: true } } },
     }),
     prisma.review.findMany({
-      where: { OR: [{ status: "PENDING", dueOn: { lte: new Date(`${date}T00:00:00Z`) } }, { completedOn: new Date(`${date}T00:00:00Z`) }] },
+      // All pending reviews: buildToday decides what's due (the week-8 sweep pulls weak ones forward)
+      where: { OR: [{ status: "PENDING" }, { completedOn: new Date(`${date}T00:00:00Z`) }] },
       include: { item: { select: { track: true } } },
     }),
     prisma.setting.findUnique({ where: { id: 1 } }),
     // Solves before today only, so the list doesn't reshuffle while you work through it
     getDsaStrength(date),
+    getCalibration(date),
   ]);
   // Applications live in the Item table but are never study quests
   const items = allItems.filter((i) => !isApplication(i));
@@ -70,6 +75,9 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
         )
       : [];
 
+  const itemById = new Map(items.map((i) => [i.id, i]));
+  const isWeak = (itemId: string) => ["FAILED", "HINTED"].includes(itemById.get(itemId)?.attempts[0]?.result ?? "");
+
   const today = buildToday({
     date,
     startDate: setting ? fromDbDate(setting.startDate) : PROGRAM_START,
@@ -80,7 +88,8 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
       track: i.track,
       kind: i.kind,
       mode: i.mode,
-      estMinutes: i.estMinutes,
+      // Unstarted items take as long as that kind of work really takes you (lib/calibration.ts)
+      estMinutes: i.status === "TODO" ? calibrated(i.estMinutes, i.track, i.kind, calibration) : i.estMinutes,
       order: i.order,
       status: i.status,
       completedOn: fromDbDate(i.completedOn),
@@ -98,10 +107,10 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
       dueOn: fromDbDate(r.dueOn),
       status: r.status,
       completedOn: fromDbDate(r.completedOn),
+      weak: r.item.track === "DSA" && isWeak(r.itemId),
     })),
   });
 
-  const itemById = new Map(items.map((i) => [i.id, i]));
   const reviewById = new Map(reviews.map((r) => [r.id, r]));
 
   const toCard = (entry: Entry): Card => {
@@ -121,7 +130,7 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
         estMinutes: i.estMinutes,
         hint: i.hint,
         diagnostic: i.diagnostic,
-        lastNote: i.attempts[0]?.note ?? null,
+        lastNote: i.attempts.find((a) => isRealNote(a.note))?.note ?? null,
       },
       review: review ? { id: review.id, mode: review.mode, step: review.step, total: review.gaps.length } : null,
     };

@@ -21,11 +21,11 @@ v0 is live: Today, reviews, logging, backlogs, progress, morning email, PWA. V1 
 | Wed 14 Oct | 0.5 Undo for reviews and flashcards ✅ | One mis-swipe resets a review plan with no way back | 45 min |
 | Sun 18 Oct | 1.1 Adaptive DSA ordering (pattern strength) ✅ | Week 2 is "weakest patterns first"; diagnostic ends 21 Oct | 1.5 h |
 | Sun 25 Oct | 1.2 Interview pipeline tracker ✅ | Applications start Sun 1 Nov | 1.5 h |
-| Sun 1 Nov | 1.3 Off-day and interview-day modes ✅ + estimate recalibration (open) | Interviews and sick days start to appear; projections need real times | 1.5 h |
-| Sun 8 Nov | 1.4 Mock interview mode | Week 7 (from 26 Nov) is timed sets and mocks | 1.5 h |
+| Sun 1 Nov | 1.3 Off-day and interview-day modes + estimate recalibration ✅ | Interviews and sick days start to appear; projections need real times | 1.5 h |
+| Sun 8 Nov | 1.4 Mock interview mode ✅ | Week 7 (from 26 Nov) is timed sets and mocks | 1.5 h |
 | Sun 15, 22 Nov | (no build) | Walkthrough #2 and take-home practice need the block | 0 |
-| Sun 29 Nov | 1.5 Week-8 sweep + revision sheet | Week 8 (from 3 Dec) re-solves every FAILED/HINTED problem | 1.5 h |
-| Sun 6 Dec | 1.6 Keep-warm mode after 9 Dec | Interviews will continue after the program ends | 1 h |
+| Sun 29 Nov | 1.5 Week-8 sweep + revision sheet ✅ | Week 8 (from 3 Dec) re-solves every FAILED/HINTED problem | 1.5 h |
+| Sun 6 Dec | 1.6 Keep-warm mode after 9 Dec ✅ | Interviews will continue after the program ends | 1 h |
 
 If a Sunday item doesn't fit in its block, it slips to the next free Sunday. **It never takes study time.**
 
@@ -94,7 +94,7 @@ If a Sunday item doesn't fit in its block, it slips to the next free Sunday. **I
 
 ### 1.3 Off-day and interview-day modes + estimate recalibration (Sun 1 Nov)
 
-> **Day modes built (12 Oct).** The Easy switch on Today is now a four-way picker: Normal / Easy / Off / Interview. **Off** plans nothing (due flashcards stay, marked optional). **Interview** shows the pipeline block plus a 30-min warm-up of two problems you solved cleanly, from your strongest patterns, easiest first. A day with an interview round in Jobs becomes an interview day automatically; picking Normal overrides it. Off and interview days are left out of the pace, and projections now read the start date from Setting. Stored in `Setting.lowEnergyDates` with suffixes (`:off`, `:interview`, `:normal`; a plain date stays Easy). No schema change. **Not built yet:** estimate recalibration.
+> **Day modes built (12 Oct).** The Easy switch on Today is now a four-way picker: Normal / Easy / Off / Interview. **Off** plans nothing (due flashcards stay, marked optional). **Interview** shows the pipeline block plus a 30-min warm-up of two problems you solved cleanly, from your strongest patterns, easiest first. A day with an interview round in Jobs becomes an interview day automatically; picking Normal overrides it. Off and interview days are left out of the pace, and projections now read the start date from Setting. Stored in `Setting.lowEnergyDates` with suffixes (`:off`, `:interview`, `:normal`; a plain date stays Easy). No schema change. **Recalibration built too (12 Oct):** actual ÷ estimated minutes per track + kind over the last 14 days (3+ samples, clamped 0.6×–1.6×), applied in memory to Today's fill and the projections, never written back. Mocks don't count. Stats lists the factors in use.
 **Why:** sick days, travel and real interviews will happen. Today has to stay zero-decision on those days, and the projections have to stay honest.
 - **Off day:** budget 0, except due flashcards (optional). Days marked off are excluded from the 7-day pace average, so one sick day doesn't push every projection back.
 - **Interview day:** Today shows only a 30-min warm-up (2 easy CLEAN re-solves from your strongest patterns, plus that company's pipeline notes), and everything else waits.
@@ -105,6 +105,8 @@ If a Sunday item doesn't fit in its block, it slips to the next free Sunday. **I
 **Done when:** marking yesterday "Off" doesn't change the projected finish dates, and Today on an interview day has a single warm-up section.
 
 ### 1.4 Mock interview mode (Sun 8 Nov)
+
+> **Built (12 Oct).** `/mock`: Single (1 medium/hard, 45 min) or Timed set (2 mediums, 60 min), random from problems solved and untouched for 14 days, title and pattern hidden until you finish, clock survives reloads. Logged as ordinary attempts tagged `[Mock]` (no schema change); a miss schedules a timed rematch if none is pending. **Change from the plan:** week 7 gets a timed-set block on Mon/Wed/Fri rather than daily, because daily sets left 2 DSA core problems unfinished in the 8-week simulation. Stats shows mock count, clean rate and median minutes.
 **Why:** week 7 is about performing under interview conditions: an unknown problem, a clock, and no hint of the pattern. Re-solving from your own backlog shows you the title and pattern, which gives the answer away.
 - "Mock" button on Today (desk): picks a random DONE medium/hard DSA problem not seen in 14 days, **hides title and pattern** (shows just the LeetCode link behind "Reveal problem"), and starts a 45-min timer.
 - "2 mediums in 60 min" variant for timed sets.
@@ -113,6 +115,8 @@ If a Sunday item doesn't fit in its block, it slips to the next free Sunday. **I
 **Done when:** a mock can be started, timed, logged, and seen in Stats, and the title stays hidden until revealed.
 
 ### 1.5 Week-8 sweep + revision sheet (Sun 29 Nov)
+
+> **Built (12 Oct).** In week 8, every pending DSA rematch whose latest result is FAILED/HINTED comes back now, due or not, and while any wait they may fill the whole DSA block. `/notes/sheet` (linked from Journal) prints black on white A4, one page per track, misses first, with your latest real note.
 **Why:** the week-8 plan is "re-solve all FAILED/HINTED problems, revise from Notes". Today's queue only shows reviews when they're *due*, so many failed problems wouldn't come up in week 8 at all.
 - In the PERFORM phase's last week, `buildToday` pulls every item whose latest attempt is FAILED or HINTED into rematches, weakest pattern first, regardless of due date.
 - `/notes/sheet`: a print-friendly revision sheet (one page per track, grouped by pattern, FAILED/HINTED first) for the commute and for the hour before each interview.
@@ -120,6 +124,8 @@ If a Sunday item doesn't fit in its block, it slips to the next free Sunday. **I
 **Done when:** on a simulated 3 Dec date, Today's DSA section is all rematches for FAILED/HINTED problems, and the sheet prints cleanly on A4.
 
 ### 1.6 Keep-warm mode after 9 Dec (Sun 6 Dec)
+
+> **Built (12 Oct).** From day 57: due reviews, two DSA problems (weakest first), 30 min of system design, flashcards only on the commute, no 10-hour Sunday. Stats shows a New cycle button that restarts the 8 weeks tomorrow.
 **Why:** `programWeek` clamps to week 8 forever, so from 10 Dec Today keeps building week-8 lists. Interviews will very likely still be running.
 - After the last program day, switch to a lighter steady state: due reviews, 1–2 DSA problems (weakest pattern first), 30 min of system design, and the pipeline.
 - Optionally allow "Start new cycle" from Stats, which sets a new `startDate` for a second round.

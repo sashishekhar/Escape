@@ -1,7 +1,9 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { connection } from "next/server";
 import { ListSkeleton, MissingDb, PageShell } from "@/components/page-shell";
 import { CutButton } from "@/components/progress/cut-button";
+import { NewCycleButton } from "@/components/progress/new-cycle-button";
 import { DownloadIcon } from "lucide-react";
 import { HudLabel, PX_BTN, PixelBar, PixelTitle } from "@/components/retro";
 import { buttonVariants } from "@/components/ui/button";
@@ -27,7 +29,8 @@ const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en
 async function ProgressView() {
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
-  const { tracks, patterns, totals } = await getProgress(todayIST());
+  const today = todayIST();
+  const { tracks, patterns, totals, calibration, endDate, mocks } = await getProgress(today);
 
   return (
     <div className="space-y-10">
@@ -49,12 +52,46 @@ async function ProgressView() {
 
       <section className="space-y-3">
         <PixelTitle as="h2">▸ Tracks</PixelTitle>
+        {calibration.length > 0 && (
+          <p className="text-sm text-dim">
+            Estimates matched to your last 2 weeks:{" "}
+            {calibration
+              .map(({ key, factor }) => {
+                const [track, kind] = key.split(":");
+                return `${TRACK_LABEL[track as keyof typeof TRACK_LABEL] ?? track} ${kind.toLowerCase()} ×${factor}`;
+              })
+              .join(" · ")}
+          </p>
+        )}
         {tracks.map((t) => (
           <TrackRow key={t.track} t={t} />
         ))}
       </section>
 
       <PatternTable patterns={patterns} />
+
+      <section className="space-y-3">
+        <PixelTitle as="h2">▸ Mock interviews</PixelTitle>
+        <p className="text-sm text-dim">
+          {mocks.count === 0
+            ? "None yet. Week 7 puts one on Mon, Wed and Fri; try one whenever you want a reality check."
+            : `${mocks.count} done · ${Math.round((mocks.cleanRate ?? 0) * 100)}% clean · median ${mocks.medianMinutes} min per problem`}
+        </p>
+        <Link href="/mock" className={cn(buttonVariants(), PX_BTN.secondary)}>
+          ▶ Start a mock
+        </Link>
+      </section>
+
+      {today > endDate && (
+        <section className="space-y-2">
+          <PixelTitle as="h2">▸ Bonus stage</PixelTitle>
+          <p className="text-sm text-dim">
+            The 8 weeks ended {fmtDate(endDate)}. Quests now runs the keep-warm plan: due reviews, two DSA problems
+            (weakest first), 30 min of system design and your pipeline. Want the full plan again?
+          </p>
+          <NewCycleButton />
+        </section>
+      )}
 
       <section className="space-y-2">
         <PixelTitle as="h2">▸ Save file</PixelTitle>

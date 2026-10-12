@@ -3,8 +3,10 @@ import {
   COMMUTE_MINUTES,
   DSA_REVIEW_SHARE,
   FLASHCARD_CAP,
+  PROGRAM_WEEKS,
   MAX_OPEN_FOLLOWUPS,
   WEEKDAY_DESK,
+  isKeepWarm,
   phaseFor,
   programDay,
   programWeek,
@@ -39,6 +41,8 @@ export interface QueueReview {
   dueOn: ISODate;
   status: "PENDING" | "DONE";
   completedOn: ISODate | null;
+  /** The item's latest result was FAILED or HINTED: the week-8 sweep pulls it forward */
+  weak?: boolean;
 }
 
 export interface Entry {
@@ -92,6 +96,12 @@ const WARMUP: StaticBlock = {
   title: "Two problems you've solved cleanly, then stop",
   note: "Timed in C++, just to warm up: nothing to log. Then read your notes for the company in Jobs. Everything else waits.",
 };
+const MOCK: StaticBlock = {
+  title: "Timed set: 2 mediums in 60 min",
+  url: "/mock",
+  note: "Solved problems you haven't seen for 2 weeks, titles hidden. Misses come back as rematches.",
+};
+const MOCK_MINUTES = 60;
 const FREE_LISTENING: StaticBlock = {
   title: "Free listening: mock interviews",
   url: "https://www.youtube.com/results?search_query=software+engineer+mock+interview",
@@ -114,8 +124,14 @@ export function buildToday(args: {
   const dayMode: DayMode = args.dayMode ?? (args.lowEnergy ? "EASY" : "NORMAL");
   const lowEnergy = dayMode === "EASY";
   const week = programWeek(date, startDate);
-  const phase = phaseFor(week);
-  const isSunday = weekday(date) === 0;
+  const keepWarm = isKeepWarm(date, startDate);
+  const phase: Phase = keepWarm ? "KEEP_WARM" : phaseFor(week);
+  // Week 8 (roadmap-v1 §1.5): every FAILED/HINTED problem comes back as a rematch, due or not
+  const sweep = !keepWarm && phase === "PERFORM" && week === PROGRAM_WEEKS;
+  // Only while weak rematches are actually waiting do they get the whole DSA block
+  const sweeping = sweep && reviews.some((r) => r.weak && r.status === "PENDING" && r.track === "DSA" && r.mode === "DESK");
+  // Keep-warm Sundays are ordinary light days, not the 10-hour template
+  const isSunday = weekday(date) === 0 && !keepWarm;
   const scale = (minutes: number) => (lowEnergy ? Math.round(minutes / 2) : minutes);
 
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -149,7 +165,7 @@ export function buildToday(args: {
     const list = reviews.filter((r) => filter(r) && !used.has(r.id));
     const today = list.filter((r) => r.status === "DONE" && r.completedOn === date);
     const due = list
-      .filter((r) => r.status === "PENDING" && r.dueOn <= date)
+      .filter((r) => r.status === "PENDING" && (r.dueOn <= date || (sweep && r.weak && r.mode === "DESK")))
       .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
     return [...today, ...due];
   };
@@ -198,7 +214,7 @@ export function buildToday(args: {
   const deskOf = (track: Track) => (i: QueueItem) => i.track === track && i.mode === "DESK";
   const deskReviewsOf = (...tracks: Track[]) => (r: QueueReview) => r.mode === "DESK" && tracks.includes(r.track);
 
-  const base = { date, day: programDay(date, startDate), week, phase, dayMode, lowEnergy, dayType: isSunday ? ("SUNDAY" as const) : ("WEEKDAY" as const) };
+  const base = { date, day: programDay(date, startDate), week, phase, dayMode, lowEnergy, dayType: weekday(date) === 0 ? ("SUNDAY" as const) : ("WEEKDAY" as const) };
 
   // Off: nothing planned; due flashcards stay available on the commute, marked optional
   if (dayMode === "OFF") {
@@ -249,8 +265,9 @@ export function buildToday(args: {
       )
     )
   );
-  const watching = fill(commuteBudget - flashMinutes, watchable);
-  const spare = commuteBudget - flashMinutes - sum(watching);
+  // Keep warm: no new lectures, the commute is for flashcards only
+  const watching = keepWarm ? [] : fill(commuteBudget - flashMinutes, watchable);
+  const spare = keepWarm ? 0 : commuteBudget - flashMinutes - sum(watching);
   const commute = dropEmpty([
     section("flashcards", "Review flashcards", Math.min(FLASHCARD_CAP, commuteBudget), flashcards),
     section("watch", "Watch & learn", commuteBudget - flashMinutes, watching),
@@ -271,10 +288,15 @@ export function buildToday(args: {
   const webdev = fill(webdevBudget, candidates(deskOf("WEBDEV")));
   const career = fill(careerBudget, candidates(deskOf("CAREER")));
   const deskTotal = scale(b.DSA + b.SD + b.WEBDEV + b.CAREER);
-  const dsaBudget = Math.max(0, deskTotal - sum(sd) - sum(webdev) - sum(career));
-  const dsa = fill(dsaBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), Math.round(dsaBudget * DSA_REVIEW_SHARE));
+  // Week 7 (Perform, before the week-8 sweep): a timed set on Mon/Wed/Fri comes out of the DSA time
+  // (roadmap-v1 §1.4). Three a week, not daily: the 8-week simulation shows daily sets leave DSA core unfinished.
+  const mockDay = phase === "PERFORM" && !sweep && [1, 3, 5].includes(weekday(date));
+  const mockBudget = mockDay ? scale(MOCK_MINUTES) : 0;
+  const dsaBudget = Math.max(0, deskTotal - sum(sd) - sum(webdev) - sum(career) - mockBudget);
+  const dsa = fill(dsaBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), Math.round(dsaBudget * (sweeping ? 1 : DSA_REVIEW_SHARE)));
 
   const desk = dropEmpty([
+    ...(mockDay ? [section("mock", "Mock interview", mockBudget, [], MOCK)] : []),
     section("dsa", "DSA", dsaBudget, dsa),
     section("sd", hldFirst ? "System Design: HLD day" : "System Design: LLD day", sdBudget, sd),
     section("webdev", "WebDev", webdevBudget, webdev),
