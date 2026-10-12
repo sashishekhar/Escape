@@ -19,7 +19,7 @@ v0 is live: Today, reviews, logging, backlogs, progress, morning email, PWA. V1 
 | Tue 13 Oct | 0.3 Seed can't overwrite your decisions ✅ | Re-seeding resets backlog order and bonus cuts | 30 min |
 | Wed 14 Oct | 0.4 Offline-safe logging ✅ | Commute connectivity; first commute is Thu 15 Oct | 3 h |
 | Wed 14 Oct | 0.5 Undo for reviews and flashcards ✅ | One mis-swipe resets a review plan with no way back | 45 min |
-| Sun 18 Oct | 1.1 Adaptive DSA ordering (pattern strength) | Week 2 is "weakest patterns first"; diagnostic ends 21 Oct | 1.5 h |
+| Sun 18 Oct | 1.1 Adaptive DSA ordering (pattern strength) ✅ | Week 2 is "weakest patterns first"; diagnostic ends 21 Oct | 1.5 h |
 | Sun 25 Oct | 1.2 Interview pipeline tracker | Applications start Sun 1 Nov | 1.5 h |
 | Sun 1 Nov | 1.3 Off-day and interview-day modes + estimate recalibration | Interviews and sick days start to appear; projections need real times | 1.5 h |
 | Sun 8 Nov | 1.4 Mock interview mode | Week 7 (from 26 Nov) is timed sets and mocks | 1.5 h |
@@ -72,6 +72,8 @@ If a Sunday item doesn't fit in its block, it slips to the next free Sunday. **I
 ## Tier 1: Just-in-time features (Sunday WebDev blocks)
 
 ### 1.1 Adaptive DSA ordering by pattern strength (Sun 18 Oct)
+
+> **Built (12 Oct).** Strength = mean of the last 5 solves per pattern: 50 % result (clean 1 / hinted 0.4 / failed 0), 25 % speed against target, 25 % confidence. Phone flashcards don't count (they're recall checks, not solves). Today uses solves logged *before* today, so the list doesn't reshuffle mid-day. Order: pinned problems (Move to top / Add as next now give a negative order), then diagnostics, then rounds over patterns weakest first, with weak patterns (< 50 %) taking two problems per round so one weak pattern can't fill a whole week. No schema change.
 **Why:** this is the core of the DSA plan (Features §3 [later]). The week-1 diagnostic is only useful if week 2 actually serves the weakest patterns first. Right now the DSA backlog is a fixed order.
 - Add a pure `patternStrength(attempts)` in `lib/` that weights clean rate, time against target (E 15 / M 25 / H 40 min) and confidence. Give it tests.
 - `buildToday` orders *unstarted* DSA items by weakest pattern first, keeping backlog order within a pattern. Anything you moved to the top by hand still wins.

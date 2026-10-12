@@ -45,6 +45,30 @@ const ids = (t: Today, key: string, part: "desk" | "commute" = "desk") =>
 
 const dsaItems = (n: number) => Array.from({ length: n }, () => item());
 
+describe("buildToday: adaptive DSA order", () => {
+  it("serves the weakest pattern first once there are solves, and backlog order before", () => {
+    const strong = item({ pattern: "Arrays" });
+    const weak = item({ pattern: "Graphs" });
+    const plain = buildToday({ date: MON_W1, startDate: START, items: [strong, weak], reviews: [] });
+    expect(ids(plain, "dsa")).toEqual([strong.id, weak.id]);
+    const adaptive = buildToday({
+      date: MON_W1,
+      startDate: START,
+      items: [strong, weak],
+      reviews: [],
+      dsaStrength: new Map([["Graphs", 0.2], ["Arrays", 0.9]]),
+    });
+    expect(ids(adaptive, "dsa")).toEqual([weak.id, strong.id]);
+  });
+
+  it("keeps a problem cleared today in place instead of reshuffling it", () => {
+    const done = item({ pattern: "Arrays", status: "DONE", completedOn: MON_W1 });
+    const weak = item({ pattern: "Graphs" });
+    const t = buildToday({ date: MON_W1, startDate: START, items: [done, weak], reviews: [], dsaStrength: new Map([["Graphs", 0.1]]) });
+    expect(ids(t, "dsa")).toEqual([done.id, weak.id]);
+  });
+});
+
 describe("buildToday: weekday", () => {
   it("gives DSA the whole 3h desk when nothing else is ready", () => {
     const items = dsaItems(6);
