@@ -13,6 +13,7 @@ import { RESULT_STYLE, formatMinutes } from "@/lib/track-style";
 import type { Track } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { AddItemSheet } from "./add-item-sheet";
+import { ItemLink } from "@/components/item-link";
 
 type View = "OPEN" | "DONE" | "SKIPPED";
 
@@ -57,9 +58,9 @@ export function BacklogList({ track, items }: { track: Track; items: BacklogItem
               {view === "OPEN" && <span className="w-7 pt-1 text-right font-pixel text-[9px] text-dim">{String(idx + 1).padStart(2, "0")}</span>}
               <div className="min-w-0 flex-1 space-y-1.5">
                 {item.url ? (
-                  <a href={item.url} target="_blank" rel="noreferrer" className="text-lg leading-tight text-foreground hover:text-coin">
+                  <ItemLink href={item.url} className="text-lg leading-tight text-foreground hover:text-coin">
                     {item.title}
-                  </a>
+                  </ItemLink>
                 ) : (
                   <p className="text-lg leading-tight text-foreground">{item.title}</p>
                 )}

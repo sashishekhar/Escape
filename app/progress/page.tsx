@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 export default function ProgressPage() {
   return (
-    <PageShell title="Stats" subtitle="Projected against 9 Dec">
+    <PageShell title="Stats" subtitle="Projected against the last day of week 8">
       <Suspense fallback={<ListSkeleton rows={5} />}>
         <ProgressView />
       </Suspense>
@@ -64,7 +64,7 @@ async function ProgressView() {
           </p>
         )}
         {tracks.map((t) => (
-          <TrackRow key={t.track} t={t} />
+          <TrackRow key={t.track} t={t} endDate={endDate} />
         ))}
       </section>
 
@@ -107,7 +107,7 @@ async function ProgressView() {
   );
 }
 
-function TrackRow({ t }: { t: TrackProgress }) {
+function TrackRow({ t, endDate }: { t: TrackProgress; endDate: string }) {
   const p = t.projection;
   const status =
     p.status === "DONE"
@@ -116,7 +116,7 @@ function TrackRow({ t }: { t: TrackProgress }) {
         ? `Projection after ${MIN_ACTIVE_DAYS} days of logs`
         : p.status === "ON_TRACK"
           ? `On track · finishes ~${fmtDate(p.finishOn!)}`
-          : `~${p.daysLate} days past 9 Dec at ${Math.round(p.pace)} min/day`;
+          : `~${p.daysLate} days past ${fmtDate(endDate)} at ${Math.round(p.pace)} min/day`;
 
   return (
     <div className="pixel-box space-y-2.5 bg-panel p-3">

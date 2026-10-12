@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { ExternalLinkIcon } from "lucide-react";
+import { BookOpenIcon, ExternalLinkIcon } from "lucide-react";
 import { toast } from "sonner";
 import { logMock, startMock } from "@/app/actions/mock";
 import { HudLabel, PX_BTN, PX_TOGGLE, PixelTag, PixelTitle } from "@/components/retro";
@@ -12,6 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { MOCK_SPEC, type MockCandidate, type MockKind } from "@/lib/mock";
 import type { Result } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ItemLink, isInApp } from "@/components/item-link";
 
 const KEY = "escape:mock:v1";
 
@@ -115,9 +116,9 @@ function Clock({ mock, onFinish, onAbandon }: { mock: Running; onFinish: (elapse
             <PixelTag className="border-dsa text-dsa">{p.difficulty?.toLowerCase() ?? "?"}</PixelTag>
           </div>
           {p.url && (
-            <a href={p.url} target="_blank" rel="noreferrer" className={cn(buttonVariants(), PX_BTN.secondary)}>
-              <ExternalLinkIcon /> Open
-            </a>
+            <ItemLink href={p.url} className={cn(buttonVariants(), PX_BTN.secondary)}>
+              {isInApp(p.url) ? <BookOpenIcon /> : <ExternalLinkIcon />} {isInApp(p.url) ? "Read" : "Open"}
+            </ItemLink>
           )}
         </div>
       ))}

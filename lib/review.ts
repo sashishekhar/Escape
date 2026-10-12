@@ -1,5 +1,5 @@
 import { addDays, type ISODate } from "./dates";
-import type { Mode, Result, Track } from "./types";
+import { CHEATSHEET_KIND, EXERCISE_KIND, READ_KIND, STUDY_KIND, type Mode, type Result, type Track } from "./types";
 
 export interface ReviewPlan {
   mode: Mode;
@@ -20,6 +20,12 @@ export function planReviews(input: {
 }): ReviewPlan | null {
   const { track, kind, result, confidence, estMinutes } = input;
 
+  // A worked solution read on the commute: recall the idea later, on the phone
+  if (track === "DSA" && kind === STUDY_KIND) {
+    const gaps = result !== "CLEAN" || confidence <= 2 ? [3, 10] : [7, 21];
+    return { mode: "COMMUTE", gaps, estMinutes: FLASHCARD_MINUTES };
+  }
+
   if (track === "DSA") {
     if (result !== "CLEAN" || confidence <= 2) {
       return { mode: "DESK", gaps: [3, 7, 15], estMinutes };
@@ -34,6 +40,19 @@ export function planReviews(input: {
   }
 
   if (track === "LLD" && kind === "IMPLEMENT") return { mode: "DESK", gaps: [14], estMinutes: 15 };
+
+  // WebDev reading (cheat sheets, project walkthroughs): self-test flashcards that come back
+  // through interview season, not just once
+  if (track === "WEBDEV" && (kind === CHEATSHEET_KIND || kind === READ_KIND)) {
+    const gaps = result !== "CLEAN" || confidence <= 2 ? [3, 10, 25] : [7, 21, 45];
+    return { mode: "COMMUTE", gaps, estMinutes: 5 };
+  }
+
+  // A JS exercise: re-derive it on the phone; one that needed the solution comes back sooner
+  if (track === "WEBDEV" && kind === EXERCISE_KIND) {
+    const gaps = result !== "CLEAN" || confidence <= 2 ? [3, 10, 30] : [14, 45];
+    return { mode: "COMMUTE", gaps, estMinutes: FLASHCARD_MINUTES };
+  }
 
   if ((track === "LLD" || track === "WEBDEV") && kind === "CONCEPT") {
     return { mode: "COMMUTE", gaps: [7], estMinutes: FLASHCARD_MINUTES };

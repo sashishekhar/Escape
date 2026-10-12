@@ -93,7 +93,7 @@ A review counts as successful when it's `CLEAN` with confidence ≥ 3; it then m
 
 ## 7. Progress & Projection [v0: simple / later: charts]
 - Per-track progress: done / total CORE items.
-- **Projected finish date** per track = remaining minutes ÷ rolling 7-day average of minutes per day. Shown neutrally, e.g. "on track", or "~6 days past 9 Dec, cut 8 STRETCH items?" with a one-click cut.
+- **Projected finish date** per track = remaining minutes ÷ rolling 7-day average of minutes per day. Shown neutrally, e.g. "on track", or "~6 days past 7 Dec, cut 8 STRETCH items?" with a one-click cut.
 - **[later]** Pattern-strength heatmap and actual-vs-estimated time chart.
 
 ---

@@ -11,3 +11,9 @@ export const TRACK_LABEL: Record<Track, string> = {
   WEBDEV: "WebDev",
   CAREER: "Career",
 };
+
+/** Item kinds read or practised in the app (lib/problems.ts, lib/guides.ts), not plain links */
+export const STUDY_KIND = "STUDY"; // DSA worked solution, read on the commute
+export const EXERCISE_KIND = "EXERCISE"; // JS exercise, weekday WebDev desk slot
+export const CHEATSHEET_KIND = "CHEATSHEET"; // WebDev interview cheat sheet, commute
+export const READ_KIND = "READ"; // project code walkthrough part, commute

@@ -14,6 +14,29 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Today sends the reading pages on its list (/problems/…, /learn/…) so they open offline on the commute.
+// Already-cached pages are left alone; the network-first handler below refreshes them on each visit.
+self.addEventListener("message", (event) => {
+  const { type, urls } = event.data || {};
+  if (type !== "precache" || !Array.isArray(urls)) return;
+  const pages = urls.filter((u) => typeof u === "string" && /^\/(problems|learn)\/[\w-]+$/.test(u)).slice(0, 40);
+  event.waitUntil(
+    caches.open(PAGES).then((cache) =>
+      Promise.all(
+        pages.map((u) =>
+          cache.match(u).then((hit) =>
+            hit
+              ? null
+              : fetch(u, { credentials: "same-origin" })
+                  .then((res) => (res.ok && !res.redirected ? cache.put(u, res) : null))
+                  .catch(() => null)
+          )
+        )
+      )
+    )
+  );
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;

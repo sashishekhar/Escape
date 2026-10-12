@@ -58,6 +58,7 @@ export interface RankableItem {
   order: number;
   pattern?: string | null;
   diagnostic?: boolean;
+  priority?: "CORE" | "STRETCH";
 }
 
 /**
@@ -66,6 +67,8 @@ export interface RankableItem {
  * 2. Week-1 diagnostics, in backlog order, until they're all done.
  * 3. The rest in rounds over patterns, weakest first: a weak pattern gives two problems per round,
  *    others one, each in backlog order. So weak patterns lead and repeat, without a week of only graphs.
+ *    Core problems go through these rounds first, then bonus ones, so a pattern with few core
+ *    problems never serves its bonus ones ahead of another pattern's core.
  * With no solves logged yet, this is plain backlog order.
  */
 export function rankDsa<T extends RankableItem>(items: T[], strength: Map<string, number>): T[] {
@@ -75,7 +78,11 @@ export function rankDsa<T extends RankableItem>(items: T[], strength: Map<string
   const pinned = items.filter((i) => i.order < 0).sort(byOrder);
   const diagnostics = items.filter((i) => i.order >= 0 && i.diagnostic).sort(byOrder);
   const rest = items.filter((i) => i.order >= 0 && !i.diagnostic).sort(byOrder);
+  const isBonus = (i: T) => i.priority === "STRETCH";
+  return [...pinned, ...diagnostics, ...roundsByPattern(rest.filter((i) => !isBonus(i)), strength), ...roundsByPattern(rest.filter(isBonus), strength)];
+}
 
+function roundsByPattern<T extends RankableItem>(rest: T[], strength: Map<string, number>): T[] {
   const groups = new Map<string, T[]>();
   for (const i of rest) groups.set(patternKey(i.pattern), [...(groups.get(patternKey(i.pattern)) ?? []), i]);
   const strengthOf = (key: string) => strength.get(key) ?? UNTESTED_STRENGTH;
@@ -86,5 +93,5 @@ export function rankDsa<T extends RankableItem>(items: T[], strength: Map<string
   while (patterns.some((p) => groups.get(p)!.length)) {
     for (const p of patterns) rounds.push(...groups.get(p)!.splice(0, strengthOf(p) < WEAK_BELOW ? 2 : 1));
   }
-  return [...pinned, ...diagnostics, ...rounds];
+  return rounds;
 }

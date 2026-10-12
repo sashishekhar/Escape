@@ -5,10 +5,10 @@ import { pickWarmup, resolveDayMode, type WarmupCandidate } from "./day-mode";
 import { dueSteps, hasInterviewOn, isApplication, type DueStep } from "./pipeline";
 import { prisma } from "./prisma";
 import { PROGRAM_START } from "./program";
-import { isRealNote } from "./mock";
+import { isMockNote, isRealNote } from "./mock";
 import { weakBefore } from "./review";
 import { buildToday, type Entry, type Section, type Today } from "./queue";
-import type { Mode, Track } from "./types";
+import { STUDY_KIND, type Mode, type Track } from "./types";
 
 export interface CardItem {
   id: string;
@@ -49,7 +49,7 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
   const [allItems, reviews, setting, dsaStrength, calibration] = await Promise.all([
     prisma.item.findMany({
       // Latest few: [0] gives the latest result; the note is the latest real one (a bare [Mock] tag isn't)
-      include: { attempts: { orderBy: { createdAt: "desc" }, take: 5, select: { note: true, result: true, doneOn: true } } },
+      include: { attempts: { orderBy: { createdAt: "desc" }, take: 5, select: { note: true, result: true, doneOn: true, reviewId: true } } },
     }),
     prisma.review.findMany({
       // All pending reviews: buildToday decides what's due (the week-8 sweep pulls weak ones forward)
@@ -70,8 +70,16 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
     dayMode === "INTERVIEW"
       ? pickWarmup(
           items
-            .filter((i) => i.track === "DSA" && i.status === "DONE")
-            .map((i) => ({ id: i.id, title: i.title, url: i.url, pattern: i.pattern, difficulty: i.difficulty, lastResult: i.attempts[0]?.result ?? null })),
+            .filter((i) => i.track === "DSA" && i.kind !== STUDY_KIND && i.status === "DONE")
+            .map((i) => ({
+              id: i.id,
+              title: i.title,
+              url: i.url,
+              pattern: i.pattern,
+              difficulty: i.difficulty,
+              // The latest first solve: a "Shaky" flashcard or a missed mock shouldn't hide a clean solve
+              lastResult: i.attempts.find((a) => !a.reviewId && !isMockNote(a.note))?.result ?? null,
+            })),
           dsaStrength
         )
       : [];
@@ -100,6 +108,7 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
       afterId: i.afterId,
       pattern: i.pattern,
       diagnostic: i.diagnostic,
+      priority: i.priority,
     })),
     reviews: reviews.map((r) => ({
       id: r.id,

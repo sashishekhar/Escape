@@ -1,0 +1,114 @@
+[
+  {
+    "slug": "meeting-rooms-ii",
+    "number": 253,
+    "title": "Meeting Rooms II",
+    "difficulty": "MEDIUM",
+    "statement": [
+      "You are given a list of meetings, each as a pair [start, end] with start < end. A meeting uses a room from start up to, but not including, end: a meeting that ends at 10 and one that starts at 10 can share a room.",
+      "Return the minimum number of conference rooms needed to hold every meeting."
+    ],
+    "examples": [
+      { "input": "intervals = [[0,30],[5,10],[15,20]]", "output": "2", "note": "[0,30] overlaps both others, but [5,10] and [15,20] can use the same second room." },
+      { "input": "intervals = [[7,10],[2,4]]", "output": "1" },
+      { "input": "intervals = [[1,5],[5,10]]", "output": "1", "note": "Touching ends don't overlap." }
+    ],
+    "constraints": ["1 ≤ intervals.length ≤ 10^4", "0 ≤ start < end ≤ 10^6"],
+    "signature": "int minMeetingRooms(vector<vector<int>>& intervals);",
+    "followUp": ["Can you return which room each meeting goes to, not just the count?"]
+  },
+  {
+    "slug": "alien-dictionary",
+    "number": 269,
+    "title": "Alien Dictionary",
+    "difficulty": "HARD",
+    "statement": [
+      "An alien language uses the lowercase English letters, but in an order you don't know. You are given a list of words that is claimed to be sorted in that language's dictionary order.",
+      "Dictionary order works as in English: compare two words at the first position where they differ, and the word with the smaller letter there comes first. If one word is a prefix of the other, the shorter word comes first, so [\"abc\", \"ab\"] is not a valid sorted list.",
+      "Return a string containing every distinct letter that appears in the words, ordered so that it is consistent with the list. If no order is consistent, return \"\". If several orders work, return any one of them."
+    ],
+    "examples": [
+      { "input": "words = [\"wrt\",\"wrf\",\"er\",\"ett\",\"rftt\"]", "output": "\"wertf\"", "note": "t < f (wrt, wrf), w < e (wrf, er), r < t (er, ett), e < r (ett, rftt)." },
+      { "input": "words = [\"z\",\"x\"]", "output": "\"zx\"" },
+      { "input": "words = [\"z\",\"x\",\"z\"]", "output": "\"\"", "note": "z < x and x < z can't both hold." },
+      { "input": "words = [\"abc\",\"ab\"]", "output": "\"\"", "note": "A longer word can't come before its own prefix." }
+    ],
+    "constraints": ["1 ≤ words.length ≤ 100", "1 ≤ words[i].length ≤ 100", "words[i] has lowercase English letters only"],
+    "signature": "string alienOrder(vector<string>& words);",
+    "followUp": ["Letters that never get compared can go anywhere: make sure they still appear in your answer."]
+  },
+  {
+    "slug": "graph-valid-tree",
+    "number": 261,
+    "title": "Graph Valid Tree",
+    "difficulty": "MEDIUM",
+    "statement": [
+      "You have n nodes labelled 0 to n − 1 and a list of undirected edges, where edges[i] = [a, b] joins a and b.",
+      "Return true if these edges form a valid tree: every node is connected to every other, and there is no cycle. Otherwise return false."
+    ],
+    "examples": [
+      { "input": "n = 5, edges = [[0,1],[0,2],[0,3],[1,4]]", "output": "true" },
+      { "input": "n = 5, edges = [[0,1],[1,2],[2,3],[1,3],[1,4]]", "output": "false", "note": "1 → 2 → 3 → 1 is a cycle." },
+      { "input": "n = 4, edges = [[0,1],[2,3]]", "output": "false", "note": "Two separate pieces." }
+    ],
+    "constraints": ["1 ≤ n ≤ 2000", "0 ≤ edges.length ≤ 5000", "No self-loops and no repeated edges"],
+    "signature": "bool validTree(int n, vector<vector<int>>& edges);",
+    "followUp": ["Solve it once with union-find and once with DFS/BFS. Which check lets you return false before looking at a single edge?"]
+  },
+  {
+    "slug": "encode-and-decode-strings",
+    "number": 271,
+    "title": "Encode and Decode Strings",
+    "difficulty": "MEDIUM",
+    "statement": [
+      "Design an encoder that turns a list of strings into a single string, and a decoder that turns that string back into exactly the original list (as if it were sent over a network).",
+      "The strings may contain any of the 256 ASCII characters, including whatever separator you might want to use, so splitting on a special character is not enough. Don't use a serialization library or eval: the point is to design the format yourself."
+    ],
+    "examples": [
+      { "input": "strs = [\"Hello\",\"World\"]", "output": "[\"Hello\",\"World\"]", "note": "decode(encode(strs)) must return the original list." },
+      { "input": "strs = [\"\"]", "output": "[\"\"]", "note": "An empty string is still one element." },
+      { "input": "strs = [\"a#b\",\"#\",\"5#x\"]", "output": "[\"a#b\",\"#\",\"5#x\"]", "note": "Your separator character can appear inside the strings." }
+    ],
+    "constraints": ["1 ≤ strs.length ≤ 200", "0 ≤ strs[i].length ≤ 200", "strs[i] may contain any of the 256 ASCII characters"],
+    "signature": "class Codec {\npublic:\n  string encode(vector<string>& strs);\n  vector<string> decode(string s);\n};",
+    "followUp": ["Could your format also tell an empty list apart from a list holding one empty string?"]
+  },
+  {
+    "slug": "binary-tree-vertical-order-traversal",
+    "number": 314,
+    "title": "Binary Tree Vertical Order Traversal",
+    "difficulty": "MEDIUM",
+    "statement": [
+      "Given the root of a binary tree, return its values column by column, from the leftmost column to the rightmost.",
+      "The root is in column 0. A left child is one column to the left of its parent (column − 1), a right child one column to the right (column + 1).",
+      "Inside a column, list values from top to bottom. If two nodes are in the same row and the same column, the one further left comes first, i.e. the order a level-order (BFS) traversal visits them, left child before right."
+    ],
+    "examples": [
+      { "input": "root = [3,9,20,null,null,15,7]", "output": "[[9],[3,15],[20],[7]]" },
+      { "input": "root = [3,9,8,4,0,1,7]", "output": "[[4],[9],[3,0,1],[8],[7]]", "note": "0 (under 9) and 1 (under 8) share row 2, column 0: 0 is further left, so it comes first." },
+      { "input": "root = []", "output": "[]" }
+    ],
+    "constraints": ["0 ≤ number of nodes ≤ 100", "−100 ≤ Node.val ≤ 100"],
+    "signature": "vector<vector<int>> verticalOrder(TreeNode* root);",
+    "followUp": ["LeetCode 987 (free) breaks same-row, same-column ties by value instead. What changes in your code?"]
+  },
+  {
+    "slug": "design-hit-counter",
+    "number": 362,
+    "title": "Design Hit Counter",
+    "difficulty": "MEDIUM",
+    "statement": [
+      "Design a counter of the hits received in the past 5 minutes (300 seconds).",
+      "HitCounter() creates the counter. void hit(int timestamp) records one hit at timestamp (in seconds); several hits can share a timestamp. int getHits(int timestamp) returns how many hits happened in the 300 seconds up to and including timestamp, i.e. at a time t with timestamp − 300 < t ≤ timestamp.",
+      "Calls arrive in chronological order: timestamps never decrease."
+    ],
+    "examples": [
+      { "input": "hit(1), hit(2), hit(3), getHits(4)", "output": "3" },
+      { "input": "then hit(300), getHits(300)", "output": "4" },
+      { "input": "then getHits(301)", "output": "3", "note": "The hit at 1 is now more than 300 seconds old." }
+    ],
+    "constraints": ["1 ≤ timestamp ≤ 2 · 10^9", "Timestamps are non-decreasing", "At most 300 calls in total"],
+    "signature": "class HitCounter {\npublic:\n  HitCounter();\n  void hit(int timestamp);\n  int getHits(int timestamp);\n};",
+    "followUp": ["What if there were millions of hits per second? Can you keep memory fixed no matter the traffic?"]
+  }
+]
