@@ -20,7 +20,7 @@ v0 is live: Today, reviews, logging, backlogs, progress, morning email, PWA. V1 
 | Wed 14 Oct | 0.4 Offline-safe logging ✅ | Commute connectivity; first commute is Thu 15 Oct | 3 h |
 | Wed 14 Oct | 0.5 Undo for reviews and flashcards ✅ | One mis-swipe resets a review plan with no way back | 45 min |
 | Sun 18 Oct | 1.1 Adaptive DSA ordering (pattern strength) ✅ | Week 2 is "weakest patterns first"; diagnostic ends 21 Oct | 1.5 h |
-| Sun 25 Oct | 1.2 Interview pipeline tracker | Applications start Sun 1 Nov | 1.5 h |
+| Sun 25 Oct | 1.2 Interview pipeline tracker ✅ | Applications start Sun 1 Nov | 1.5 h |
 | Sun 1 Nov | 1.3 Off-day and interview-day modes + estimate recalibration | Interviews and sick days start to appear; projections need real times | 1.5 h |
 | Sun 8 Nov | 1.4 Mock interview mode | Week 7 (from 26 Nov) is timed sets and mocks | 1.5 h |
 | Sun 15, 22 Nov | (no build) | Walkthrough #2 and take-home practice need the block | 0 |
@@ -82,6 +82,8 @@ If a Sunday item doesn't fit in its block, it slips to the next free Sunday. **I
 **Done when:** after logging two FAILED attempts on Graphs, the next DSA problem on Today is a Graphs problem.
 
 ### 1.2 Interview pipeline tracker (Sun 25 Oct)
+
+> **Built (12 Oct).** New **Jobs** tab (`/pipeline`): add in a few seconds (company, role, link, optional next-step date), move forward one tap at a time (▶ OA, ▶ Round 1 … ▶ Offer), or pick any stage including Rejected / No reply; notes save when the box loses focus. Steps due today or tomorrow (or already past, in amber) appear at the top of Today and first in the morning email. Tiles show this program week's count against 5 and the total against 30. Stored as CAREER items with kind `APPLICATION`, kept out of the study queue, backlogs, progress and projections. No schema change.
 **Why:** applications start 1 Nov (5+/week, ≥ 30 total). Once OAs and rounds start, a missed deadline costs more than any unsolved problem.
 - No new table: an application is a CAREER `Item` with `kind: "APPLICATION"`: `title` = company · role, `url` = posting, `pattern` = stage (`APPLIED → OA → ROUND_n → OFFER | REJECTED | GHOSTED`), `availableOn` = next step date, `hint` = notes.
 - A small `/pipeline` page (or a Career tab on Backlog): add in under 10 seconds from a phone, then move to the next stage with one tap.
