@@ -89,3 +89,17 @@ describe("renderMorningEmail", () => {
     expect(e.text).toContain("Yesterday: nothing logged. Today's list picks up where you left off.");
   });
 });
+
+describe("renderMorningEmail: in-app links", () => {
+  it("links in-app pages with the full address, so they open from a mail client", () => {
+    const study = card("Study: Decode Ways", 10, { item: { ...card("x", 10).item, title: "Study: Decode Ways", url: "/problems/decode-ways" } });
+    const e = renderMorningEmail({
+      view: { ...view, commute: [{ key: "watch", title: "Watch & learn", budget: 180, cards: [study] }] },
+      yesterday: { items: 0, reviews: 0, minutes: 0 },
+      tracks: [],
+      appUrl: "https://escape.example/",
+    });
+    expect(e.html).toContain('href="https://escape.example/problems/decode-ways"');
+    expect(e.html).toContain('href="https://leetcode.com/problems/3sum/"');
+  });
+});

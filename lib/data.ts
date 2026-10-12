@@ -305,7 +305,15 @@ export async function getProgress(today: ISODate) {
   const trackOf = new Map(items.map((i) => [i.id, i.track]));
   // Follow-ups of a skipped parent can never unlock (skips made before skipping cascaded): not remaining work
   const statusOf = new Map(items.map((i) => [i.id, i.status]));
-  const orphaned = (i: { afterId: string | null; status: string }) => i.status === "TODO" && !!i.afterId && statusOf.get(i.afterId) === "SKIPPED";
+  const afterOf = new Map(items.map((i) => [i.id, i.afterId]));
+  const orphaned = (i: { afterId: string | null; status: string }) => {
+    if (i.status !== "TODO") return false;
+    // Any skipped ancestor blocks it: chains like walkthrough part 1 → 2 → 3 → rehearsal
+    for (let p = i.afterId, hops = 0; p && hops < 50; p = afterOf.get(p) ?? null, hops++) {
+      if (statusOf.get(p) === "SKIPPED") return true;
+    }
+    return false;
+  };
 
   const tracks: TrackProgress[] = TRACKS.map((track) => {
     const own = items.filter((i) => i.track === track);

@@ -100,6 +100,7 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
       afterId: i.afterId,
       pattern: i.pattern,
       diagnostic: i.diagnostic,
+      priority: i.priority,
     })),
     reviews: reviews.map((r) => ({
       id: r.id,

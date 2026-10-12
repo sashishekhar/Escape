@@ -88,6 +88,8 @@ export function renderMorningEmail(args: {
     ? `\nINTERVIEW PIPELINE\n${view.pipeline.map((d) => `  - ${d.application.title}: ${d.label}`).join("\n")}`
     : "";
 
+  // In-app pages (/problems, /learn, /mock) need the full address in a mail client
+  const abs = (url: string) => (url.startsWith("/") ? `${appUrl.replace(/\/+$/, "")}${url}` : url);
   const htmlSection = (title: string, sections: ViewSection[]) => {
     if (!sections.length) return "";
     const blocks = sections
@@ -95,12 +97,12 @@ export function renderMorningEmail(args: {
         const rows = s.cards
           .map((c) => {
             const label = esc(cardLabel(c));
-            const link = c.item.url ? `<a href="${esc(c.item.url)}" style="color:#4f46e5;text-decoration:none">${label}</a>` : label;
+            const link = c.item.url ? `<a href="${esc(abs(c.item.url))}" style="color:#4f46e5;text-decoration:none">${label}</a>` : label;
             return `<li style="margin:4px 0">${link} <span style="color:#71717a">· ${formatMinutes(c.entry.estMinutes)}</span></li>`;
           })
           .join("");
         const block = s.block
-          ? `<li style="margin:4px 0">${s.block.url ? `<a href="${esc(s.block.url)}" style="color:#4f46e5;text-decoration:none">${esc(s.block.title)}</a>` : esc(s.block.title)}</li>`
+          ? `<li style="margin:4px 0">${s.block.url ? `<a href="${esc(abs(s.block.url))}" style="color:#4f46e5;text-decoration:none">${esc(s.block.title)}</a>` : esc(s.block.title)}</li>`
           : "";
         return `<p style="margin:12px 0 4px;font-weight:600">${esc(s.title)}</p><ul style="margin:0;padding-left:18px">${block}${rows}</ul>`;
       })
