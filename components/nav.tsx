@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarCheckIcon, ChartNoAxesColumnIcon, LayersIcon, ListOrderedIcon, NotebookPenIcon } from "lucide-react";
+import { BriefcaseIcon, CalendarCheckIcon, ChartNoAxesColumnIcon, LayersIcon, ListOrderedIcon, NotebookPenIcon } from "lucide-react";
 import { SyncBadge } from "@/components/sync/outbox-sync";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/review", label: "Cards", icon: LayersIcon, match: (p: string) => p.startsWith("/review") },
   { href: "/notes", label: "Journal", icon: NotebookPenIcon, match: (p: string) => p.startsWith("/notes") },
   { href: "/tracks/DSA", label: "Backlog", icon: ListOrderedIcon, match: (p: string) => p.startsWith("/tracks") },
+  { href: "/pipeline", label: "Jobs", icon: BriefcaseIcon, match: (p: string) => p.startsWith("/pipeline") },
   { href: "/progress", label: "Stats", icon: ChartNoAxesColumnIcon, match: (p: string) => p.startsWith("/progress") },
 ];
 
@@ -45,7 +46,7 @@ export function Nav() {
         <div className="flex justify-end px-2 pt-1 empty:hidden">
           <SyncBadge />
         </div>
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-6">
           {LINKS.map(({ href, label, icon: Icon, match }) => (
             <Link
               key={href}
