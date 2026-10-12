@@ -150,11 +150,13 @@ function hldItems(): Seed[] {
 }
 
 function lldItems(): Seed[] {
-  const rows = load<VideoSource & { title: string; kind: "CONCEPT" | "PROBLEM"; priority: "CORE" | "STRETCH"; by?: string; note?: string }>("lld");
+  const all = load<VideoSource & { title: string; kind: "CONCEPT" | "PROBLEM"; priority: "CORE" | "STRETCH"; by?: string; note?: string }>("lld");
+  // Course order (seed/lld.json follows Coder Army's course), core first, then bonus lectures in course order
+  const rows = [...all.filter((r) => r.priority === "CORE"), ...all.filter((r) => r.priority !== "CORE")];
   return rows.flatMap((r, i): Seed[] => {
     const key = `lld:${slugify(r.title)}`;
     const base = { track: "LLD" as const, url: watchUrl(r), priority: r.priority, pattern: r.kind === "CONCEPT" ? "Concepts" : "Machine coding" };
-    const watchHint = [sourceHint(r.by), r.note].filter(Boolean).join(" ") || null;
+    const watchHint = [sourceHint(r.by), r.note].filter(Boolean).join(". ") || null;
     if (r.kind === "CONCEPT") {
       return [{ ...base, key, kind: "CONCEPT", title: r.title, mode: "COMMUTE", estMinutes: watchMinutes(r, 40), order: i * 10, hint: watchHint }];
     }

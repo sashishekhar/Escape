@@ -284,7 +284,11 @@ export function buildToday(args: {
     candidates((i) => i.track === t && i.mode === "COMMUTE" && (doneToday(i) || i.kind !== "WATCH" || !watchBlocked(t)))
   );
   // Keep warm: no new lectures, the commute is for flashcards only.
-  const watching = keepWarm ? [] : fillTakingTurns(commuteBudget - flashMinutes, commuteBudget, queues);
+  // Core items from every track first; bonus ones only get what's left
+  const isBonus = (i: QueueItem) => i.priority === "STRETCH" && !doneToday(i);
+  const coreTurns = keepWarm ? [] : fillTakingTurns(commuteBudget - flashMinutes, commuteBudget, queues.map((q) => q.filter((i) => !isBonus(i))));
+  const bonusTurns = keepWarm ? [] : fillTakingTurns(commuteBudget - flashMinutes - sum(coreTurns), coreTurns.length ? 0 : commuteBudget, queues.map((q) => q.filter(isBonus)));
+  const watching = [...coreTurns, ...bonusTurns];
   watching.forEach((e) => used.add(e.id));
   // A long video (real length × 1.5 can pass 2 hours) may be taken even when flashcards leave less room;
   // then the last flashcards wait a day so the commute never runs over.
