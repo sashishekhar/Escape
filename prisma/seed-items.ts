@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Prisma } from "../generated/prisma/client";
 import { addDays, toDbDate } from "../lib/dates";
-import { STUDY_KIND, STUDY_WRITEUPS, getWriteup, problemPath } from "../lib/problems";
+import { CHEATSHEETS, WALKTHROUGHS, guidePath, walkthroughProject, type Guide } from "../lib/guides";
+import { JS_WRITEUPS, STUDY_WRITEUPS, getWriteup, problemPath } from "../lib/problems";
+import { CHEATSHEET_KIND, EXERCISE_KIND, READ_KIND, STUDY_KIND } from "../lib/types";
 import { PROGRAM_START } from "../lib/program";
 
 const load = <T>(name: string): T[] => JSON.parse(readFileSync(join(process.cwd(), "seed", `${name}.json`), "utf8"));
@@ -133,21 +135,97 @@ function studyItems(): Seed[] {
   }));
 }
 
+/**
+ * WebDev, in seed order:
+ * - each project's code walkthrough (lib/guides.ts), part by part on the commute, before the Sunday
+ *   task of rehearsing that project's walkthrough out loud;
+ * - each concept video, then its cheat sheet the next day (the cheat sheet is what flashcards revise);
+ * - cheat sheets with no video;
+ * - JS exercises (lib/problems.ts), short desk items for the weekday WebDev slot.
+ */
 function webdevItems(): Seed[] {
-  const rows = load<Partial<VideoSource> & { title: string; kind: string; mode: "COMMUTE" | "DESK"; estMinutes?: number; note?: string; priority: "CORE" | "STRETCH" }>("webdev");
-  return rows.map((r, i) => ({
-    key: `webdev:${slugify(r.title)}`,
+  const rows = load<
+    Partial<VideoSource> & {
+      title: string;
+      kind: string;
+      mode: "COMMUTE" | "DESK";
+      estMinutes?: number;
+      note?: string;
+      priority: "CORE" | "STRETCH";
+      /** Cheat sheet slug read the day after this video */
+      cheatsheet?: string;
+      /** Walkthrough guide (slug without the part number) to read before this task */
+      guide?: string;
+    }
+  >("webdev");
+  const out: Seed[] = [];
+  const push = (seed: Omit<Seed, "order">) => out.push({ ...seed, order: out.length * 10 });
+  const guideItem = (g: Guide, afterKey?: string): Omit<Seed, "order"> => ({
+    key: `webdev:guide-${g.slug}`,
+    afterKey,
     track: "WEBDEV",
-    kind: r.kind,
-    title: r.title,
-    url: r.query ? watchUrl({ ...r, query: r.query }) : null,
-    pattern: r.kind === "CONCEPT" ? "Fundamentals" : r.kind === "WALKTHROUGH" ? "Projects" : r.kind === "MOCK_WATCH" ? "Mock interviews" : "Hands-on",
-    mode: r.mode,
-    estMinutes: r.estMinutes ?? (r.kind === "MOCK_WATCH" ? 45 : 40),
-    priority: r.priority,
-    order: i * 10,
-    hint: r.note ?? null,
-  }));
+    kind: g.kind === "CHEATSHEET" ? CHEATSHEET_KIND : READ_KIND,
+    title: g.title,
+    url: guidePath(g.slug),
+    pattern: g.kind === "CHEATSHEET" ? "Fundamentals" : "Projects",
+    mode: "COMMUTE",
+    estMinutes: g.minutes,
+    priority: "CORE",
+    hint:
+      g.kind === "CHEATSHEET"
+        ? "Answer each question out loud before you tap it open. Log the ones you missed in the note."
+        : "Read it as if an interviewer will ask why. Log anything you couldn't have explained yourself.",
+  });
+  const usedSheets = new Set<string>();
+
+  for (const r of rows) {
+    const key = `webdev:${slugify(r.title)}`;
+    let afterKey: string | undefined;
+    if (r.guide) {
+      // Parts unlock one a day, in order; the rehearsal waits for the last part
+      for (const part of WALKTHROUGHS.filter((g) => walkthroughProject(g.slug) === r.guide)) {
+        const item = guideItem(part, afterKey);
+        push(item);
+        afterKey = item.key;
+      }
+    }
+    push({
+      key,
+      afterKey,
+      track: "WEBDEV",
+      kind: r.kind,
+      title: r.title,
+      url: r.query ? watchUrl({ ...r, query: r.query }) : null,
+      pattern: r.kind === "CONCEPT" ? "Fundamentals" : r.kind === "WALKTHROUGH" ? "Projects" : r.kind === "MOCK_WATCH" ? "Mock interviews" : "Hands-on",
+      mode: r.mode,
+      estMinutes: r.estMinutes ?? (r.kind === "MOCK_WATCH" ? 45 : 40),
+      priority: r.priority,
+      hint: r.note ?? null,
+    });
+    const sheet = r.cheatsheet ? CHEATSHEETS.find((g) => g.slug === r.cheatsheet) : undefined;
+    if (sheet) {
+      push(guideItem(sheet, key));
+      usedSheets.add(sheet.slug);
+    }
+  }
+  for (const sheet of CHEATSHEETS.filter((g) => !usedSheets.has(g.slug))) push(guideItem(sheet));
+
+  for (const w of JS_WRITEUPS) {
+    push({
+      key: `webdev:${w.slug}`,
+      track: "WEBDEV",
+      kind: EXERCISE_KIND,
+      title: `JS: ${w.title}`,
+      url: problemPath(w.slug),
+      pattern: w.pattern ?? null,
+      difficulty: w.difficulty,
+      mode: "DESK",
+      estMinutes: w.minutes ?? 20,
+      priority: "CORE",
+      hint: "Code it in your editor first and run the examples. Open the solution only after 15 minutes, or to compare.",
+    });
+  }
+  return out;
 }
 
 function careerItems(): Seed[] {

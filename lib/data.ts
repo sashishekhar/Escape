@@ -5,11 +5,10 @@ import { CALIBRATION_DAYS, calibrated, calibrationFactors } from "./calibration"
 import { restDays } from "./day-mode";
 import { buildRevisionSheet } from "./revision";
 import { REAL_NOTE, isMockNote, isRealNote, mockStats, type MockCandidate } from "./mock";
-import { STUDY_KIND } from "./problems";
 import { PROGRAM_START, PROGRAM_WEEKS } from "./program";
 import { projectTrack, type Projection } from "./projection";
 import { patternKey, patternStrength } from "./strength";
-import type { Result, Track } from "./types";
+import { STUDY_KIND, type Result, type Track } from "./types";
 
 export const TRACKS: Track[] = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"];
 

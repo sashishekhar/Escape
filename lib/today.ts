@@ -4,12 +4,11 @@ import { getCalibration, getDsaStrength, toApplication } from "./data";
 import { pickWarmup, resolveDayMode, type WarmupCandidate } from "./day-mode";
 import { dueSteps, hasInterviewOn, isApplication, type DueStep } from "./pipeline";
 import { prisma } from "./prisma";
-import { STUDY_KIND } from "./problems";
 import { PROGRAM_START } from "./program";
 import { isRealNote } from "./mock";
 import { weakBefore } from "./review";
 import { buildToday, type Entry, type Section, type Today } from "./queue";
-import type { Mode, Track } from "./types";
+import { STUDY_KIND, type Mode, type Track } from "./types";
 
 export interface CardItem {
   id: string;

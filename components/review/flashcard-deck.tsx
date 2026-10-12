@@ -112,7 +112,7 @@ export function FlashcardDeck({ cards: initial }: { cards: Flashcard[] }) {
         </div>
         <p className="mt-5 text-2xl leading-tight text-foreground">{card.title}</p>
         <p className="mt-2 text-sm text-dim">
-          {card.track === "DSA" ? "Pattern, key insight, complexity. Say it out loud." : "Components, bottleneck, tradeoffs. Say it out loud."}
+          {cardPrompt(card)}
         </p>
 
         {revealed ? (
@@ -126,7 +126,7 @@ export function FlashcardDeck({ cards: initial }: { cards: Flashcard[] }) {
         )}
         {card.url && (
           <ItemLink href={card.url} className="mt-3 inline-flex items-center gap-1 text-sm text-hld hover:underline">
-            <ExternalLinkIcon className="size-4" /> {isInApp(card.url) ? "Read problem" : "Open problem"}
+            <ExternalLinkIcon className="size-4" /> {card.url.startsWith("/learn/") ? "Open it and check" : isInApp(card.url) ? "Read problem" : "Open problem"}
           </ItemLink>
         )}
       </div>
@@ -142,4 +142,13 @@ export function FlashcardDeck({ cards: initial }: { cards: Flashcard[] }) {
       {revealed && <p className="text-center text-sm text-dim md:hidden">Swipe right for Got it, left for Shaky</p>}
     </div>
   );
+}
+
+/** What to recall before revealing, by what the card is about */
+function cardPrompt(card: { track: string; url: string | null }): string {
+  if (card.url?.startsWith("/learn/")) return "Answer its interview questions out loud, then open it and check.";
+  if (card.url?.startsWith("/problems/js-")) return "Approach, edge cases, then the code in your head. Say it out loud.";
+  if (card.track === "DSA") return "Pattern, key insight, complexity. Say it out loud.";
+  if (card.track === "WEBDEV") return "Explain it like an interviewer asked. Say it out loud.";
+  return "Components, bottleneck, tradeoffs. Say it out loud.";
 }
