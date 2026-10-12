@@ -146,6 +146,7 @@ export function FlashcardDeck({ cards: initial }: { cards: Flashcard[] }) {
 
 /** What to recall before revealing, by what the card is about */
 function cardPrompt(card: { track: string; url: string | null }): string {
+  if (card.url?.startsWith("/learn/dsa-")) return "When does this pattern apply? Write its templates in your head, then open it and check.";
   if (card.url?.startsWith("/learn/")) return "Answer its interview questions out loud, then open it and check.";
   if (card.url?.startsWith("/problems/js-")) return "Approach, edge cases, then the code in your head. Say it out loud.";
   if (card.track === "DSA") return "Pattern, key insight, complexity. Say it out loud.";

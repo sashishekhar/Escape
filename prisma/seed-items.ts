@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Prisma } from "../generated/prisma/client";
 import { addDays, toDbDate } from "../lib/dates";
-import { CHEATSHEETS, WALKTHROUGHS, guidePath, walkthroughProject, type Guide } from "../lib/guides";
+import { CHEATSHEETS, REFRESHERS, WALKTHROUGHS, guidePath, walkthroughProject, type Guide } from "../lib/guides";
 import { JS_WRITEUPS, STUDY_WRITEUPS, getWriteup, problemPath } from "../lib/problems";
-import { CHEATSHEET_KIND, EXERCISE_KIND, READ_KIND, STUDY_KIND } from "../lib/types";
+import { CHEATSHEET_KIND, EXERCISE_KIND, PROBLEM_KIND, READ_KIND, REVISE_KIND, STUDY_KIND } from "../lib/types";
 import { PROGRAM_START } from "../lib/program";
 
 const load = <T>(name: string): T[] => JSON.parse(readFileSync(join(process.cwd(), "seed", `${name}.json`), "utf8"));
@@ -14,12 +14,19 @@ const youtube = (query: string) => `https://www.youtube.com/results?search_query
 /**
  * Video links: a specific video or playlist when its ID was verified against YouTube when it was added
  * (titles and channels checked, see seed/*.json `by`), otherwise a YouTube *search* so a link never breaks.
+ * `seconds` is the video's real length, checked against YouTube with the ID.
  */
 interface VideoSource {
   query: string;
   video?: string;
   playlist?: string;
+  seconds?: number;
 }
+
+/** Time planned for a video: 1.5× its real length (pausing, rewinding, notes), in whole minutes */
+export const VIDEO_PACE = 1.5;
+export const videoMinutes = (seconds: number) => Math.ceil((seconds * VIDEO_PACE) / 60);
+const watchMinutes = (r: { seconds?: number }, fallback: number) => (r.seconds ? videoMinutes(r.seconds) : fallback);
 const watchUrl = ({ query, video, playlist }: VideoSource) =>
   video ? `https://www.youtube.com/watch?v=${video}` : playlist ? `https://www.youtube.com/playlist?list=${playlist}` : youtube(query);
 
@@ -31,18 +38,49 @@ export type Seed = Omit<Prisma.ItemUncheckedCreateInput, "afterId"> & { key: str
 
 const DSA_MINUTES = { EASY: 20, MEDIUM: 35, HARD: 50 } as const;
 
+type DsaRow = { slug: string; title: string; difficulty: keyof typeof DSA_MINUTES; pattern: string; priority: "CORE" | "STRETCH"; diagnostic?: boolean };
+
+/**
+ * DSA desk order: for each pattern, its revision block (lib/guides.ts refresher) then its week-1
+ * diagnostic; then every CORE problem; then bonus (STRETCH), each in file order. The planner also
+ * holds a pattern's problems until its revision is done or skipped (lib/queue.ts).
+ */
+type StriverRow = { pattern: string; videos: { video: string; seconds: number; title: string; covers?: string; solves?: string[] }[] };
+
 function dsaItems(): Seed[] {
-  const rows = load<{ slug: string; title: string; difficulty: keyof typeof DSA_MINUTES; pattern: string; priority: "CORE" | "STRETCH"; diagnostic?: boolean }>("dsa");
-  // Week-1 diagnostic problems (one per pattern) go first, then CORE, then bonus (STRETCH), each in file order
-  const ordered = [
-    ...rows.filter((r) => r.diagnostic),
+  const rows = load<DsaRow>("dsa");
+  // Problems Striver solves in a revision video: re-implemented from memory, never a diagnostic
+  const solvedOnVideo = new Map(load<StriverRow>("striver").flatMap((r) => r.videos.flatMap((v) => (v.solves ?? []).map((s) => [s, v.title] as const))));
+  const revision = (pattern: string) => REFRESHERS.find((g) => g.pattern === pattern);
+  const ordered: (DsaRow | Guide)[] = [
+    ...rows.filter((r) => r.diagnostic).flatMap((r) => [revision(r.pattern), r].filter((x): x is DsaRow | Guide => !!x)),
     ...rows.filter((r) => !r.diagnostic && r.priority === "CORE"),
     ...rows.filter((r) => !r.diagnostic && r.priority !== "CORE"),
   ];
-  return ordered.map((r, i) => ({
+  return ordered.map((x, i) => ("sections" in x ? reviseItem(x, i * 10) : problemItem(x, i * 10, solvedOnVideo.get(x.slug))));
+}
+
+function reviseItem(g: Guide, order: number): Seed {
+  return {
+    key: `dsa:revise-${g.slug}`,
+    track: "DSA",
+    kind: REVISE_KIND,
+    title: g.title,
+    url: guidePath(g.slug),
+    pattern: g.pattern ?? null,
+    mode: "DESK",
+    estMinutes: g.deskMinutes ?? 25,
+    priority: "CORE",
+    order,
+    hint: "Before this pattern's problems (they unlock when this is done): watch its Striver videos on the commute, then here re-type each template from memory, compile, compare, and do the self-test.",
+  };
+}
+
+function problemItem(r: DsaRow, order: number, video?: string): Seed {
+  return {
     key: `dsa:${r.slug}`,
     track: "DSA",
-    kind: "PROBLEM",
+    kind: PROBLEM_KIND,
     title: r.title,
     // Premium problems are written up in the app: no subscription needed
     url: getWriteup(r.slug) ? problemPath(r.slug) : leetcode(r.slug),
@@ -51,13 +89,37 @@ function dsaItems(): Seed[] {
     mode: "DESK",
     estMinutes: DSA_MINUTES[r.difficulty],
     priority: r.priority,
-    order: i * 10,
+    order,
     diagnostic: !!r.diagnostic,
     hint: r.diagnostic
-      ? "Diagnostic: solve timed in C++, no hints. Log honestly."
-      : getWriteup(r.slug)
+      ? `Diagnostic: solve timed in C++, no hints. Log honestly.${video ? " (You saw it in the revision video: code it from memory, don't rewatch.)" : ""}`
+      : video
+        ? `Striver solves this in your revision video (${video}): re-implement it from memory, timed. Don't rewatch first.`
+        : getWriteup(r.slug)
         ? "LeetCode Premium: the problem is written up here (Read). Code it in your own editor and test with its examples."
         : null,
+  };
+}
+
+/**
+ * Striver's videos for each pattern (seed/striver.json), on the commute: they rebuild the ideas before
+ * the desk revision block. Ordered by pattern, after the desk problems and before the study write-ups.
+ */
+function striverItems(): Seed[] {
+  const rows = load<StriverRow>("striver");
+  const first = load<unknown>("dsa").length + REFRESHERS.length;
+  return rows.flatMap((r) => r.videos.map((v) => ({ ...v, pattern: r.pattern }))).map((v, i) => ({
+    key: `dsa:video-${v.video}`,
+    track: "DSA",
+    kind: "WATCH",
+    title: `Striver: ${v.title}`,
+    url: watchUrl({ query: v.title, video: v.video }),
+    pattern: v.pattern,
+    mode: "COMMUTE",
+    estMinutes: videoMinutes(v.seconds),
+    priority: "CORE",
+    order: (first + i) * 10,
+    hint: [`Video: take U forward (Striver), revising ${v.pattern}.`, v.covers].filter(Boolean).join(" "),
   }));
 }
 
@@ -68,7 +130,7 @@ function hldItems(): Seed[] {
     // Recall compares your one-page design against a written breakdown or a real engineering write-up when there is one
     const compare = r.read ? ` Then compare with: ${r.readTitle ?? "the linked article"}.` : " Then rewatch only what you missed.";
     return [
-      { key, track: "HLD", kind: "WATCH", title: `Watch: ${r.title}`, url: watchUrl(r), pattern: r.topic, mode: "COMMUTE", estMinutes: 45, priority: r.priority, order: i * 10, hint: sourceHint(r.by, r.also) },
+      { key, track: "HLD", kind: "WATCH", title: `Watch: ${r.title}`, url: watchUrl(r), pattern: r.topic, mode: "COMMUTE", estMinutes: watchMinutes(r, 45), priority: r.priority, order: i * 10, hint: sourceHint(r.by, r.also) },
       {
         key: `${key}:recall`,
         afterKey: key,
@@ -94,10 +156,10 @@ function lldItems(): Seed[] {
     const base = { track: "LLD" as const, url: watchUrl(r), priority: r.priority, pattern: r.kind === "CONCEPT" ? "Concepts" : "Machine coding" };
     const watchHint = [sourceHint(r.by), r.note].filter(Boolean).join(" ") || null;
     if (r.kind === "CONCEPT") {
-      return [{ ...base, key, kind: "CONCEPT", title: r.title, mode: "COMMUTE", estMinutes: 40, order: i * 10, hint: watchHint }];
+      return [{ ...base, key, kind: "CONCEPT", title: r.title, mode: "COMMUTE", estMinutes: watchMinutes(r, 40), order: i * 10, hint: watchHint }];
     }
     return [
-      { ...base, key, kind: "WATCH", title: `Watch: ${r.title}`, mode: "COMMUTE", estMinutes: 40, order: i * 10, hint: watchHint },
+      { ...base, key, kind: "WATCH", title: `Watch: ${r.title}`, mode: "COMMUTE", estMinutes: watchMinutes(r, 40), order: i * 10, hint: watchHint },
       {
         ...base,
         key: `${key}:implement`,
@@ -118,7 +180,7 @@ function lldItems(): Seed[] {
  * (lib/problems.ts). They come after the DSA problems and never enter the desk list.
  */
 function studyItems(): Seed[] {
-  const first = load<unknown>("dsa").length;
+  const first = load<unknown>("dsa").length + REFRESHERS.length + load<{ videos: unknown[] }>("striver").flatMap((r) => r.videos).length;
   return STUDY_WRITEUPS.map((w, i) => ({
     key: `dsa:study-${w.slug}`,
     track: "DSA",
@@ -154,6 +216,7 @@ function webdevItems(): Seed[] {
       priority: "CORE" | "STRETCH";
       /** Cheat sheet slug read the day after this video */
       cheatsheet?: string;
+      by?: string;
       /** Walkthrough guide (slug without the part number) to read before this task */
       guide?: string;
     }
@@ -198,9 +261,9 @@ function webdevItems(): Seed[] {
       url: r.query ? watchUrl({ ...r, query: r.query }) : null,
       pattern: r.kind === "CONCEPT" ? "Fundamentals" : r.kind === "WALKTHROUGH" ? "Projects" : r.kind === "MOCK_WATCH" ? "Mock interviews" : "Hands-on",
       mode: r.mode,
-      estMinutes: r.estMinutes ?? (r.kind === "MOCK_WATCH" ? 45 : 40),
+      estMinutes: watchMinutes(r, r.estMinutes ?? (r.kind === "MOCK_WATCH" ? 45 : 40)),
       priority: r.priority,
-      hint: r.note ?? null,
+      hint: [r.by && `Video: ${r.by}.`, r.note].filter(Boolean).join(" ") || null,
     });
     const sheet = r.cheatsheet ? CHEATSHEETS.find((g) => g.slug === r.cheatsheet) : undefined;
     if (sheet) {
@@ -246,7 +309,7 @@ function careerItems(): Seed[] {
 
 /** All syllabus items in seed order: parents always precede their follow-ups. */
 export function buildSeedItems(): Seed[] {
-  return [...dsaItems(), ...studyItems(), ...hldItems(), ...lldItems(), ...webdevItems(), ...careerItems()];
+  return [...dsaItems(), ...striverItems(), ...studyItems(), ...hldItems(), ...lldItems(), ...webdevItems(), ...careerItems()];
 }
 
 /**

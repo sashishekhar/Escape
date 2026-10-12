@@ -1,4 +1,5 @@
 import cheatsheets from "../seed/cheatsheets.json";
+import refreshers from "../seed/refreshers.json";
 import walkthroughs from "../seed/walkthroughs.json";
 
 /**
@@ -7,6 +8,8 @@ import walkthroughs from "../seed/walkthroughs.json";
  *   answers hidden until tapped, code to know, and traps. Read on the commute, revised by flashcards.
  * - Walkthroughs (seed/walkthroughs.json): your own projects' code, part by part: what's done and why,
  *   ending with interview questions answered in the first person.
+ * - DSA refreshers (seed/refreshers.json): one per pattern, read at the desk before that pattern's
+ *   problems: how to recognise it, tested C++ templates to re-type from memory, a self-test.
  */
 export interface GuideCode {
   lang: string;
@@ -25,15 +28,19 @@ export interface GuideSection {
 export interface Guide {
   slug: string;
   title: string;
-  kind: "CHEATSHEET" | "WALKTHROUGH";
+  kind: "CHEATSHEET" | "WALKTHROUGH" | "REFRESHER";
   minutes: number;
+  /** Refreshers: the DSA pattern it revises (exact seed/dsa.json pattern) and its desk block length */
+  pattern?: string;
+  deskMinutes?: number;
   intro: string;
   sections: GuideSection[];
 }
 
 export const CHEATSHEETS = cheatsheets as Guide[];
 export const WALKTHROUGHS = walkthroughs as Guide[];
-export const GUIDES = [...CHEATSHEETS, ...WALKTHROUGHS];
+export const REFRESHERS = refreshers as Guide[];
+export const GUIDES = [...CHEATSHEETS, ...WALKTHROUGHS, ...REFRESHERS];
 
 export const guidePath = (slug: string) => `/learn/${slug}`;
 

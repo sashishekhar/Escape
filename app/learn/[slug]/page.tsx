@@ -35,7 +35,11 @@ async function GuideView({ params }: { params: PageProps<"/learn/[slug]">["param
       <BackButton />
       <header className="space-y-2">
         <HudLabel>
-          {g.kind === "CHEATSHEET" ? "Cheat sheet" : `Code walkthrough · part ${at + 1} of ${parts.length}`} · {g.minutes} min
+          {g.kind === "CHEATSHEET"
+            ? `Cheat sheet · ${g.minutes} min`
+            : g.kind === "REFRESHER"
+              ? `DSA revision · ${g.deskMinutes ?? g.minutes} min at the desk`
+              : `Code walkthrough · part ${at + 1} of ${parts.length} · ${g.minutes} min`}
         </HudLabel>
         <PixelTitle>{g.title}</PixelTitle>
         <p className="text-lg leading-snug text-foreground">{g.intro}</p>
@@ -73,7 +77,9 @@ async function GuideView({ params }: { params: PageProps<"/learn/[slug]">["param
       )}
 
       <p className="text-sm text-dim">
-        Log it on Today with what you couldn&apos;t answer. Flashcards bring it back in a week, three weeks and six weeks.
+        {g.kind === "REFRESHER"
+          ? "Re-type each template from memory and compile it before you compare. Log it on Today: this pattern's problems unlock once it's done, and flashcards bring it back in a week, three weeks and six weeks."
+          : "Log it on Today with what you couldn't answer. Flashcards bring it back in a week, three weeks and six weeks."}
       </p>
     </article>
   );
