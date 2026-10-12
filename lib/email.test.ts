@@ -19,8 +19,10 @@ const view: TodayView = {
   week: 1,
   phase: "REACTIVATE",
   dayType: "WEEKDAY",
+  dayMode: "NORMAL",
   lowEnergy: false,
   pipeline: [],
+  warmup: [],
   commute: [{ key: "watch", title: "Watch & learn", budget: 180, cards: [card("consistent-hashing", 45)] }],
   desk: [
     {
@@ -72,6 +74,14 @@ describe("renderMorningEmail", () => {
     expect(e.text.indexOf("INTERVIEW PIPELINE")).toBeLessThan(e.text.indexOf("COMMUTE"));
     expect(e.html).toContain("Razorpay · SDE &lt;2&gt;");
     expect(email.text).not.toContain("INTERVIEW PIPELINE");
+  });
+
+  it("names off and interview days in the subject", () => {
+    const off = renderMorningEmail({ view: { ...view, dayMode: "OFF" }, yesterday: { items: 0, reviews: 0, minutes: 0 }, tracks: [], appUrl: "x" });
+    expect(off.subject).toBe("Mon, 19 Oct: day off");
+    expect(off.text).toContain("Off day");
+    const interview = renderMorningEmail({ view: { ...view, dayMode: "INTERVIEW" }, yesterday: { items: 0, reviews: 0, minutes: 0 }, tracks: [], appUrl: "x" });
+    expect(interview.subject).toBe("Mon, 19 Oct: interview day, warm-up only");
   });
 
   it("encourages instead of scolding after a missed day", () => {

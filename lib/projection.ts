@@ -27,16 +27,18 @@ export function projectTrack(args: {
   remainingMinutes: number;
   minutesByDay: Record<ISODate, number>;
   stretchMinutes: number[];
+  /** Off and interview days: left out of the pace, so a sick day doesn't push the finish date back */
+  restDays?: Set<ISODate>;
 }): Projection {
-  const { today, endDate, remainingMinutes, minutesByDay, stretchMinutes } = args;
+  const { today, endDate, remainingMinutes, minutesByDay, stretchMinutes, restDays = new Set<ISODate>() } = args;
   const none = { pace: 0, finishOn: null, daysLate: 0, suggestedCut: 0 };
   if (remainingMinutes <= 0) return { status: "DONE", ...none };
 
   // Window ends yesterday: today is still in progress and would drag the pace down
-  const window = Array.from({ length: PACE_WINDOW_DAYS }, (_, i) => addDays(today, -1 - i));
+  const window = Array.from({ length: PACE_WINDOW_DAYS }, (_, i) => addDays(today, -1 - i)).filter((d) => !restDays.has(d));
   const activeDays = Object.entries(minutesByDay).filter(([d, m]) => m > 0 && d < today).length;
   const total = window.reduce((n, d) => n + (minutesByDay[d] ?? 0), 0);
-  const pace = total / PACE_WINDOW_DAYS;
+  const pace = window.length ? total / window.length : 0;
   if (activeDays < MIN_ACTIVE_DAYS || pace <= 0) return { status: "NOT_ENOUGH_DATA", ...none, pace };
 
   const finishOn = addDays(today, Math.ceil(remainingMinutes / pace) - 1);
