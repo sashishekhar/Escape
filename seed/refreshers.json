@@ -1303,5 +1303,1286 @@
       }
     ],
     "pattern": "Backtracking"
+  },
+  {
+    "slug": "dsa-trie",
+    "title": "Revise: Tries",
+    "kind": "REFRESHER",
+    "minutes": 12,
+    "deskMinutes": 25,
+    "intro": "A trie is a tree keyed by characters: every root-to-node path spells a prefix, so prefix questions cost O(length of the word) instead of scanning every word. Re-learn the node layout, re-type insert/search/startsWith from memory, then the wildcard and bitwise variants.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "The statement says prefix, starts with, autocomplete, suggestions as you type, or dictionary of words.",
+          "Many words are queried against one fixed dictionary, and queries share prefixes (hashing every prefix would repeat work).",
+          "A search pattern contains a wildcard such as '.' that matches any single letter.",
+          "A 2D board search must check many dictionary words at once: walk the board while walking the trie, and prune when the trie path dies.",
+          "Maximise a XOR between two numbers: a binary trie over bits answers 'best partner for x' greedily, high bit first.",
+          "Near miss: exact whole-word lookups only, with no prefix queries → an unordered_set<string> is simpler and just as fast.",
+          "Near miss: one pattern searched inside one long text (substring search) → that is string matching (KMP, rolling hash), not a trie."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "Mental model: the trie stores characters on edges. A node represents the prefix spelled by the path from the root. Two flags or counters per node carry everything you need: isEnd (a word ends exactly here) and optionally passCount (how many words pass through this node).",
+          "Why it works: two words with a common prefix share the same path for that prefix, so the work to locate any prefix is one step per character, independent of how many words are stored.",
+          "search versus startsWith is the classic trap: both walk the same path; search additionally requires the end flag on the final node, startsWith only requires that the path exists.",
+          "Two layouts. Pointer nodes (unique_ptr children, or raw new) read naturally in interviews. A pool of nodes in a vector with integer child indices (0 meaning none, because the root is node 0 and is never anyone's child) is faster, cache friendly, and needs no delete."
+        ],
+        "bullets": [
+          "Children as array of 26: O(1) step, more memory. Children as unordered_map<char, Node>: any alphabet, less memory for sparse tries.",
+          "Wildcard search = DFS: at a '.', try every existing child; at a normal letter, follow one child.",
+          "Binary trie: insert numbers bit by bit from the highest bit; to maximise x XOR y, at each bit prefer the child holding the opposite bit."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "struct Trie {\n    vector<array<int, 26>> nxt{ {} };    // node 0 = root; child index 0 means \"none\"\n    vector<int> endCnt{0}, passCnt{0};    // words ending here / words passing through\n    int child(int u, char ch, bool create) {\n        int c = ch - 'a';\n        if (!nxt[u][c] && create) {\n            nxt[u][c] = nxt.size();\n            nxt.push_back({}); endCnt.push_back(0); passCnt.push_back(0);\n        }\n        return nxt[u][c];\n    }\n    void insert(const string& w) {\n        int u = 0; passCnt[0]++;          // root counts every word (empty prefix)\n        for (char ch : w) { u = child(u, ch, true); passCnt[u]++; }\n        endCnt[u]++;\n    }\n    int find(const string& s) {          // node reached by s, or -1 if the path breaks\n        int u = 0;\n        for (char ch : s) { u = child(u, ch, false); if (!u) return -1; }\n        return u;\n    }\n    bool search(const string& w) { int u = find(w); return u != -1 && endCnt[u] > 0; }\n    bool startsWith(const string& p) { return find(p) != -1; }\n    int countPrefix(const string& p) { int u = find(p); return u == -1 ? 0 : passCnt[u]; }\n};",
+            "caption": "Pool-based trie: insert, search, startsWith, and prefix counts. Index 0 is the root and doubles as 'no child'."
+          },
+          {
+            "lang": "cpp",
+            "text": "struct Node {\n    unique_ptr<Node> kid[26];\n    bool end = false;\n};\nvoid addWord(Node* root, const string& w) {\n    Node* cur = root;\n    for (char ch : w) {\n        auto& k = cur->kid[ch - 'a'];\n        if (!k) k = make_unique<Node>();\n        cur = k.get();\n    }\n    cur->end = true;\n}\n// '.' matches any one letter: branch into every child at that position.\nbool matchFrom(const Node* u, const string& p, size_t i) {\n    if (!u) return false;\n    if (i == p.size()) return u->end;\n    if (p[i] != '.') return matchFrom(u->kid[p[i] - 'a'].get(), p, i + 1);\n    for (const auto& k : u->kid)\n        if (matchFrom(k.get(), p, i + 1)) return true;\n    return false;\n}",
+            "caption": "Pointer trie with unique_ptr (no leaks), plus wildcard matching where '.' means any letter. Call matchFrom(&root, pattern, 0)."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Autocomplete: walk to the prefix node, then DFS in letter order (gives sorted output).\nvoid collect(const Node* u, string& path, vector<string>& out, size_t limit) {\n    if (!u || out.size() >= limit) return;\n    if (u->end) out.push_back(path);\n    for (int c = 0; c < 26; ++c) {\n        if (!u->kid[c]) continue;\n        path.push_back('a' + c);\n        collect(u->kid[c].get(), path, out, limit);\n        path.pop_back();\n    }\n}\nvector<string> suggest(const Node* root, string prefix, size_t limit = 3) {\n    const Node* u = root;\n    for (char ch : prefix) {\n        if (!u) break;\n        u = u->kid[ch - 'a'].get();\n    }\n    vector<string> out;\n    collect(u, prefix, out, limit);\n    return out;\n}",
+            "caption": "Autocomplete: up to limit words with the given prefix, in lexicographic order. Uses Node from the previous block."
+          },
+          {
+            "lang": "cpp",
+            "text": "struct XorTrie {                         // bits of non-negative ints, high bit first\n    vector<array<int, 2>> nxt{ {0, 0} };\n    void insert(int x) {\n        int u = 0;\n        for (int b = 30; b >= 0; --b) {\n            int bit = (x >> b) & 1;\n            if (!nxt[u][bit]) { nxt[u][bit] = nxt.size(); nxt.push_back({0, 0}); }\n            u = nxt[u][bit];\n        }\n    }\n    int bestXor(int x) const {           // max of x ^ y over inserted y; needs >= 1 insert\n        int u = 0, res = 0;\n        for (int b = 30; b >= 0; --b) {\n            int want = ((x >> b) & 1) ^ 1;          // greedily prefer the opposite bit\n            if (nxt[u][want]) { res |= 1 << b; u = nxt[u][want]; }\n            else u = nxt[u][want ^ 1];\n        }\n        return res;\n    }\n};",
+            "caption": "Binary trie for maximum XOR: insert all numbers, then query each one for its best partner."
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "insert, search, startsWith: O(L) time for a word of length L. Space O(total characters inserted × alphabet size) for array children.",
+          "countPrefix: O(L), because the counts are maintained during insert.",
+          "Wildcard match: O(L) without dots; worst case O(26^d × L) with d dots, but it is pruned by the nodes that actually exist.",
+          "Autocomplete: O(P) to reach the prefix plus the size of the subtree visited (bounded early by limit).",
+          "XOR trie: O(31) per insert and per query, O(31 × n) nodes."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Need how many words start with a prefix → keep passCount per node, increment while inserting.",
+          "Need to delete words → decrement passCount along the path; a node whose passCount hits 0 is logically gone.",
+          "Wildcard '.' in queries → DFS over all children at that position (design an add-and-search words structure).",
+          "Find all dictionary words in a letter grid → put the dictionary in a trie, DFS the grid while descending the trie, and remove or flag found words to avoid duplicates.",
+          "Shortest root replacement or longest common prefix of all words → walk the trie and stop at the first end flag, or at the first node with more than one child.",
+          "Maximum XOR of two numbers, or XOR queries with a limit → binary trie from bit 30 (or 31) down to 0.",
+          "Suggestions while typing → walk to the prefix node once, then DFS children in letter order to get sorted output."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "What is the single difference between search(word) and startsWith(prefix)?",
+            "a": [
+              "Both walk the same path character by character and fail if a child is missing. search also requires that the final node is marked as the end of a word; startsWith only needs the path to exist.",
+              "Example: after inserting apple, startsWith(app) is true but search(app) is false until app itself is inserted."
+            ]
+          },
+          {
+            "q": "Why does a pool trie use 0 as 'no child'?",
+            "a": [
+              "Node 0 is the root, and the root is never a child of any node, so a child index of 0 can never be a real child. That lets a default-initialised array<int, 26> mean 'no children' with no extra sentinel."
+            ]
+          },
+          {
+            "q": "When would you pick unordered_map children over a fixed array of 26?",
+            "a": [
+              "When the alphabet is large or unknown (Unicode, mixed case, digits and symbols) or the trie is sparse. The array is faster and simpler for lowercase-only input but wastes 26 slots per node."
+            ]
+          },
+          {
+            "q": "How would you count how many inserted words start with a given prefix in O(L)?",
+            "a": [
+              "Store a counter on every node and increment it for every node on the insert path (and the root). The answer is the counter on the node reached by the prefix, or 0 if the walk breaks."
+            ]
+          },
+          {
+            "q": "In the XOR trie, why go from the highest bit down, and why prefer the opposite bit?",
+            "a": [
+              "A 1 in a higher bit outweighs all lower bits combined, so the result is maximised greedily by securing the highest bits first. A bit of the XOR is 1 exactly when the two bits differ, so you want the child with the opposite bit when it exists."
+            ]
+          },
+          {
+            "q": "What is the time to build a trie from n words of average length L, and what is the memory risk?",
+            "a": [
+              "O(n × L) time. Memory is up to n × L nodes; with array children each node holds 26 child slots, so a large dictionary can use a lot of memory. A pool vector or map children reduce the overhead."
+            ]
+          },
+          {
+            "q": "Your trie-backed board search finds the same word twice. What is the usual fix?",
+            "a": [
+              "Once a word is found, clear its end flag in the trie (or move it into a result set). Clearing the flag also lets you prune: a node with no end flag and no remaining children can be removed so later paths stop early."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Forgetting the end flag: search returns true for a prefix that was never inserted as a word.",
+          "Indexing children with ch - 'a' when the input has uppercase letters, digits or spaces: out-of-bounds write. Check the constraints first.",
+          "Raw new without delete in a long test run leaks; in C++ prefer unique_ptr children or a vector pool.",
+          "Holding a reference into a vector pool across push_back: the vector can reallocate and the reference dangles. Re-index by node number after pushing.",
+          "In wildcard DFS, returning the result of only the first child instead of trying all of them."
+        ]
+      }
+    ],
+    "pattern": "Trie"
+  },
+  {
+    "slug": "dsa-graphs",
+    "title": "Revise: Graphs (BFS/DFS, topo sort, union-find)",
+    "kind": "REFRESHER",
+    "minutes": 18,
+    "deskMinutes": 35,
+    "intro": "Most graph interview problems are one of four moves: flood fill a grid, BFS by levels for shortest steps, order tasks with a topological sort, or merge groups with union-find. Re-type the four skeletons until they are automatic, then focus on how the problem statement hides the graph.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "A grid of cells where neighbours are up, down, left, right and you count regions or explore connected cells → flood fill with BFS or DFS.",
+          "Fewest moves, minimum steps or minutes until everything is reached, with every move costing 1 → BFS (by levels). Several starting points at once → multi-source BFS.",
+          "Prerequisites, dependencies, build order, 'a must come before b', or ordering derived from sorted data → directed graph plus topological sort; impossible order means a cycle.",
+          "Merge groups that share something (same email, same friend, connected pairs), count components while edges arrive, or detect a redundant edge → union-find (DSU).",
+          "Transform one word or state into another one step at a time → BFS over implicit states where neighbours are generated on the fly.",
+          "Reachability from the border or from an ocean edge → reverse the direction: start from the boundary and see what it can reach.",
+          "Near miss: edges have different positive weights → Dijkstra, not plain BFS. Near miss: a tree with parent pointers usually just needs recursion, not a visited set."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "BFS invariant: the queue holds the frontier in non-decreasing distance order, so the first time a node is discovered is via a shortest path (for unit weights). Mark visited when you push, not when you pop, or the same node can be queued many times.",
+          "Multi-source BFS: push every source at distance 0 before the loop starts. The BFS then grows from all of them at once and each cell gets the distance to its nearest source. Levels equal elapsed time in spreading problems.",
+          "DFS: recursion or an explicit stack. Use it for flood fill, path existence, and cycle detection in directed graphs with three colours (0 unvisited, 1 on the current path, 2 finished; meeting a 1 means a back edge, which is a cycle).",
+          "Kahn's topological sort: repeatedly take a node with indegree 0, append it, and decrement its neighbours. If fewer than n nodes come out, the rest are stuck on a cycle. Getting the edge direction right is half the problem: for 'to take a you must first take b', the edge is b to a.",
+          "Union-find: each set is a tree with a root representative. find walks to the root and compresses the path; unite links the smaller tree under the bigger one. Together these make operations almost O(1) (inverse Ackermann)."
+        ],
+        "bullets": [
+          "Implicit graphs: you rarely get an adjacency list. Neighbours come from dirs arrays, from changing one letter, or from comparing adjacent items.",
+          "Building a graph from ordered data: compare adjacent items only; the first difference gives one edge. Watch the invalid case where a longer word comes before its own prefix.",
+          "Word-to-word BFS: generate neighbours by replacing each position with every letter and checking a set, or bucket words by wildcard patterns, so hot and hit both land in the bucket h_t."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "const int DR[4] = {-1, 1, 0, 0}, DC[4] = {0, 0, -1, 1};\n\n// Flood-fill the component of '1' cells containing (sr, sc). Returns its size.\nint bfsGrid(const vector<string>& g, vector<vector<char>>& seen, int sr, int sc) {\n    int R = g.size(), C = g[0].size(), size = 0;\n    queue<pair<int, int>> q;\n    q.push({sr, sc});\n    seen[sr][sc] = 1;                        // mark when PUSHED, not when popped\n    while (!q.empty()) {\n        auto [r, c] = q.front(); q.pop();\n        ++size;\n        for (int d = 0; d < 4; ++d) {\n            int nr = r + DR[d], nc = c + DC[d];\n            if (nr < 0 || nr >= R || nc < 0 || nc >= C) continue;\n            if (seen[nr][nc] || g[nr][nc] != '1') continue;\n            seen[nr][nc] = 1;\n            q.push({nr, nc});\n        }\n    }\n    return size;\n}",
+            "caption": "Grid BFS flood fill with direction arrays. Call it from a double loop over unseen '1' cells to count or measure components."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Multi-source BFS: distance to the NEAREST 'S' for every cell ('#' = wall, -1 = unreachable).\nvector<vector<int>> multiSourceBfs(const vector<string>& g) {\n    int R = g.size(), C = g[0].size();\n    vector<vector<int>> dist(R, vector<int>(C, -1));\n    queue<pair<int, int>> q;\n    for (int r = 0; r < R; ++r)\n        for (int c = 0; c < C; ++c)\n            if (g[r][c] == 'S') { dist[r][c] = 0; q.push({r, c}); }   // all sources at level 0\n    while (!q.empty()) {\n        auto [r, c] = q.front(); q.pop();\n        for (int d = 0; d < 4; ++d) {\n            int nr = r + DR[d], nc = c + DC[d];\n            if (nr < 0 || nr >= R || nc < 0 || nc >= C) continue;\n            if (g[nr][nc] == '#' || dist[nr][nc] != -1) continue;\n            dist[nr][nc] = dist[r][c] + 1;\n            q.push({nr, nc});\n        }\n    }\n    return dist;\n}",
+            "caption": "Multi-source BFS: distance to the nearest source for every cell. Reuses DR and DC from the previous block."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Kahn's algorithm. Edge {u, v} means u must come before v.\n// Returns an order of all n nodes, or an empty vector if there is a cycle.\nvector<int> topoSort(int n, const vector<pair<int, int>>& edges) {\n    vector<vector<int>> adj(n);\n    vector<int> indeg(n, 0);\n    for (auto [u, v] : edges) { adj[u].push_back(v); ++indeg[v]; }\n    queue<int> q;\n    for (int i = 0; i < n; ++i)\n        if (indeg[i] == 0) q.push(i);\n    vector<int> order;\n    while (!q.empty()) {\n        int u = q.front(); q.pop();\n        order.push_back(u);\n        for (int v : adj[u])\n            if (--indeg[v] == 0) q.push(v);\n    }\n    if ((int)order.size() < n) return {};    // leftover nodes are on or behind a cycle\n    return order;\n}",
+            "caption": "Kahn's algorithm: topological order with cycle detection."
+          },
+          {
+            "lang": "cpp",
+            "text": "struct DSU {\n    vector<int> parent, sz;\n    explicit DSU(int n) : parent(n), sz(n, 1) { iota(parent.begin(), parent.end(), 0); }\n    int find(int x) {                         // path compression: point straight at the root\n        return parent[x] == x ? x : parent[x] = find(parent[x]);\n    }\n    bool unite(int a, int b) {                // false if already in the same set\n        a = find(a); b = find(b);\n        if (a == b) return false;\n        if (sz[a] < sz[b]) swap(a, b);        // union by size: small tree under big tree\n        parent[b] = a;\n        sz[a] += sz[b];\n        return true;\n    }\n};",
+            "caption": "Disjoint set union with path compression and union by size."
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "Grid BFS/DFS: O(R × C) time and O(R × C) space for seen and the queue.",
+          "Multi-source BFS: O(R × C) total, no matter how many sources, since every cell is pushed once.",
+          "Kahn's topological sort: O(V + E) time and space.",
+          "DSU: O(α(n)) amortised per find or unite, effectively constant; O(n) space. Processing m edges is O(m α(n)).",
+          "Recursive DFS: O(V + E) time, but recursion depth can reach V; a 1000 × 1000 grid can overflow the stack, so prefer BFS or an explicit stack there."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Count islands or regions → loop over all cells, start a flood fill at each unseen land cell, count the starts.",
+          "Time for something to spread to everything → multi-source BFS by levels; answer is the last level, or -1 if some target cell was never reached.",
+          "Cells that can reach two different borders → BFS or DFS inward from each border separately (moving to equal or higher cells), then intersect the two visited sets.",
+          "Can all tasks be finished, or give an order → Kahn's; order size less than n means a cycle.",
+          "Derive a character order from a sorted word list → edges from the first differing letter of adjacent words, then Kahn's; a word followed by its own proper prefix is invalid.",
+          "Merge records that share any key → DSU over record ids, mapping each key to the first record that owned it; then group by root.",
+          "Shortest transformation sequence → BFS from the start word over words in the dictionary set; erase words from the set when first reached to mark them visited.",
+          "Detect a cycle in an undirected graph → DSU: an edge whose endpoints already share a root closes a cycle."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "Why mark a cell visited when it is pushed onto the BFS queue rather than when it is popped?",
+            "a": [
+              "Between push and pop, other cells can discover the same neighbour and push it again. Marking on push guarantees each cell enters the queue once, which keeps BFS at O(V + E) and keeps distances correct.",
+              "Marking on pop (and skipping already-visited nodes when popped) still gives correct distances, but the queue can hold many duplicates, which wastes time and memory on dense grids."
+            ]
+          },
+          {
+            "q": "How do you get levels (minutes, steps) out of BFS?",
+            "a": [
+              "Either store dist per node (dist[child] = dist[parent] + 1), or process the queue level by level: read q.size() at the start of a round, pop exactly that many, then increment the level counter."
+            ]
+          },
+          {
+            "q": "For 'course a requires course b', which direction is the edge, and why does it matter?",
+            "a": [
+              "Edge b to a: b must come before a. Kahn's starts with nodes of indegree 0, which must be the courses with no prerequisites. Reversing the edges still detects cycles correctly but outputs the order backwards."
+            ]
+          },
+          {
+            "q": "How do you detect a cycle in a directed graph with DFS?",
+            "a": [
+              "Three colours: unvisited, on the current recursion stack, done. If DFS reaches a node that is on the current stack, that is a back edge and therefore a cycle. A node that is already done is safe to skip.",
+              "A plain visited boolean is not enough in directed graphs: reaching a finished node through another path is not a cycle."
+            ]
+          },
+          {
+            "q": "What do path compression and union by size each buy you?",
+            "a": [
+              "Path compression flattens trees during find so later finds are short. Union by size keeps trees shallow when merging. Either alone gives about O(log n); together they give amortised inverse-Ackermann time."
+            ]
+          },
+          {
+            "q": "When is DSU a better fit than BFS/DFS for connectivity?",
+            "a": [
+              "When edges arrive over time and you need connectivity answers in between, or when you merge groups by shared keys. BFS needs the whole graph up front and recomputes; DSU updates incrementally. DSU cannot easily handle edge deletions."
+            ]
+          },
+          {
+            "q": "BFS over words: how do you generate neighbours efficiently?",
+            "a": [
+              "For each position, try the other 25 letters and check membership in an unordered_set of dictionary words, which is O(L × 26) checks per word. Erase a word from the set when you first enqueue it so it is never revisited."
+            ]
+          },
+          {
+            "q": "Why might recursive DFS crash on a large grid when BFS does not?",
+            "a": [
+              "The recursion depth can be as large as the number of cells (for a snake-like region), and the default stack is often a few megabytes. BFS keeps its frontier on the heap in a queue."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Marking visited on pop in BFS, which duplicates queue entries and can time out.",
+          "Swapping row and column bounds: checking nr < C instead of nr < R on non-square grids.",
+          "Mutating the input grid to mark visited when the caller still needs it; say so in an interview, or use a separate seen array.",
+          "Wrong edge direction in topological sort, or forgetting nodes that have no edges at all (they must still appear in the order).",
+          "DSU: calling parent[a] = b on non-roots instead of linking find(a) and find(b).",
+          "Multi-source BFS that pushes the sources one at a time and runs a separate BFS for each: O(k × R × C) instead of O(R × C)."
+        ]
+      }
+    ],
+    "pattern": "Graphs"
+  },
+  {
+    "slug": "dsa-shortest-path",
+    "title": "Revise: Shortest paths & MST",
+    "kind": "REFRESHER",
+    "minutes": 15,
+    "deskMinutes": 30,
+    "intro": "When edges have weights, plain BFS is no longer enough. Know which tool fits: Dijkstra for non-negative weights, Bellman-Ford when the number of edges is capped or weights can be negative, and Kruskal or Prim when you need to connect everything as cheaply as possible.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "Weighted directed or undirected edges, and the question asks for the minimum total time, cost or distance from one source → Dijkstra (weights are non-negative).",
+          "Time for a signal to reach all nodes from one source → shortest distances to everyone, then take the maximum (or -1 if someone is unreachable).",
+          "A limit on the number of edges, hops or stops along the path → Bellman-Ford with k rounds, or BFS by levels over (node, stops) states.",
+          "Negative edge weights, or detecting a negative cycle → Bellman-Ford (one extra round still improving means a negative cycle).",
+          "Connect all points or cities with minimum total cable or cost, no source given → minimum spanning tree (Kruskal or Prim).",
+          "All weights equal (or only 0 and 1) → BFS (or 0-1 BFS with a deque) is enough and faster.",
+          "Near miss: a longest path or a path maximising product of probabilities → Dijkstra still works for probabilities in (0, 1] using a max-heap, but general longest path is not a Dijkstra problem."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "Dijkstra invariant: when a node is popped from the min-heap with its current best distance, that distance is final, because every other path would go through a node with an equal or larger distance and weights cannot be negative. With a lazy heap the same node can appear several times; skip entries whose distance is larger than dist[u] (the stale-entry check).",
+          "Bellman-Ford: relaxing every edge once extends all shortest paths by one more edge. After i rounds, dist holds the best cost using at most i edges. To enforce 'at most k edges', each round must read the previous round's values (copy the array) or a single round could chain several edges.",
+          "Minimum spanning tree: the cheapest edge crossing any cut is safe to take (cut property). Kruskal sorts all edges and adds each one that joins two different components (DSU decides). Prim grows a single tree from a start node, always adding the cheapest edge that leaves the tree."
+        ],
+        "bullets": [
+          "Use long long for distances and an INF far below the overflow limit (for example LLONG_MAX / 4).",
+          "Stops versus edges: k intermediate stops means at most k + 1 edges.",
+          "Dense graphs (points in the plane, all pairs connected): O(n²) Prim with an array beats sorting n² edges."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "using ll = long long;\nconst ll INF = LLONG_MAX / 4;               // big, but INF + weight cannot overflow\n\n// adj[u] = list of {v, w} with w >= 0. Returns dist from src (INF = unreachable).\nvector<ll> dijkstra(const vector<vector<pair<int, int>>>& adj, int src) {\n    vector<ll> dist(adj.size(), INF);\n    priority_queue<pair<ll, int>, vector<pair<ll, int>>, greater<>> pq;   // min-heap {d, u}\n    dist[src] = 0;\n    pq.push({0, src});\n    while (!pq.empty()) {\n        auto [d, u] = pq.top(); pq.pop();\n        if (d > dist[u]) continue;           // stale entry: u was already settled cheaper\n        for (auto [v, w] : adj[u]) {\n            if (dist[u] + w < dist[v]) {\n                dist[v] = dist[u] + w;\n                pq.push({dist[v], v});\n            }\n        }\n    }\n    return dist;\n}",
+            "caption": "Dijkstra with a lazy min-heap and the stale-entry check."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Bellman-Ford limited to at most k EDGES. edges = {u, v, w}. Returns INF if unreachable.\nll cheapestWithinK(int n, const vector<array<int, 3>>& edges, int src, int dst, int k) {\n    vector<ll> dist(n, INF);\n    dist[src] = 0;\n    for (int round = 0; round < k; ++round) {\n        vector<ll> next = dist;              // relax only from LAST round's values\n        for (auto& [u, v, w] : edges)\n            if (dist[u] != INF && dist[u] + w < next[v]) next[v] = dist[u] + w;\n        dist = move(next);\n    }\n    return dist[dst];\n}",
+            "caption": "Bellman-Ford capped at k edges. Copying dist each round is what enforces the cap. Uses ll and INF from the previous block."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Kruskal: sort edges by weight; keep an edge iff it joins two different components.\n// edges = {w, u, v}. Returns the MST weight, or -1 if the graph is disconnected.\nll kruskal(int n, vector<array<int, 3>> edges) {\n    sort(edges.begin(), edges.end());\n    DSU dsu(n);\n    ll total = 0;\n    int used = 0;\n    for (auto& [w, u, v] : edges)\n        if (dsu.unite(u, v)) { total += w; ++used; }\n    return used == n - 1 ? total : -1;\n}",
+            "caption": "Kruskal: needs the DSU struct from the Graphs refresher."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Lazy Prim on adj[u] = {v, w}: grow one tree, always adding the cheapest edge leaving it.\nll prim(const vector<vector<pair<int, int>>>& adj) {\n    int n = adj.size(), taken = 0;\n    vector<bool> inTree(n, false);\n    priority_queue<pair<int, int>, vector<pair<int, int>>, greater<>> pq;   // {w, v}\n    pq.push({0, 0});\n    ll total = 0;\n    while (!pq.empty() && taken < n) {\n        auto [w, u] = pq.top(); pq.pop();\n        if (inTree[u]) continue;             // stale: u already joined by a cheaper edge\n        inTree[u] = true;\n        total += w;\n        ++taken;\n        for (auto [v, wt] : adj[u])\n            if (!inTree[v]) pq.push({wt, v});\n    }\n    return taken == n ? total : -1;\n}",
+            "caption": "Lazy Prim from node 0, with the same stale-entry pattern as Dijkstra."
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "Dijkstra with a binary heap: O((V + E) log V) time, O(V + E) space (the lazy heap can hold up to E entries).",
+          "Bellman-Ford with k rounds: O(k × E) time, O(V) space; full Bellman-Ford is O(V × E).",
+          "Kruskal: O(E log E) for sorting plus near-constant DSU work per edge; O(V + E) space.",
+          "Lazy Prim: O(E log E) time, O(V + E) space. Array Prim on a dense graph: O(V²).",
+          "Floyd-Warshall (all pairs, for n up to about 400): O(n³) time, O(n²) space."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Time for a signal to reach every node → Dijkstra from the source, answer is the max finite distance, or -1 if any is INF.",
+          "Cheapest route with at most k stops → Bellman-Ford with k + 1 rounds, each round relaxing from a copy; or BFS on (node, stops used) with pruning.",
+          "Path with the minimum possible maximum edge (minimax effort) → Dijkstra where the path cost is max(cost so far, edge) instead of a sum; or binary search the limit plus BFS.",
+          "Weights are only 0 or 1 → 0-1 BFS: push_front for weight 0, push_back for weight 1 on a deque.",
+          "Maximise probability of success → Dijkstra with a max-heap and multiplication (all factors are at most 1, so the greedy proof still holds).",
+          "Connect all points with Manhattan distance costs → MST on the complete graph; O(n²) Prim without a heap is simplest.",
+          "Shortest path with extra state (keys held, fuel left) → Dijkstra or BFS over (node, state) pairs."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "Why does Dijkstra fail with negative edge weights?",
+            "a": [
+              "It finalises a node when it is popped, assuming no later path can be cheaper. A negative edge discovered later could make an already finalised node cheaper, so the greedy choice is no longer safe. Use Bellman-Ford instead."
+            ]
+          },
+          {
+            "q": "What is the stale-entry check and why is it needed?",
+            "a": [
+              "With a lazy priority queue you push a new pair every time a distance improves, without removing the old one. When you pop a pair whose distance is greater than dist[u], it is outdated, so you skip it. Without the check the algorithm stays correct but can re-relax edges many times and slow down badly."
+            ]
+          },
+          {
+            "q": "In Bellman-Ford limited to k edges, why copy the dist array each round?",
+            "a": [
+              "If you relax in place, an update made early in a round can be used by another edge later in the same round, so one round may extend a path by several edges and break the limit. Reading from the previous round's array guarantees exactly one more edge per round."
+            ]
+          },
+          {
+            "q": "Kruskal or Prim: how do you choose?",
+            "a": [
+              "Kruskal is simple when you already have an edge list and the graph is sparse: sort and use DSU. Prim fits adjacency lists and dense graphs; on a complete graph of n points, an O(n²) Prim with no heap avoids generating and sorting n² edges."
+            ]
+          },
+          {
+            "q": "How do you detect that some nodes are unreachable in an MST or shortest-path problem?",
+            "a": [
+              "Shortest path: some dist stays INF. MST: Kruskal accepts fewer than n - 1 edges, or Prim adds fewer than n nodes to the tree."
+            ]
+          },
+          {
+            "q": "Why use long long for distances even when each weight fits in int?",
+            "a": [
+              "A path sums many weights: 10^5 edges of weight 10^5 is 10^10, beyond int. Also INF + w must not overflow, so pick INF well below the maximum, or check dist[u] != INF before adding."
+            ]
+          },
+          {
+            "q": "Network delay style questions want the time for everyone to hear a signal. How does that map onto Dijkstra?",
+            "a": [
+              "Everyone hears it at their shortest distance from the source, so the time for all is the largest of those shortest distances. If any node is still INF, the answer is -1."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Using int distances and INT_MAX as infinity, then adding a weight to INT_MAX and overflowing to a negative number.",
+          "Forgetting greater<> in the priority_queue: C++ priority_queue is a max-heap by default.",
+          "Off by one between stops and edges: k stops allows k + 1 edges.",
+          "Relaxing in place in a hop-limited Bellman-Ford, silently allowing extra edges per round.",
+          "Building an undirected graph with only one direction of each edge.",
+          "Expecting Dijkstra to work on graphs with negative weights because the sample tests pass."
+        ]
+      }
+    ],
+    "pattern": "Shortest Path & MST"
+  },
+  {
+    "slug": "dsa-1d-dp",
+    "title": "Revise: 1D dynamic programming",
+    "kind": "REFRESHER",
+    "minutes": 18,
+    "deskMinutes": 35,
+    "intro": "1D DP means the answer for a prefix, a target value, or an index depends on a few smaller answers along one axis. Relearn the five-step recipe, then practise moving the same idea from memoized recursion to a table to O(1) or O(n) space.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "Count the ways, find the minimum or maximum, or decide if something is possible, and choices at one step affect what is allowed later.",
+          "The brute force is a recursion that keeps asking the same smaller question (same index, same remaining amount) many times.",
+          "Reach an exact target using unlimited pieces (amounts, squares, coins) → dp over target value 0..T.",
+          "Split a string into valid pieces, or decode it → dp over prefix length: is the prefix up to i valid, and what was the last piece?",
+          "Choose a subset with a target sum, each item used once → subset-sum / 0-1 knapsack over sums, iterating sums downward.",
+          "Best subarray product or sum ending here, where the sign can flip → track both the max and min ending at i.",
+          "Near miss: the locally best choice is provably always safe (no need to compare alternatives) → greedy. Near miss: two indices both matter (two strings, a grid, an interval) → 2D DP."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "The recipe. State: one sentence defining dp[i] in words, for example 'dp[s] = fewest pieces that sum to s' or 'dp[i] = is the first i characters splittable'. Transition: how dp[i] is built from smaller states, usually by asking 'what is the last choice?'. Base case: the smallest state, often dp[0] for an empty prefix or a zero target. Order: fill so that every state you read is already computed (usually i increasing). Answer: which cell, or the max over all cells.",
+          "Memoization to tabulation to space optimisation. Start with a recursive function f(i) plus a memo array; it is the fastest to get right. Convert to a loop by filling dp in dependency order. Then notice which earlier cells the transition reads: if only dp[i-1] and dp[i-2], keep two variables.",
+          "Why it works: optimal substructure (the best answer for i is built from best answers of smaller states) plus overlapping subproblems (the same states are reused). If the subproblems do not overlap, it is just divide and conquer."
+        ],
+        "bullets": [
+          "Counting problems add over choices; optimisation problems take min or max; feasibility problems OR them.",
+          "Use a sentinel for impossible states (INF for min, -INF or -1 for max) and make sure you never add to it.",
+          "LIS in O(n²) is dp[i] = 1 + max dp[j] over j < i with a[j] < a[i]. The O(n log n) version keeps the smallest tail for each length and binary searches it.",
+          "A product subarray needs the min as well as the max ending here, because a negative number turns the smallest product into the largest.",
+          "Palindromic substrings in O(n²) and O(1) space: expand around each of the 2n - 1 centres."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "// House Robber three ways: max sum of non-adjacent elements.\n// State: best(i) = best total using houses 0..i. Transition: max(skip i, take i).\nint robMemo(const vector<int>& a, int i, vector<int>& memo) {   // memo: size n, all -1\n    if (i < 0) return 0;                                         // base case\n    if (memo[i] != -1) return memo[i];\n    return memo[i] = max(robMemo(a, i - 1, memo), robMemo(a, i - 2, memo) + a[i]);\n}\nint robTab(const vector<int>& a) {\n    int n = a.size();\n    vector<int> dp(n + 1, 0);                    // dp[i] = best using the first i houses\n    for (int i = 1; i <= n; ++i)\n        dp[i] = max(dp[i - 1], (i >= 2 ? dp[i - 2] : 0) + a[i - 1]);\n    return dp[n];\n}\nint robO1(const vector<int>& a) {\n    int prev2 = 0, prev1 = 0;                    // dp[i-2], dp[i-1]\n    for (int x : a) {\n        int cur = max(prev1, prev2 + x);\n        prev2 = prev1;\n        prev1 = cur;\n    }\n    return prev1;\n}",
+            "caption": "One problem in all three forms: memoized recursion, table, and two rolling variables."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Min-count \"hit exactly the target\" DP. Example: fewest perfect squares summing to n.\n// State: dp[s] = fewest pieces summing to s. Transition: dp[s] = 1 + min over pieces of dp[s - piece].\nint fewestSquares(int n) {\n    const int INF = INT_MAX / 2;                 // half of max, so INF + 1 cannot overflow\n    vector<int> dp(n + 1, INF);\n    dp[0] = 0;                                   // base: zero pieces make sum 0\n    for (int s = 1; s <= n; ++s)\n        for (int k = 1; k * k <= s; ++k)\n            dp[s] = min(dp[s], dp[s - k * k] + 1);\n    return dp[n];                                // generic: dp[t] >= INF means impossible\n}",
+            "caption": "Min-count to hit a target exactly. The same shape covers any 'fewest pieces summing to T' question; only the list of pieces changes."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Length of the longest STRICTLY increasing subsequence, O(n log n).\n// tails[L-1] = smallest tail value of any increasing subsequence of length L.\nint lisLength(const vector<int>& a) {\n    vector<int> tails;\n    for (int x : a) {\n        auto it = lower_bound(tails.begin(), tails.end(), x);   // upper_bound: non-decreasing\n        if (it == tails.end()) tails.push_back(x);              // x extends the longest one\n        else *it = x;                                           // x is a better (smaller) tail\n    }\n    return tails.size();\n}",
+            "caption": "LIS length in O(n log n) with patience-sorting tails."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Prefix DP, \"what is the last piece?\" Example: Decode Ways ('1'->A ... '26'->Z).\n// State: ways[i] = number of decodings of the first i chars.\nlong long decodeWays(const string& s) {\n    int n = s.size();\n    vector<long long> ways(n + 1, 0);\n    ways[0] = 1;                                 // empty prefix: exactly one way\n    for (int i = 1; i <= n; ++i) {\n        if (s[i - 1] != '0') ways[i] += ways[i - 1];             // last piece = 1 char\n        if (i >= 2) {\n            int two = (s[i - 2] - '0') * 10 + (s[i - 1] - '0');\n            if (two >= 10 && two <= 26) ways[i] += ways[i - 2];  // last piece = 2 chars\n        }\n    }\n    return ways[n];\n}",
+            "caption": "Prefix DP that asks 'what was the last piece?'. Replace the two piece checks with a dictionary check to segment strings."
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "House robber: O(n) time in all three forms; O(n) space for memo or table, O(1) for rolling variables.",
+          "Fewest squares: O(n √n) time, O(n) space. Generic target T with m piece types: O(T × m) time, O(T) space.",
+          "LIS with tails: O(n log n) time, O(n) space. The O(n²) DP is simpler and enough for n up to a few thousand.",
+          "Decode-style prefix DP: O(n) time and O(n) space, reducible to O(1) with two variables.",
+          "Word segmentation with a set of words: O(n² × L) naive (n split points per position, substring hashing); limit the inner loop by the max word length."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Fewest pieces to reach a target, impossible allowed → dp[t] = 1 + min dp[t - piece], INF sentinel, return -1 if still INF.",
+          "Can the string be split into dictionary words → dp[i] true if some j < i has dp[j] true and s[j..i) is in the set.",
+          "Can the array be split into two equal-sum halves → total must be even; subset-sum to total / 2 with a boolean dp over sums, iterating sums downward.",
+          "Max product subarray → keep curMax and curMin ending at i; when x is negative they swap roles.",
+          "Longest palindromic substring → expand around 2n - 1 centres (odd and even), or an O(n²) boolean table by length.",
+          "Longest increasing subsequence → O(n²) dp or tails with lower_bound; use upper_bound for non-decreasing.",
+          "Houses in a circle → run the line version twice: once without the first item, once without the last.",
+          "Minimum cost to climb with steps of 1 or 2 → dp[i] = cost[i] + min(dp[i-1], dp[i-2])."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "State the five-step DP recipe and apply it to 'fewest pieces summing to T'.",
+            "a": [
+              "State: dp[s] = fewest pieces summing to s. Transition: dp[s] = 1 + min over pieces p of dp[s - p] for p at most s. Base: dp[0] = 0, everything else INF. Order: s from 1 to T. Answer: dp[T], or -1 if it is still INF."
+            ]
+          },
+          {
+            "q": "Why use INT_MAX / 2 instead of INT_MAX as the INF sentinel?",
+            "a": [
+              "The transition adds 1 (or a cost) to an INF cell. INT_MAX + 1 is signed overflow, which is undefined behaviour in C++ and in practice wraps to a negative number that wins every min. INT_MAX / 2 leaves headroom."
+            ]
+          },
+          {
+            "q": "What exactly does tails[k] mean in the O(n log n) LIS, and is tails itself an LIS?",
+            "a": [
+              "tails[k] is the smallest possible last value of any strictly increasing subsequence of length k + 1 seen so far. Its length is the LIS length, but the array itself is generally not a valid subsequence, because later replacements mix elements from different subsequences."
+            ]
+          },
+          {
+            "q": "How do you decide if a string can be segmented into dictionary words?",
+            "a": [
+              "Prefix DP: ok[0] = true; ok[i] is true if there is a j < i with ok[j] true and the substring from j to i in the dictionary. Answer ok[n]. Put the words in an unordered_set and only try j within the maximum word length of i."
+            ]
+          },
+          {
+            "q": "For maximum product subarray, why track the minimum too?",
+            "a": [
+              "Multiplying by a negative number flips order: the most negative product so far becomes the largest after multiplying by a negative. So at each step newMax = max(x, x × oldMax, x × oldMin) and newMin is the symmetric min. Zeros reset both."
+            ]
+          },
+          {
+            "q": "When is memoized recursion the better choice over tabulation?",
+            "a": [
+              "When only a small fraction of states are reachable, when the order of filling is awkward, or when you want to get a correct answer quickly in an interview. Downsides: recursion depth (stack overflow for n around 10^5 and more) and function call overhead."
+            ]
+          },
+          {
+            "q": "Equal-sum partition: what is the reduction, and why iterate sums downward?",
+            "a": [
+              "If the total is odd, the answer is no. Otherwise ask whether some subset sums to total / 2. Each number may be used once, so in a 1D boolean array you iterate sums from high to low; going upward would let the same number be counted twice."
+            ]
+          },
+          {
+            "q": "Longest palindromic substring: expand around centre versus DP table?",
+            "a": [
+              "Expanding from each of the 2n - 1 centres (each character and each gap) is O(n²) time and O(1) space and simple to code. The table pal[i][j] = s[i] == s[j] and pal[i+1][j-1] is also O(n²) but uses O(n²) memory and must be filled by length."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "INF + 1 overflow when the sentinel is INT_MAX.",
+          "Forgetting dp[0] (the empty prefix or zero target), so nothing ever becomes reachable.",
+          "Off by one between dp index and string index: dp[i] covers s[0..i-1], so the last character is s[i-1].",
+          "0/1 subset-sum iterating sums upward, which silently reuses an item.",
+          "Using memo value 0 or -1 as 'not computed' when 0 or -1 can be a real answer; use a separate visited array or optional.",
+          "Deep recursion on n around 10^5 in memoized code: convert to a loop."
+        ]
+      }
+    ],
+    "pattern": "1D DP"
+  },
+  {
+    "slug": "dsa-2d-dp",
+    "title": "Revise: 2D dynamic programming",
+    "kind": "REFRESHER",
+    "minutes": 18,
+    "deskMinutes": 35,
+    "intro": "2D DP appears when the state needs two numbers: positions in two strings, a cell in a grid, an item and a capacity, or the two ends of an interval. The recipe is the same as 1D; the new skills are choosing the base row and column, the fill order, and rolling the table down to one row.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "Two strings or sequences compared against each other: common subsequence, edit operations, interleaving, matching → dp[i][j] over prefixes.",
+          "A grid where you move only right and down (or another acyclic direction) and count paths or minimise cost → dp[r][c].",
+          "Items with weights and a capacity or target sum: each item once (0/1) or unlimited (unbounded); 'number of combinations' that make an amount → knapsack.",
+          "Questions about a substring or subarray from i to j, such as palindromes or merging/splitting costs → interval DP filled by length.",
+          "Longest path in a grid where moves must strictly increase (or decrease) → no cycles are possible, so DFS with memo per cell works.",
+          "Near miss: grid moves in all four directions with arbitrary costs → that is a shortest-path problem (BFS/Dijkstra), not DP, because cells can depend on each other in cycles."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "Two-string recipe. State: dp[i][j] = answer for the prefixes a[0..i) and b[0..j). Size (n + 1) × (m + 1) so that row 0 and column 0 represent an empty prefix. Transition: look at the last characters a[i-1] and b[j-1]; if they match, you usually come from the diagonal dp[i-1][j-1]; otherwise combine dp[i-1][j] (drop a's last char), dp[i][j-1] (drop b's last char) and possibly dp[i-1][j-1] (replace). Base: what the answer is when one side is empty (0 for common-length questions, the other length for edit-style questions). Answer: dp[n][m] for subsequence questions, the max over cells for substring questions.",
+          "Grid recipe. State dp[r][c] = answer for reaching cell (r, c). Transition from the top and left neighbours. Base: the first row and first column can only be reached in one way. A single rolling row works because dp[c] still holds the row above until you overwrite it, and dp[c - 1] already holds the current row.",
+          "Knapsack and loop direction. With a 1D array dp[c], iterating capacity downward for each item means dp[c - w] still describes the state without this item, so each item is used at most once. Iterating upward means dp[c - w] may already include the item, so it can be used again: that is the unbounded version.",
+          "Counting combinations versus permutations: items in the outer loop and amounts in the inner loop counts each multiset once (combinations). Amounts outer, items inner counts ordered sequences (permutations).",
+          "Interval DP: dp[i][j] depends on shorter intervals inside it, so fill by increasing length (or i from n - 1 down to 0, j from i up)."
+        ],
+        "bullets": [
+          "Space optimisation: if row i only reads row i - 1, keep two rows, or one row plus a saved diagonal value (prev) for two-string problems.",
+          "Memoized DFS is often easiest for grids where the dependency order is not a simple sweep (for example strictly increasing moves in four directions)."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "// Two-string grid: dp[i][j] describes the prefixes a[0..i) and b[0..j).\n// Example: longest common SUBSTRING (contiguous). Row 0 / column 0 = empty prefix.\nint longestCommonSubstring(const string& a, const string& b) {\n    int n = a.size(), m = b.size(), best = 0;\n    vector<vector<int>> dp(n + 1, vector<int>(m + 1, 0));       // base row/col stay 0\n    for (int i = 1; i <= n; ++i)\n        for (int j = 1; j <= m; ++j) {\n            if (a[i - 1] == b[j - 1]) dp[i][j] = dp[i - 1][j - 1] + 1;   // extend diagonal run\n            else dp[i][j] = 0;                                         // run is broken\n            best = max(best, dp[i][j]);\n        }\n    return best;           // a run can end anywhere, so the answer is the max over all cells\n}",
+            "caption": "Two-string grid skeleton with an empty-prefix base row and column. Example transition: longest common substring."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Grid DP with one rolling row: cheapest top-left to bottom-right path, moves right/down.\n// Before dp[c] is overwritten it still holds the row above (\"from above\").\nint minPathSum(const vector<vector<int>>& g) {\n    int R = g.size(), C = g[0].size();\n    vector<int> dp(C, INT_MAX);\n    dp[0] = 0;                                   // so the start cell costs just g[0][0]\n    for (int r = 0; r < R; ++r)\n        for (int c = 0; c < C; ++c) {\n            int fromLeft = c > 0 ? dp[c - 1] : INT_MAX;\n            dp[c] = min(dp[c], fromLeft) + g[r][c];\n        }\n    return dp[C - 1];\n}",
+            "caption": "Grid DP rolled into one row: right/down moves, minimum cost."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Knapsack on a 1D array: dp[c] = best value with capacity c.\nint knapsack01(const vector<int>& wt, const vector<int>& val, int cap) {\n    vector<int> dp(cap + 1, 0);\n    for (size_t i = 0; i < wt.size(); ++i)\n        for (int c = cap; c >= wt[i]; --c)       // DOWN: dp[c - wt] is still \"without item i\"\n            dp[c] = max(dp[c], dp[c - wt[i]] + val[i]);\n    return dp[cap];\n}\nint knapsackUnbounded(const vector<int>& wt, const vector<int>& val, int cap) {\n    vector<int> dp(cap + 1, 0);\n    for (size_t i = 0; i < wt.size(); ++i)\n        for (int c = wt[i]; c <= cap; ++c)       // UP: dp[c - wt] may already use item i again\n            dp[c] = max(dp[c], dp[c - wt[i]] + val[i]);\n    return dp[cap];\n}",
+            "caption": "0/1 versus unbounded knapsack: the only difference is the direction of the capacity loop."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Interval DP over substrings s[i..j], filled by increasing length so the inner\n// interval [i+1, j-1] is already known. Example: count palindromic substrings.\nint countPalindromicSubstrings(const string& s) {\n    int n = s.size(), count = 0;\n    vector<vector<char>> pal(n, vector<char>(n, 0));\n    for (int len = 1; len <= n; ++len)\n        for (int i = 0; i + len - 1 < n; ++i) {\n            int j = i + len - 1;\n            pal[i][j] = s[i] == s[j] && (len <= 2 || pal[i + 1][j - 1]);\n            count += pal[i][j];\n        }\n    return count;\n}",
+            "caption": "Interval DP filled by increasing length."
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "Two-string DP: O(n × m) time; O(n × m) space, or O(min(n, m)) with rolling rows.",
+          "Grid DP: O(R × C) time; O(C) space with one rolling row.",
+          "Knapsack: O(items × capacity) time, O(capacity) space with the 1D array. Pseudo-polynomial: capacity 10^9 is not feasible.",
+          "Interval DP with O(1) transition: O(n²) time and space; with a split point inside each interval it becomes O(n³).",
+          "Memoized DFS on a grid: O(R × C) states, each with 4 neighbours, so O(R × C) time and space (plus recursion depth)."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Longest common subsequence → match: diagonal + 1; mismatch: max(up, left). Base row and column are 0.",
+          "Minimum edit operations → base row/column = i or j (delete or insert everything); match: diagonal; mismatch: 1 + min(up, left, diagonal).",
+          "Count paths in a grid moving right/down → dp = top + left, first row and column are 1; obstacles set dp to 0.",
+          "Number of ways to make an amount from coin types, order ignored → unbounded knapsack counting, coins in the outer loop, dp[0] = 1.",
+          "Longest increasing path in a matrix → memoized DFS from each cell; strict increase means no cycles, so no visited set is needed.",
+          "Longest palindromic subsequence → interval DP: equal ends give inner + 2, else max of dropping either end; or LCS of the string with its reverse.",
+          "Interleaving or regex-style matching → dp[i][j] over prefixes of both inputs with a careful base row."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "Why make the table (n + 1) × (m + 1) instead of n × m for two-string problems?",
+            "a": [
+              "Row 0 and column 0 represent an empty prefix, which gives natural base cases (for example 0 common characters, or i deletions) and removes boundary if-statements inside the loop. The price is remembering that dp[i][j] compares a[i-1] and b[j-1]."
+            ]
+          },
+          {
+            "q": "Subsequence versus substring: how do the transitions differ?",
+            "a": [
+              "Subsequence: on a mismatch you can skip a character from either string, so dp[i][j] = max(dp[i-1][j], dp[i][j-1]); the answer is dp[n][m]. Substring: a mismatch breaks the contiguous run, so dp[i][j] = 0; the answer is the max over all cells."
+            ]
+          },
+          {
+            "q": "In 0/1 knapsack on a 1D array, what goes wrong if the capacity loop runs upward?",
+            "a": [
+              "dp[c - w] may already have been updated with the current item in the same pass, so the item gets counted again. You have accidentally written the unbounded knapsack. Run downward for 0/1."
+            ]
+          },
+          {
+            "q": "For counting the ways to make an amount, why does the loop nesting order matter?",
+            "a": [
+              "Coins outer, amount inner: each coin type is considered once in a fixed order, so {1, 2} and {2, 1} are the same combination and counted once. Amount outer, coins inner: at each amount you may end with any coin, so different orders are counted separately (permutations)."
+            ]
+          },
+          {
+            "q": "How do you compute LCS with O(min(n, m)) memory?",
+            "a": [
+              "Keep one row dp over the shorter string. While sweeping j, save the old dp[j] before overwriting: that saved value is the diagonal for j + 1. Two full rows (prev and cur) is the easier version to get right first."
+            ]
+          },
+          {
+            "q": "Edit distance: what are the base cases and what do the three neighbours mean?",
+            "a": [
+              "dp[i][0] = i (delete all of a's prefix) and dp[0][j] = j (insert all of b's prefix). dp[i-1][j] + 1 is delete, dp[i][j-1] + 1 is insert, dp[i-1][j-1] + 1 is replace; if the last characters are equal, dp[i-1][j-1] with no cost."
+            ]
+          },
+          {
+            "q": "Longest increasing path in a matrix: why does memoized DFS work without a visited set?",
+            "a": [
+              "A path must strictly increase, so it can never return to a cell already on the path. The dependency graph is acyclic, so memo[cell] = 1 + max over larger neighbours is well defined and each cell is computed once."
+            ]
+          },
+          {
+            "q": "Why must interval DP be filled by length?",
+            "a": [
+              "dp[i][j] reads shorter intervals such as dp[i+1][j-1], dp[i+1][j] and dp[i][j-1]. Filling by increasing length (or i descending, j ascending) guarantees they are ready. Filling row by row from i = 0 would read cells that are not computed yet."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Mixing up dp indices and string indices: comparing a[i] with b[j] when dp[i][j] means prefixes of length i and j.",
+          "Wrong capacity loop direction in knapsack (0/1 needs downward, unbounded needs upward).",
+          "Counting permutations when the question asks for combinations, or the reverse, because of loop nesting order.",
+          "Overwriting the diagonal value too early when rolling a two-string table into one row.",
+          "Counting paths in int when the counts can exceed 2^31; check the constraints or use long long.",
+          "Using 2D DP on a grid with moves in all four directions and cyclic dependencies."
+        ]
+      }
+    ],
+    "pattern": "2D DP"
+  },
+  {
+    "slug": "dsa-greedy",
+    "title": "Revise: Greedy",
+    "kind": "REFRESHER",
+    "minutes": 14,
+    "deskMinutes": 25,
+    "intro": "Greedy means making the locally best choice and never revisiting it. It is fast and short, but only correct when you can argue that the local choice is always safe. Relearn the common shapes (Kadane, sort and scan, frontier jumps, running balance) and practise the one-sentence proof for each.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "Maximum or minimum of something over a single pass, with n up to 10^5 or more, so O(n²) DP is too slow.",
+          "Best contiguous subarray sum → Kadane: keep the best sum ending here and restart when it goes negative.",
+          "Can you reach the end, or the fewest jumps or segments to cover a range → track the farthest reachable index; think BFS layers over ranges.",
+          "A circular route with gains and costs and the question asks for a valid starting point → total balance check plus a running balance that resets.",
+          "Pair, schedule or assign items after sorting by one key (weight, end time, deadline) → sort, then scan or two pointers.",
+          "Near miss: a small counterexample breaks the local choice (for example coin systems like 1, 3, 4 for amount 6) → use DP.",
+          "Near miss: the choice depends on future items in a way you cannot summarise in one number → probably DP or a heap."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "How to trust a greedy: an exchange argument. Take any optimal solution; show you can swap its first choice for the greedy choice without making it worse. Then by induction the greedy result is optimal. If you cannot say this in one or two sentences, test the greedy against a brute force on small inputs.",
+          "Kadane: cur is the best sum of a subarray that ends at the current index. Either the previous run helps (cur + x) or it does not (just x). best is the max of all cur values. For a product version, also track the minimum because signs flip.",
+          "Frontier jumps: think of positions reachable with k jumps as BFS layer k. Scan the current layer, remember the farthest index it can reach, and when you leave the layer, take one more jump. If the farthest reach does not move, you are stuck.",
+          "Running balance with reset: if the running sum from a start point goes negative at index i, no start between that start and i can work either (each of them begins with a smaller or equal prefix), so jump the start to i + 1. A global total that is non-negative guarantees the last chosen start works."
+        ],
+        "bullets": [
+          "Sort by end time to pick the most non-overlapping intervals; sort by start time to merge.",
+          "Two pointers after sorting pair the largest with the smallest when one big item dominates the decision.",
+          "A heap helps greedy when the best choice changes as you go (take the largest available, or undo the worst past choice)."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "// Kadane: best sum of a NON-EMPTY contiguous subarray.\n// cur = best sum of a subarray that ENDS here; drop the past when it only hurts.\nlong long kadane(const vector<int>& a) {\n    long long best = a[0], cur = 0;\n    for (int x : a) {\n        cur = max<long long>(x, cur + x);   // extend the previous run, or restart at x\n        best = max(best, cur);\n    }\n    return best;\n}",
+            "caption": "Kadane's algorithm for the maximum subarray sum (array must be non-empty)."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Sort + scan, justified by an exchange argument. Example: boats hold <= 2 people with\n// total weight <= limit. The heaviest person leaves now; take the lightest along if it fits.\nint minBoats(vector<int> w, int limit) {\n    sort(w.begin(), w.end());\n    int i = 0, j = (int)w.size() - 1, boats = 0;\n    while (i <= j) {\n        if (w[i] + w[j] <= limit) ++i;      // lightest rides along\n        --j;                                // heaviest always goes in this boat\n        ++boats;\n    }\n    return boats;\n}",
+            "caption": "Sort plus two pointers, justified by an exchange argument."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Frontier greedy (BFS by layers): fewest clips [s, e] to cover [0, T]; -1 if impossible.\n// Within the current reach, scan every option and jump to the farthest next reach.\nint minClips(vector<pair<int, int>> clips, int T) {\n    sort(clips.begin(), clips.end());\n    int count = 0, reach = 0, i = 0, n = clips.size();\n    while (reach < T) {\n        int farthest = reach;\n        while (i < n && clips[i].first <= reach) farthest = max(farthest, clips[i++].second);\n        if (farthest == reach) return -1;   // stuck: nothing extends the coverage\n        reach = farthest;\n        ++count;\n    }\n    return count;\n}",
+            "caption": "Frontier greedy: the BFS-by-layers idea behind minimum jumps and covering problems."
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "Kadane: O(n) time, O(1) space.",
+          "Sort plus scan or two pointers: O(n log n) time for the sort, O(1) extra beyond the sort.",
+          "Frontier greedy: O(n log n) with the sort; O(n) when the options are already indexed by position (as in array jump problems).",
+          "Running balance with reset: O(n) time, O(1) space."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Can I reach the last index → track farthest reach; if the current index ever exceeds it, the answer is no.",
+          "Fewest jumps to reach the end → frontier layers: count a jump each time you pass the end of the current layer.",
+          "Valid start on a circular route → if total gain minus total cost is negative, no start works; otherwise reset the start whenever the running tank drops below zero.",
+          "Maximum subarray sum → Kadane; return the max element when all values are negative (the template already does this).",
+          "Maximum subarray in a circular array → max of normal Kadane and total minus minimum subarray (unless all values are negative).",
+          "Most non-overlapping intervals or fewest arrows → sort by end time and take each interval that starts after the last chosen end.",
+          "Assign tasks to workers or cookies to children → sort both sides and match with two pointers."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "What does an exchange argument prove, in one sentence?",
+            "a": [
+              "That any optimal solution can be transformed, choice by choice, into the greedy solution without getting worse, so the greedy solution is also optimal."
+            ]
+          },
+          {
+            "q": "Kadane: what does cur represent, and why is restarting at x correct?",
+            "a": [
+              "cur is the best sum of a subarray ending exactly at the current index. A subarray ending here either extends the best one ending at the previous index or starts fresh; if cur + x < x, the previous part is negative and only hurts, so starting at x is better."
+            ]
+          },
+          {
+            "q": "How does 'fewest jumps to reach the end' relate to BFS?",
+            "a": [
+              "Indices reachable in exactly k jumps form a contiguous window, which is BFS layer k. Scanning that window gives the farthest index of layer k + 1. Counting layers until the window covers the last index gives the minimum jumps in O(n) without a queue."
+            ]
+          },
+          {
+            "q": "Why can the start index jump straight past i when the running balance goes negative at i?",
+            "a": [
+              "Every start s' between the old start and i had a non-negative running balance when the old start reached s', so starting at s' gives a smaller or equal balance at i, which is also negative. None of them can work, so the next candidate is i + 1."
+            ]
+          },
+          {
+            "q": "Give a quick example where greedy by largest coin fails.",
+            "a": [
+              "Coins 1, 3, 4 and amount 6: greedy takes 4 + 1 + 1 (three coins) but 3 + 3 uses two. Fewest coins in general needs DP."
+            ]
+          },
+          {
+            "q": "Why sort by end time, not start time, to keep the maximum number of non-overlapping intervals?",
+            "a": [
+              "Choosing the interval that finishes first leaves the most room for the rest; any optimal solution can swap its first interval for the earliest-ending one without conflicts. Sorting by start can pick a long interval that blocks many short ones."
+            ]
+          },
+          {
+            "q": "Maximum subarray: Kadane or divide and conquer?",
+            "a": [
+              "Kadane is O(n) and O(1) space and is the default. Divide and conquer is O(n log n) and is only worth mentioning as a follow-up, or as the base of a segment tree when the array changes and you need range queries."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Initialising Kadane's best to 0, which returns 0 for an all-negative array instead of the largest element.",
+          "Applying greedy without a proof or a brute-force check on small cases.",
+          "In the jump game, forgetting to stop when the current index is beyond the farthest reach.",
+          "Counting one extra jump when the start already is the end (n = 1 should need 0 jumps).",
+          "Int overflow in running sums; use long long when values times n can exceed 2^31."
+        ]
+      }
+    ],
+    "pattern": "Greedy"
+  },
+  {
+    "slug": "dsa-intervals",
+    "title": "Revise: Intervals",
+    "kind": "REFRESHER",
+    "minutes": 13,
+    "deskMinutes": 25,
+    "intro": "Interval problems almost always start with a sort. After that it is one of four moves: merge with a running block, count concurrency with a heap or a sweep line, pick a maximum set greedily by end time, or walk two sorted lists with two pointers.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "Input is a list of [start, end] pairs: meetings, bookings, ranges, segments.",
+          "Merge overlapping ranges, or insert a new range into an already sorted, non-overlapping list → sort by start and scan with one open block.",
+          "How many rooms, platforms or machines are needed at the same time → min-heap of end times, or a sweep line over +1 and -1 events.",
+          "Remove the fewest intervals so the rest do not overlap, or the fewest points to hit all of them → sort by end and greedily keep.",
+          "Two lists of intervals, each sorted and internally disjoint → two pointers for intersections.",
+          "Near miss: queries about which intervals cover a point, with many updates → segment tree or ordered map, not a one-off sort."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "Merging invariant: after sorting by start, any interval that overlaps the current block must come right after it, because later intervals start even later. So one open block is enough: extend its end while the next start is within it, otherwise close it and open a new one.",
+          "Concurrency: the number of rooms needed equals the maximum number of intervals alive at the same time. The heap version processes meetings by start and keeps the end times of rooms in use; if the earliest end is at or before the new start, that room is reused. The sweep line version turns each interval into a +1 event at its start and a -1 event at its end, sorts them, and tracks the running sum.",
+          "Open versus closed ends: decide whether [1, 5] and [5, 8] overlap. For meetings (half-open) they do not; for closed ranges they do. This only changes a < into a <= and the tie order of events.",
+          "Inserting into a sorted disjoint list: three phases. Copy everything that ends before the new interval starts, absorb everything that overlaps it (min of starts, max of ends), then copy the rest. No sort needed."
+        ],
+        "bullets": [
+          "Sort by start to merge or to schedule rooms; sort by end to choose the maximum number of non-overlapping intervals.",
+          "Kept-by-end greedy: fewest removals = n minus the maximum number of non-overlapping intervals."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "// Sort by start, then sweep with one open merged block [curS, curE].\n// Example: total length covered by half-open intervals [s, e).\nlong long coveredLength(vector<pair<int, int>> iv) {\n    if (iv.empty()) return 0;\n    sort(iv.begin(), iv.end());\n    long long total = 0;\n    int curS = iv[0].first, curE = iv[0].second;\n    for (auto [s, e] : iv) {\n        if (s <= curE) curE = max(curE, e);            // overlaps or touches: extend\n        else {                                         // gap: close block, open a new one\n            total += curE - curS;\n            curS = s;\n            curE = e;\n        }\n    }\n    return total + (curE - curS);                      // do not forget the last block\n}",
+            "caption": "Sort and merge with one open block. Example use: total covered length."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Min-heap of end times: process by start; reuse the room that frees up earliest.\n// Returns a room id per interval (half-open [s, e)). Rooms used = max id + 1.\nvector<int> assignRooms(const vector<pair<int, int>>& iv) {\n    int n = iv.size(), rooms = 0;\n    vector<int> idx(n), room(n);\n    iota(idx.begin(), idx.end(), 0);\n    sort(idx.begin(), idx.end(), [&](int a, int b) { return iv[a].first < iv[b].first; });\n    priority_queue<pair<int, int>, vector<pair<int, int>>, greater<>> busy;   // {end, room}\n    for (int i : idx) {\n        if (!busy.empty() && busy.top().first <= iv[i].first) {   // earliest end is free\n            room[i] = busy.top().second;\n            busy.pop();\n        } else {\n            room[i] = rooms++;\n        }\n        busy.push({iv[i].second, room[i]});\n    }\n    return room;\n}",
+            "caption": "Min-heap of end times, assigning a room to each interval."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Sweep line: +1 at each start, -1 at each end, sort events, track the running count.\n// Half-open [s, e): at equal times, -1 sorts before +1, so touching intervals don't overlap.\nint maxOverlap(const vector<pair<int, int>>& iv) {\n    vector<pair<int, int>> ev;\n    for (auto [s, e] : iv) {\n        ev.push_back({s, +1});\n        ev.push_back({e, -1});\n    }\n    sort(ev.begin(), ev.end());\n    int cur = 0, best = 0;\n    for (auto [t, d] : ev) {\n        cur += d;\n        best = max(best, cur);\n    }\n    return best;\n}",
+            "caption": "Sweep line over +1 and -1 events."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Two pointers over two sorted, internally disjoint lists of CLOSED intervals.\nvector<pair<int, int>> intersect(const vector<pair<int, int>>& A, const vector<pair<int, int>>& B) {\n    vector<pair<int, int>> out;\n    size_t i = 0, j = 0;\n    while (i < A.size() && j < B.size()) {\n        int lo = max(A[i].first, B[j].first), hi = min(A[i].second, B[j].second);\n        if (lo <= hi) out.push_back({lo, hi});\n        if (A[i].second < B[j].second) ++i;        // drop whichever ends first\n        else ++j;\n    }\n    return out;\n}",
+            "caption": "Intersections of two sorted interval lists with two pointers."
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "Sort and merge: O(n log n) time, O(n) for the output (O(log n) extra for the sort).",
+          "Heap of end times: O(n log n) time, O(n) space for the heap.",
+          "Sweep line: O(n log n) time for sorting 2n events, O(n) space.",
+          "Insert into sorted list: O(n) time, no sort needed.",
+          "Two-list intersection: O(n + m) time, O(1) extra beyond the output."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Merge overlapping intervals → sort by start, extend the current block while start ≤ current end.",
+          "Insert one interval into a sorted disjoint list → copy left part, absorb overlaps with min/max, copy right part.",
+          "Minimum number of rooms → heap of end times (pop when the earliest end ≤ new start), or max of the sweep-line running count.",
+          "Fewest removals to make intervals non-overlapping → sort by end, count how many you can keep, answer n minus kept.",
+          "Fewest points (arrows) to stab every interval → sort by end, shoot at the end of the first un-hit interval, skip all intervals that contain that point.",
+          "Free time common to everyone → merge all busy intervals, then the gaps between merged blocks are free.",
+          "Can one person attend all meetings → sort by start and check that no next start is before the previous end."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "Why does merging only need to compare with the last block, not all previous blocks?",
+            "a": [
+              "After sorting by start, the last block has the largest end seen so far among the merged blocks and every earlier block ended before the last block started. A new interval starts at or after all previous starts, so it can only overlap the last block."
+            ]
+          },
+          {
+            "q": "Heap of end times: what is in the heap, and when do you pop?",
+            "a": [
+              "The end times of rooms currently in use. For each meeting in order of start, if the smallest end time is at or before the new start, that room is free, so pop it and reuse it. Push the new meeting's end. The heap size at the end (or the max size) is the number of rooms."
+            ]
+          },
+          {
+            "q": "In the sweep line, why must an end event sort before a start event at the same time for meetings?",
+            "a": [
+              "Meetings are half-open: one ending at 10 and one starting at 10 can share a room. Processing -1 before +1 at the same time keeps the count from momentarily counting both. With pair<int, int>{time, delta}, the default sort already puts -1 before +1."
+            ]
+          },
+          {
+            "q": "Why sort by end time when maximising the number of non-overlapping intervals?",
+            "a": [
+              "The interval that ends first leaves the most room for everything after it. Exchange argument: any optimal set can replace its first interval with the earliest-ending one and still be valid."
+            ]
+          },
+          {
+            "q": "Insert interval: why is it O(n) and not O(n log n)?",
+            "a": [
+              "The input list is already sorted and disjoint, so one left-to-right pass handles the three phases. Sorting again would work but wastes the given order and an interviewer will usually ask for the linear version."
+            ]
+          },
+          {
+            "q": "Do [1, 5] and [5, 8] overlap?",
+            "a": [
+              "It depends on the problem. With closed intervals they share the point 5, so they overlap and merge. With half-open intervals such as meeting times they do not. Ask, then use <= or < consistently."
+            ]
+          },
+          {
+            "q": "How would you merge if intervals arrive one at a time and you need the merged set after each insert?",
+            "a": [
+              "Keep a std::map from start to end. For a new interval, find the first entry that could overlap with lower_bound (step back one), erase every overlapping entry while extending the new interval, then insert it. Each insert is O(log n) amortised."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Forgetting to sort, or sorting by the wrong key (start versus end) for the question.",
+          "Forgetting to push the final open block after the merge loop.",
+          "Using < where <= is needed (or the reverse) for touching intervals.",
+          "Overwriting the current end with the new end instead of max(current end, new end) when one interval contains another.",
+          "Sorting vector<vector<int>> intervals by default comparison works, but copying them in a lambda by value is slow; take const references."
+        ]
+      }
+    ],
+    "pattern": "Intervals"
+  },
+  {
+    "slug": "dsa-design",
+    "title": "Revise: Data-structure design",
+    "kind": "REFRESHER",
+    "minutes": 12,
+    "deskMinutes": 25,
+    "intro": "Design questions ask you to build a class whose operations meet stated time limits. The skill is choosing two or three STL containers that each make one operation cheap, and keeping them consistent on every update. Relearn the classic pairings, then re-type them.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "The prompt says 'design', 'implement a class', or lists methods such as insert, remove, get, getRandom, hit, getHits, with required complexities like O(1) average.",
+          "Uniform random choice among current elements plus fast delete → dense vector for random index plus hash map from value to index.",
+          "Count events in the last W seconds or minutes, with increasing timestamps → queue or deque that evicts from the front.",
+          "Get the value as of a timestamp, or the latest version at or before t → ordered map per key with upper_bound.",
+          "Recently used order with eviction → doubly linked list plus hash map of iterators (list::splice).",
+          "Running median, top k, or smallest so far → heaps (that belongs to the heap pattern, but the design questions mix them in).",
+          "Near miss: only one operation is needed → just use the container directly and do not over-design."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "Mental model: every required operation needs a container that makes it fast, and every update must keep all containers in sync. Write down each operation and its target cost, assign a container to it, then walk through insert and delete to check that both structures are updated.",
+          "O(1) delete from the middle of a vector: you cannot shift elements, so move the last element into the hole, update its index in the map, then pop the back. Order is not preserved, which is fine when the only reader is a random pick.",
+          "Time windows: if timestamps arrive in non-decreasing order, everything older than now - W leaves the window forever, so a deque that evicts from the front is enough. Merging equal timestamps into one entry keeps memory bounded by the window length rather than the number of events.",
+          "Ordered lookups by time: std::map keeps keys sorted, upper_bound(t) finds the first time after t, and the element just before it is the latest at or before t."
+        ],
+        "bullets": [
+          "State the complexity of each method out loud and whether it is average (hash map) or worst case.",
+          "Clarify invariants: are timestamps monotonic, are values unique, what to return when empty.",
+          "Prefer find over operator[] for lookups: operator[] inserts a default value on a miss and is unavailable on const maps."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "template <class T>\nclass RandomSet {\n    vector<T> items;                      // dense array: pick a random index in O(1)\n    unordered_map<T, int> pos;            // value -> its index in items\n    mt19937 rng{12345};\npublic:\n    bool insert(const T& x) {\n        if (pos.count(x)) return false;\n        pos[x] = items.size();\n        items.push_back(x);\n        return true;\n    }\n    bool erase(T x) {                     // by value: x must not alias an element of items\n        auto it = pos.find(x);\n        if (it == pos.end()) return false;\n        int i = it->second;\n        T last = items.back();\n        items[i] = last;                  // move the last element into the hole\n        pos[last] = i;\n        items.pop_back();\n        pos.erase(x);                     // AFTER fixing last: x may itself be last\n        return true;\n    }\n    const T& random() { return items[uniform_int_distribution<int>(0, items.size() - 1)(rng)]; }\n};",
+            "caption": "Insert, erase and uniform random pick, each O(1) average: vector plus unordered_map of positions."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Sum of events in the window (now - W, now]; timestamps arrive in non-decreasing order.\n// Same-time events are merged, so memory is O(distinct timestamps inside the window).\nclass WindowSum {\n    deque<pair<int, long long>> q;        // {time, amount}, oldest at the front\n    long long sum = 0;\n    int W;\n    void evict(int now) {\n        while (!q.empty() && q.front().first <= now - W) {\n            sum -= q.front().second;\n            q.pop_front();\n        }\n    }\npublic:\n    explicit WindowSum(int w) : W(w) {}\n    void add(int t, long long amount = 1) {\n        evict(t);\n        if (!q.empty() && q.back().first == t) q.back().second += amount;\n        else q.push_back({t, amount});\n        sum += amount;\n    }\n    long long query(int now) { evict(now); return sum; }\n};",
+            "caption": "Sliding time window with a deque; equal timestamps are merged into one entry."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Versioned key-value store: get(key, t) returns the value set at the latest time <= t.\nclass TimeMap {\n    unordered_map<string, map<int, string>> data;    // key -> (time -> value)\npublic:\n    void set(const string& key, const string& value, int t) { data[key][t] = value; }\n    string get(const string& key, int t) const {\n        auto k = data.find(key);                      // find, not [], inside a const method\n        if (k == data.end()) return \"\";\n        auto it = k->second.upper_bound(t);           // first time strictly > t\n        if (it == k->second.begin()) return \"\";       // nothing at or before t\n        return prev(it)->second;\n    }\n};",
+            "caption": "Versioned key-value store: ordered map per key plus upper_bound."
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "RandomSet: insert, erase and random are O(1) average; O(n) space.",
+          "WindowSum: add and query are O(1) amortised (each entry is pushed and popped once); O(distinct timestamps in the window) space.",
+          "TimeMap: set and get are O(log v) for v versions of that key; O(total versions) space.",
+          "LRU with list plus unordered_map of iterators: get and put O(1) average."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Random pick with duplicates allowed → map from value to a set of indices; on erase, move the last element and fix its index set.",
+          "Hit counter with huge bursts at the same second → merge equal timestamps, or use a fixed circular buffer of W buckets keyed by time mod W.",
+          "Out-of-order timestamps in a window → use a multiset or map keyed by time instead of a deque.",
+          "Latest value at or before time t → map per key and upper_bound, then step back one.",
+          "Least recently used cache → list of keys in recency order plus unordered_map from key to list iterator; splice to the front on access.",
+          "Snapshot array (value of index i at snapshot id) → per index, a vector of (snapId, value) and binary search.",
+          "Weighted random pick → prefix sums plus lower_bound on a random number in [1, total]."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "Why does erase in the random set move the last element into the hole?",
+            "a": [
+              "Removing from the middle of a vector costs O(n) because later elements shift. Copying the last element into the removed slot and popping the back is O(1). The map entry for that moved element must be updated to its new index."
+            ]
+          },
+          {
+            "q": "In that erase, why update the moved element's index before erasing x from the map?",
+            "a": [
+              "When x is itself the last element, the 'moved' element is x. If you erased x first, pos[last] = i would re-insert x into the map. Fixing last first and erasing x afterwards handles both cases with no special branch."
+            ]
+          },
+          {
+            "q": "A hit counter receives timestamps in order. Why is a deque enough, and what is the eviction rule?",
+            "a": [
+              "Because timestamps are monotonic, once an entry falls out of the window it can never re-enter, and the oldest entries are always at the front. Before adding or querying at time now, pop from the front while the front time is at most now - W (for a window of the last W time units including now)."
+            ]
+          },
+          {
+            "q": "What if the hit counter must handle millions of hits per second?",
+            "a": [
+              "Store (time, count) pairs and merge equal times, so memory depends on the number of distinct seconds in the window. Or use a fixed array of W buckets indexed by time mod W, where each bucket stores its time and count and is reset when a newer time lands on it."
+            ]
+          },
+          {
+            "q": "How does upper_bound give 'latest value at or before t'?",
+            "a": [
+              "upper_bound(t) returns the first key strictly greater than t. If that is begin(), there is no key at or before t. Otherwise the previous element is the greatest key that is at most t."
+            ]
+          },
+          {
+            "q": "Hash map operations are O(1) on average. When would you mention the worst case?",
+            "a": [
+              "When an interviewer asks about guarantees: with many collisions (or adversarial input) unordered_map degrades to O(n) per operation. Mention reserve() to avoid rehashing, or a balanced tree (map) for guaranteed O(log n)."
+            ]
+          },
+          {
+            "q": "What questions should you ask before designing one of these classes?",
+            "a": [
+              "Are values unique? Can operations be called on an empty structure, and what should they return? Are timestamps monotonic? Is the class used from several threads? What is the expected number of calls, and which operation is hot?"
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Erasing x from the map before updating the moved last element, which re-inserts x when x was the last element.",
+          "Calling random on an empty container (division by zero or out-of-range index in the distribution).",
+          "Using map operator[] for lookups, which inserts default entries and breaks const methods.",
+          "Off by one in the window boundary: decide whether an event exactly W ago is inside or outside, and be consistent.",
+          "Seeding rand() or creating a new mt19937 inside every call, which is slow and gives poor randomness."
+        ]
+      }
+    ],
+    "pattern": "Design"
+  },
+  {
+    "slug": "dsa-matrix-math",
+    "title": "Revise: Matrix & math tricks",
+    "kind": "REFRESHER",
+    "minutes": 12,
+    "deskMinutes": 25,
+    "intro": "Matrix questions test careful index handling more than algorithms: rotations, spiral walks, and in-place marking. The math side is a handful of tools worth typing from memory: fast power, gcd and lcm, and overflow-safe arithmetic.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "Rotate or flip a square matrix in place → combine a transpose with a row or column reversal.",
+          "Walk or fill a matrix in spiral order → four boundaries (top, bottom, left, right) that shrink after each side.",
+          "Change cells based on their row, column or neighbours, with O(1) extra space required → store markers or extra bits inside the matrix itself.",
+          "Compute a power, a large exponent modulo a prime, or x to the n with negative n → binary exponentiation.",
+          "Fractions, cycles, repeating patterns, or 'smallest common multiple' → gcd and lcm.",
+          "Near miss: a matrix with obstacles and path questions → graph BFS or grid DP, not a matrix trick."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "Rotation: a 90 degree clockwise rotation maps (i, j) to (j, n - 1 - i). Transposing maps (i, j) to (j, i); reversing each row then maps column i to n - 1 - i. Composing them gives the rotation in place with no extra matrix. Counterclockwise: transpose then reverse each column (or reverse each row first, then transpose).",
+          "Spiral: keep top, bottom, left, right. Walk the top row, move top down; walk the right column, move right left; then walk the bottom row and left column only if the boundaries have not crossed. Those two checks handle single rows and single columns.",
+          "In-place marking: when you need extra state per row, column or cell but O(1) space, store it in the matrix. Use the first row and first column as flags for the rest (remember separately whether the first row or column itself needs clearing), or encode old and new values in different bits of the same int.",
+          "Fast power: write the exponent in binary. Each loop squares the base and halves the exponent; when the current bit is 1, multiply the result by the base. That is O(log n) multiplications. Take the modulus after every multiplication to stay in range.",
+          "Euclid: gcd(a, b) = gcd(b, a mod b), ending when b is 0. lcm(a, b) = a / gcd(a, b) × b, dividing first to avoid overflow."
+        ],
+        "bullets": [
+          "std::gcd and std::lcm exist in <numeric> since C++17, but you should still be able to write Euclid in one line.",
+          "For pow with a negative exponent: compute with the absolute value as long long (since -INT_MIN overflows int) and take the reciprocal."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "// Rotate an n x n matrix 90 degrees clockwise in place: transpose, then reverse each row.\nvoid rotateClockwise(vector<vector<int>>& m) {\n    int n = m.size();\n    for (int i = 0; i < n; ++i)\n        for (int j = i + 1; j < n; ++j)          // j > i only: swap each pair once\n            swap(m[i][j], m[j][i]);\n    for (auto& row : m) reverse(row.begin(), row.end());\n}",
+            "caption": "Rotate 90 degrees clockwise in place: transpose, then reverse each row."
+          },
+          {
+            "lang": "cpp",
+            "text": "// Four shrinking boundaries. Example: fill an R x C matrix with 1..R*C in spiral order.\nvector<vector<int>> spiralFill(int R, int C) {\n    vector<vector<int>> m(R, vector<int>(C, 0));\n    int top = 0, bottom = R - 1, left = 0, right = C - 1, k = 1;\n    while (top <= bottom && left <= right) {\n        for (int c = left; c <= right; ++c) m[top][c] = k++;\n        ++top;\n        for (int r = top; r <= bottom; ++r) m[r][right] = k++;\n        --right;\n        if (top <= bottom) {                     // a row is still left to walk back along\n            for (int c = right; c >= left; --c) m[bottom][c] = k++;\n            --bottom;\n        }\n        if (left <= right) {                     // a column is still left to walk up\n            for (int r = bottom; r >= top; --r) m[r][left] = k++;\n            ++left;\n        }\n    }\n    return m;\n}",
+            "caption": "Spiral with four shrinking boundaries. Example: fill 1..R×C; reading in spiral order uses the same loops."
+          },
+          {
+            "lang": "cpp",
+            "text": "using ll = long long;\n// Binary exponentiation: base^exp mod `mod` in O(log exp). Square the base, halve exp.\nll powMod(ll base, ll exp, ll mod) {             // mod < ~3e9 so products fit in long long\n    ll result = 1 % mod;\n    base %= mod;\n    if (base < 0) base += mod;\n    while (exp > 0) {\n        if (exp & 1) result = result * base % mod;\n        base = base * base % mod;\n        exp >>= 1;\n    }\n    return result;\n}\nll gcdLL(ll a, ll b) {                           // Euclid: gcd(a, b) = gcd(b, a % b)\n    while (b) { a %= b; swap(a, b); }\n    return a < 0 ? -a : a;\n}\nll lcmLL(ll a, ll b) { return a / gcdLL(a, b) * b; }   // divide first to avoid overflow",
+            "caption": "Binary exponentiation modulo m, gcd and lcm."
+          },
+          {
+            "lang": "cpp",
+            "text": "// In-place state encoding (Game of Life): bit 0 = current state, bit 1 = next state.\n// Neighbours are read with (cell & 1), so they still see the OLD board while we write.\nvoid lifeStep(vector<vector<int>>& b) {\n    int R = b.size(), C = b[0].size();\n    for (int r = 0; r < R; ++r)\n        for (int c = 0; c < C; ++c) {\n            int live = 0;\n            for (int dr = -1; dr <= 1; ++dr)\n                for (int dc = -1; dc <= 1; ++dc) {\n                    if (!dr && !dc) continue;\n                    int nr = r + dr, nc = c + dc;\n                    if (nr >= 0 && nr < R && nc >= 0 && nc < C) live += b[nr][nc] & 1;\n                }\n            if (live == 3 || (live == 2 && (b[r][c] & 1))) b[r][c] |= 2;\n        }\n    for (auto& row : b)\n        for (int& x : row) x >>= 1;              // second pass: next state becomes current\n}",
+            "caption": "In-place state encoding with spare bits. The same idea, using the first row and column as flags, solves 'mark rows and columns' questions in O(1) space."
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "Rotation: O(n²) time, O(1) extra space.",
+          "Spiral fill or traversal: O(R × C) time, O(1) extra beyond the output.",
+          "powMod: O(log exp) time, O(1) space.",
+          "gcd: O(log min(a, b)) time.",
+          "In-place state encoding: O(R × C) time (times 8 neighbours), O(1) extra space."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Rotate counterclockwise → transpose then reverse each column, or reverse each row first, then transpose.",
+          "Rotate 180 degrees → reverse the row order and reverse each row.",
+          "Return elements in spiral order → same four boundaries, push to a vector instead of writing; stop when the result has R × C elements as an extra guard.",
+          "Set whole rows and columns to zero in O(1) space → use the first row and column as markers, and two booleans for whether the first row and first column themselves must be zeroed; clear the inner cells first and the first row/column last.",
+          "x to the power n with doubles and negative n → binary exponentiation on a long long copy of n, then 1 / result.",
+          "Count of numbers divisible by a or b up to N → inclusion-exclusion with lcm: N / a + N / b - N / lcm(a, b).",
+          "Check whether a matrix is a valid sudoku or similar → bitmasks per row, column and box."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "Prove that transpose plus row reversal rotates clockwise.",
+            "a": [
+              "Clockwise rotation sends the element at (i, j) to (j, n - 1 - i). Transpose sends (i, j) to (j, i). Reversing each row then sends column i to column n - 1 - i, so (j, i) becomes (j, n - 1 - i). The composition matches."
+            ]
+          },
+          {
+            "q": "In the transpose loop, why does j start at i + 1?",
+            "a": [
+              "Each off-diagonal pair (i, j) and (j, i) must be swapped exactly once. If j ran over the whole row, every pair would be swapped twice and the matrix would end up unchanged."
+            ]
+          },
+          {
+            "q": "What goes wrong in a spiral walk without the two boundary checks?",
+            "a": [
+              "With a single remaining row, after walking it left to right and moving top down, the bottom-row walk would go back along the same row and duplicate elements. The check top <= bottom (and left <= right for columns) prevents this."
+            ]
+          },
+          {
+            "q": "How would you zero entire rows and columns for every 0 cell using O(1) extra space?",
+            "a": [
+              "Use the first row and first column as marker arrays: for each zero at (i, j), set the first cell of row i and of column j to 0. Before that, record in two booleans whether the first row and first column originally contained a zero. Then zero inner cells based on markers, and finally the first row and column based on the booleans."
+            ]
+          },
+          {
+            "q": "Why take the modulus after every multiplication in fast power, and when is long long not enough?",
+            "a": [
+              "To keep intermediate values below mod squared. With mod around 10^9 + 7, the product of two residues is below about 10^18, which fits in a signed 64-bit long long (max about 9.2 × 10^18). For moduli above about 3 × 10^9 you need __int128 or a multiplication-by-doubling trick."
+            ]
+          },
+          {
+            "q": "How do you compute pow(x, n) for n = INT_MIN?",
+            "a": [
+              "Negating INT_MIN overflows int. Copy n into a long long first, take the absolute value, run binary exponentiation, and return 1 / result if n was negative."
+            ]
+          },
+          {
+            "q": "Why compute lcm as a / gcd(a, b) × b and not a × b / gcd(a, b)?",
+            "a": [
+              "a × b can overflow even when the lcm fits. Dividing first keeps the intermediate value at most the lcm itself."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Transposing with j starting at 0, which swaps every pair twice and undoes the transpose.",
+          "Spiral walks that duplicate the middle row or column of a non-square matrix because the boundary checks are missing.",
+          "Zeroing the first row or column too early when it is being used as the marker array.",
+          "Overflow: a × b before taking the modulus, or negating INT_MIN.",
+          "Negative numbers with %: in C++, -7 % 3 is -1, so add the modulus back to normalise."
+        ]
+      }
+    ],
+    "pattern": "Matrix & Math"
   }
 ]

@@ -9,6 +9,16 @@ How the syllabus in this folder was chosen (last refreshed 12 Oct 2026), and how
 - **Premium, written up in the app:** every slug was checked against LeetCode's API. Six often-asked Premium-only problems (Meeting Rooms II, Alien Dictionary, Binary Tree Vertical Order Traversal, Encode and Decode Strings, Design Hit Counter, Graph Valid Tree) link to `/problems/<slug>` instead, a page that shows the problem from `premium.json`: statement in our own words, examples, constraints and a C++ signature. To add one, put its row in `dsa.json` and its write-up in `premium.json` (same slug and title).
 - **Order:** diagnostics first, then every core problem, then bonus ones, each in file order.
 
+## DSA revision (`refreshers.json`, `striver.json`), before solving
+
+- You come back to DSA after a long gap, so every pattern is revised before its problems: Striver's videos for it on the commute (48 videos, `striver.json`, each with its real length), then a 20–35 minute desk block with an in-app refresher at `/learn/dsa-<pattern>` (how to recognise it, core ideas, C++ templates to re-type from memory, complexity, variants, a self-test, traps). Every template was compiled and tested with sanitizers.
+- The planner holds a pattern's problems, its diagnostic included, until its revision is done or skipped. Revision blocks come back as flashcards at 7, 21 and 45 days.
+- Each video lists the problems it solves (`solves`). Those problems are never diagnostics (Trie aside: its only core problem is in its video) and are tagged "re-implement from memory".
+
+## Video time
+
+Every video row is pinned to one verified video, with its real length in `seconds`. A video item is planned at 1.5x that length (pausing, rewinding, notes), rounded up to the minute.
+
 ## DSA study write-ups (`study.json`, 24 problems)
 
 Important problems with no desk time in the 8 weeks (many were cut from `dsa.json` to make the plan fit): Decode Ways, House Robber II, Target Sum, Stock with Cooldown, K Closest Points, Hand of Straights, Redundant Connection, Min Cost to Connect All Points, Swim in Rising Water, Path With Minimum Effort, Design Twitter, Add and Search Words, Continuous Subarray Sum, Minimum Interval to Include Each Query, Distinct Subsequences, Interleaving String, Surrounded Regions, Longest Valid Parentheses, Maximal Square, Minimum Arrows to Burst Balloons, Kth Smallest in a Sorted Matrix, Find the Duplicate Number, Bus Routes, Maximum Frequency Stack.
