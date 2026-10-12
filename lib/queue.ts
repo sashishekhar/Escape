@@ -10,6 +10,7 @@ import {
   programWeek,
   type Phase,
 } from "./program";
+import { rankDsa } from "./strength";
 import type { ItemStatus, Mode, Track } from "./types";
 
 export interface QueueItem {
@@ -23,6 +24,9 @@ export interface QueueItem {
   completedOn: ISODate | null;
   availableOn: ISODate | null;
   afterId: string | null;
+  /** DSA only: used to serve weak patterns first */
+  pattern?: string | null;
+  diagnostic?: boolean;
 }
 
 export interface QueueReview {
@@ -90,8 +94,10 @@ export function buildToday(args: {
   items: QueueItem[];
   reviews: QueueReview[];
   lowEnergy?: boolean;
+  /** Pattern → strength 0–1 from solves before today (lib/strength.ts). Empty keeps backlog order. */
+  dsaStrength?: Map<string, number>;
 }): Today {
-  const { date, startDate, items, reviews, lowEnergy = false } = args;
+  const { date, startDate, items, reviews, lowEnergy = false, dsaStrength = new Map<string, number>() } = args;
   const week = programWeek(date, startDate);
   const phase = phaseFor(week);
   const isSunday = weekday(date) === 0;
@@ -117,11 +123,12 @@ export function buildToday(args: {
     return max !== undefined && openFollowups(track) >= max;
   };
 
-  const candidates = (filter: (i: QueueItem) => boolean) => {
+  const candidates = (filter: (i: QueueItem) => boolean, rank: (xs: QueueItem[]) => QueueItem[] = sorted) => {
     const list = items.filter((i) => filter(i) && !used.has(i.id));
-    const sorted = (xs: QueueItem[]) => xs.sort((a, b) => a.order - b.order);
-    return [...sorted(list.filter(doneToday)), ...sorted(list.filter(available))];
+    return [...sorted(list.filter(doneToday)), ...rank(list.filter(available))];
   };
+  // DSA: weakest patterns first (pinned problems and diagnostics still lead)
+  const dsaCandidates = () => candidates(deskOf("DSA"), (xs) => rankDsa(xs, dsaStrength));
 
   const reviewCandidates = (filter: (r: QueueReview) => boolean) => {
     const list = reviews.filter((r) => filter(r) && !used.has(r.id));
@@ -186,7 +193,7 @@ export function buildToday(args: {
     const career = fill(scale(60), candidates(deskOf("CAREER")));
     const spare = unused(scale(120), lld) + unused(scale(90), hld) + unused(scale(90), webdev) + unused(scale(60), career);
     const upsolveBudget = scale(60) + spare;
-    const upsolve = fill(upsolveBudget, candidates(deskOf("DSA")), reviewCandidates(deskReviewsOf("DSA")), scale(60));
+    const upsolve = fill(upsolveBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), scale(60));
     const catchUp = fill(0, [], reviewCandidates(() => true), scale(60));
 
     const desk: Section[] = [
@@ -236,7 +243,7 @@ export function buildToday(args: {
   const career = fill(careerBudget, candidates(deskOf("CAREER")));
   const deskTotal = scale(b.DSA + b.SD + b.WEBDEV + b.CAREER);
   const dsaBudget = Math.max(0, deskTotal - sum(sd) - sum(webdev) - sum(career));
-  const dsa = fill(dsaBudget, candidates(deskOf("DSA")), reviewCandidates(deskReviewsOf("DSA")), Math.round(dsaBudget * DSA_REVIEW_SHARE));
+  const dsa = fill(dsaBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), Math.round(dsaBudget * DSA_REVIEW_SHARE));
 
   const desk = dropEmpty([
     section("dsa", "DSA", dsaBudget, dsa),
@@ -246,6 +253,10 @@ export function buildToday(args: {
   ]);
 
   return { ...base, dayType: "WEEKDAY", commute, desk };
+}
+
+function sorted(xs: QueueItem[]): QueueItem[] {
+  return xs.sort((a, b) => a.order - b.order);
 }
 
 function unused(budget: number, entries: Entry[]): number {

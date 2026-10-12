@@ -64,8 +64,10 @@ export async function moveItem(itemId: string, direction: "up" | "down" | "top")
     if (idx < 0) throw new Error("Only open items can be reordered");
 
     if (direction === "top") {
-      if (idx === 0) return;
-      await prisma.item.update({ where: { id: itemId }, data: { order: open[0].order - 10 } });
+      // Below every item in the track, done ones included. Seed orders start at 0, so a pinned
+      // item's order is negative, which Today reads as "you chose this next" (lib/strength.ts rankDsa).
+      const min = await prisma.item.aggregate({ where: { track: item.track }, _min: { order: true } });
+      await prisma.item.update({ where: { id: itemId }, data: { order: Math.min(0, min._min.order ?? 0) - 10 } });
       return;
     }
     const other = open[direction === "up" ? idx - 1 : idx + 1];
@@ -98,7 +100,8 @@ export async function addItem(input: AddItemInput): Promise<ActionResult> {
   const { next, url, pattern, difficulty, ...data } = parsed.data;
   return run(async () => {
     const edge = await prisma.item.aggregate({ where: { track: data.track }, _min: { order: true }, _max: { order: true } });
-    const order = next ? (edge._min.order ?? 0) - 10 : (edge._max.order ?? 0) + 10;
+    // "Next" pins it like Move to top: negative order (see moveItem)
+    const order = next ? Math.min(0, edge._min.order ?? 0) - 10 : (edge._max.order ?? 0) + 10;
     await prisma.item.create({
       data: {
         ...data,
