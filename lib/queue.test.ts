@@ -45,6 +45,31 @@ const ids = (t: Today, key: string, part: "desk" | "commute" = "desk") =>
 
 const dsaItems = (n: number) => Array.from({ length: n }, () => item());
 
+describe("buildToday: filling the desk", () => {
+  it("skips a DSA problem that doesn't fit and takes a later one that does", () => {
+    const items = [item({ estMinutes: 35 }), item({ estMinutes: 35 }), item({ estMinutes: 35 }), item({ estMinutes: 50 }), item({ estMinutes: 35 })];
+    const t = buildToday({ date: MON_W1, startDate: START, items, reviews: [] });
+    // 180 desk: 35 + 35 + 35 + 50 = 155; the last 35 would make 190, so it waits
+    expect(ids(t, "dsa")).toEqual([items[0].id, items[1].id, items[2].id, items[3].id]);
+    const tight = [item({ estMinutes: 35 }), item({ estMinutes: 35 }), item({ estMinutes: 35 }), item({ estMinutes: 35 }), item({ estMinutes: 50 }), item({ estMinutes: 20 })];
+    const t2 = buildToday({ date: MON_W1, startDate: START, items: tight, reviews: [] });
+    expect(ids(t2, "dsa")).toEqual([tight[0].id, tight[1].id, tight[2].id, tight[3].id, tight[5].id]); // 140 + 20; the 50 waits for tomorrow
+  });
+
+  it("never plans more desk time than the day has, even with an oversized design item", () => {
+    const items = [
+      item({ track: "LLD", kind: "IMPLEMENT", estMinutes: 120 }),
+      item({ track: "WEBDEV", kind: "HANDS_ON", estMinutes: 40 }),
+      item({ track: "CAREER", kind: "TASK", estMinutes: 30 }),
+      ...dsaItems(3),
+    ];
+    const t = buildToday({ date: MON_W3, startDate: START, items, reviews: [] });
+    const desk = t.desk.flatMap((s) => s.entries).reduce((n, e) => n + e.estMinutes, 0);
+    expect(desk).toBeLessThanOrEqual(180);
+    expect(ids(t, "sd")).toEqual([items[0].id]);
+  });
+});
+
 describe("buildToday: adaptive DSA order", () => {
   it("serves the weakest pattern first once there are solves, and backlog order before", () => {
     const strong = item({ pattern: "Arrays" });
