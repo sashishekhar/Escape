@@ -7,6 +7,10 @@ export function proxy(request: NextRequest) {
   if (!password && process.env.NODE_ENV !== "production") return NextResponse.next();
 
   if (verifySession(request.cookies.get(SESSION_COOKIE)?.value, password)) return NextResponse.next();
+  // Server Actions check the session themselves and answer "Session expired" (code AUTH), which the
+  // log sheet shows as "log in again". A redirect here would surface as a network error instead,
+  // and a log would be queued as if offline.
+  if (request.method === "POST" && request.headers.has("next-action")) return NextResponse.next();
 
   const login = new URL("/login", request.url);
   const next = request.nextUrl.pathname + request.nextUrl.search;

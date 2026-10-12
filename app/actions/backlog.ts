@@ -12,7 +12,7 @@ import { hasSession } from "@/lib/session";
 const TRACKS = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"] as const;
 
 async function run(fn: () => Promise<void>, fallback: string): Promise<ActionResult> {
-  if (!(await hasSession())) return { success: false, error: "Session expired. Log in again." };
+  if (!(await hasSession())) return { success: false, error: "Session expired. Log in again.", code: "AUTH" };
   try {
     await fn();
     revalidatePath("/", "layout");
@@ -27,11 +27,18 @@ async function run(fn: () => Promise<void>, fallback: string): Promise<ActionRes
  * leave it locked forever and still counted as remaining work. Its open follow-ups go with it.
  */
 async function withFollowups(ids: string[], status: "TODO" | "SKIPPED"): Promise<string[]> {
-  const followups = await prisma.item.findMany({
-    where: { afterId: { in: ids }, status: status === "SKIPPED" ? "TODO" : "SKIPPED" },
-    select: { id: true },
-  });
-  return [...ids, ...followups.map((f) => f.id)];
+  // Transitive: walkthrough parts chain part 1 → 2 → 3 → 4 → rehearsal, so follow the whole chain
+  const all = new Set(ids);
+  let frontier = ids;
+  while (frontier.length) {
+    const followups = await prisma.item.findMany({
+      where: { afterId: { in: frontier }, status: status === "SKIPPED" ? "TODO" : "SKIPPED" },
+      select: { id: true },
+    });
+    frontier = followups.map((f) => f.id).filter((id) => !all.has(id));
+    frontier.forEach((id) => all.add(id));
+  }
+  return [...all];
 }
 
 /** Skips (scope cut) or restores a single item, together with its follow-ups. */

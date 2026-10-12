@@ -30,6 +30,8 @@ export interface QueueItem {
   /** DSA only: used to serve weak patterns first */
   pattern?: string | null;
   diagnostic?: boolean;
+  /** Bonus items are served after core ones where order would otherwise mix them */
+  priority?: "CORE" | "STRETCH";
 }
 
 export interface QueueReview {
@@ -172,14 +174,21 @@ export function buildToday(args: {
 
   /**
    * Reviews first (up to reviewCap), then items in order until the budget is full.
-   * An empty section still takes its first item when it's at most 2× the budget,
-   * so long items aren't starved; larger ones wait for Sunday.
+   * An empty section still takes its first item when it's at most 2× the budget (and within
+   * `oversizeCap`, the room left in the day), so long items aren't starved; larger ones wait for Sunday.
    */
   const fill = (
     budget: number,
     itemList: QueueItem[],
     reviewList: QueueReview[] = [],
-    reviewCap = 0
+    reviewCap = 0,
+    oversizeCap = budget * 2,
+    /**
+     * Keep going past an item that doesn't fit and take later ones that do (DSA only: problems are
+     * 20–50 min, and the skipped one is still first in line tomorrow). Elsewhere a long item
+     * (a 2-hour implement) must block, or shorter items would keep jumping ahead of it.
+     */
+    firstFit = false
   ): Entry[] => {
     const entries: Entry[] = [];
     let spent = 0;
@@ -194,10 +203,11 @@ export function buildToday(args: {
         spent += i.estMinutes;
         continue;
       }
-      if (entries.length === 0 && budget > 0 && i.estMinutes <= budget * 2) {
+      if (entries.length === 0 && budget > 0 && i.estMinutes <= Math.min(budget * 2, oversizeCap)) {
         entries.push({ type: "item", id: i.id, estMinutes: i.estMinutes, done: i.status === "DONE" });
+        break;
       }
-      break;
+      if (!firstFit) break;
     }
     entries.forEach((e) => used.add(e.id));
     return entries;
@@ -234,12 +244,19 @@ export function buildToday(args: {
     // Fill the other blocks first; whatever they leave unused goes to DSA
     const lld = fill(scale(120), candidates(deskOf("LLD")), reviewCandidates(deskReviewsOf("LLD")), scale(30));
     const hld = fill(scale(90), candidates(deskOf("HLD")));
-    const webdev = fill(scale(90), candidates(deskOf("WEBDEV")));
+    // Sunday's long block goes to long WebDev tasks first; short exercises fill what's left
+    const webdev = fill(scale(90), candidates(deskOf("WEBDEV"), longFirst), [], 0, scale(180), true);
     const career = fill(scale(60), candidates(deskOf("CAREER")));
-    const spare = unused(scale(120), lld) + unused(scale(90), hld) + unused(scale(90), webdev) + unused(scale(60), career);
-    const upsolveBudget = scale(60) + spare;
-    const upsolve = fill(upsolveBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), scale(60));
-    const catchUp = fill(0, [], reviewCandidates(() => true), scale(60));
+    const blocks: [number, Entry[]][] = [[scale(120), lld], [scale(90), hld], [scale(90), webdev], [scale(60), career]];
+    const spare = blocks.reduce((n, [budget, entries]) => n + unused(budget, entries), 0);
+    // A block that takes an oversized task (the 3-hour take-home in a 90-minute slot) pays for it out of
+    // DSA upsolving, then review catch-up, so the day still fits in the Sunday total
+    let over = blocks.reduce((n, [budget, entries]) => n + Math.max(0, sum(entries) - budget), 0);
+    const upsolveBudget = Math.max(0, scale(60) + spare - over);
+    over = Math.max(0, over - scale(60) - spare);
+    const upsolve = fill(upsolveBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), Math.min(scale(60), upsolveBudget));
+    const catchUpBudget = Math.max(0, scale(60) - over);
+    const catchUp = fill(0, [], reviewCandidates(() => true), catchUpBudget);
 
     const desk: Section[] = [
       section("contest", "Contest", 90, [], CONTEST),
@@ -247,7 +264,7 @@ export function buildToday(args: {
       section("lld", "LLD machine coding", scale(120), lld),
       section("hld", "HLD mock design", scale(90), hld),
       section("webdev", "WebDev", scale(90), webdev),
-      section("reviews", "Review catch-up", scale(60), catchUp),
+      section("reviews", "Review catch-up", catchUpBudget, catchUp),
       section("career", "Career", scale(60), career),
       section("retro", "Retro", 30, [], RETRO),
     ];
@@ -259,7 +276,7 @@ export function buildToday(args: {
   const flashcards = fill(0, [], reviewCandidates((r) => r.mode === "COMMUTE"), Math.min(FLASHCARD_CAP, commuteBudget));
   const flashMinutes = sum(flashcards);
   const watchable = roundRobin(
-    (["HLD", "WEBDEV", "LLD"] as Track[]).map((t) =>
+    (["HLD", "DSA", "WEBDEV", "LLD"] as Track[]).map((t) =>
       candidates(
         (i) => i.track === t && i.mode === "COMMUTE" && (doneToday(i) || i.kind !== "WATCH" || !watchBlocked(t))
       )
@@ -283,17 +300,23 @@ export function buildToday(args: {
   const webdevBudget = scale(b.WEBDEV);
   const careerBudget = scale(b.CAREER);
 
-  // Fill the smaller buckets first; DSA gets everything they don't use (or loses what they overflow)
-  const sd = fill(sdBudget, sdItems, reviewCandidates(deskReviewsOf("HLD", "LLD")), Math.round(sdBudget / 3));
-  const webdev = fill(webdevBudget, candidates(deskOf("WEBDEV")));
-  const career = fill(careerBudget, candidates(deskOf("CAREER")));
-  const deskTotal = scale(b.DSA + b.SD + b.WEBDEV + b.CAREER);
+  // Fill the smaller buckets first; DSA gets everything they don't use (or loses what they overflow).
+  // After a long system-design item, WebDev and Career only get the room the day still has.
   // Week 7 (Perform, before the week-8 sweep): a timed set on Mon/Wed/Fri comes out of the DSA time
   // (roadmap-v1 §1.4). Three a week, not daily: the 8-week simulation shows daily sets leave DSA core unfinished.
   const mockDay = phase === "PERFORM" && !sweep && [1, 3, 5].includes(weekday(date));
   const mockBudget = mockDay ? scale(MOCK_MINUTES) : 0;
+  const deskTotal = scale(b.DSA + b.SD + b.WEBDEV + b.CAREER);
+  const sd = fill(sdBudget, sdItems, reviewCandidates(deskReviewsOf("HLD", "LLD")), Math.round(sdBudget / 3));
+  let room = deskTotal - mockBudget - sum(sd);
+  // First-fit: the weekday slot takes a short JS exercise and leaves long WebDev tasks (walkthrough
+  // rehearsals, machine coding, the take-home) to Sunday's 90-minute block
+  const webdev = fill(Math.min(webdevBudget, room), candidates(deskOf("WEBDEV")), [], 0, Math.min(WEEKDAY_WEBDEV_MAX, webdevBudget * 2, room - careerBudget), true);
+  room -= sum(webdev);
+  const career = fill(Math.min(careerBudget, room), candidates(deskOf("CAREER")), [], 0, Math.min(careerBudget * 2, room));
   const dsaBudget = Math.max(0, deskTotal - sum(sd) - sum(webdev) - sum(career) - mockBudget);
-  const dsa = fill(dsaBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), Math.round(dsaBudget * (sweeping ? 1 : DSA_REVIEW_SHARE)));
+  // DSA gets what's left and no oversized extra: it's the last bucket, so anything more would overrun the day
+  const dsa = fill(dsaBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), Math.round(dsaBudget * (sweeping ? 1 : DSA_REVIEW_SHARE)), dsaBudget, true);
 
   const desk = dropEmpty([
     ...(mockDay ? [section("mock", "Mock interview", mockBudget, [], MOCK)] : []),
@@ -304,6 +327,15 @@ export function buildToday(args: {
   ]);
 
   return { ...base, commute, desk };
+}
+
+/** Longest WebDev item a weekday slot takes: longer ones wait for Sunday's block */
+const WEEKDAY_WEBDEV_MAX = 30;
+
+/** Items too long for a weekday slot (> 30 min) first, core before bonus, each group in backlog order */
+function longFirst(xs: QueueItem[]): QueueItem[] {
+  const bonus = (i: QueueItem) => Number(i.priority === "STRETCH");
+  return sorted(xs).sort((a, b) => Number(b.estMinutes > WEEKDAY_WEBDEV_MAX) - Number(a.estMinutes > WEEKDAY_WEBDEV_MAX) || bonus(a) - bonus(b));
 }
 
 function sorted(xs: QueueItem[]): QueueItem[] {

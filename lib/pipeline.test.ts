@@ -11,7 +11,7 @@ import {
   type Application,
 } from "./pipeline";
 
-const START = "2026-10-15"; // Thursday
+const START = "2026-10-13"; // Tuesday
 let n = 0;
 const app = (over: Partial<Application> = {}): Application => ({
   id: `a${++n}`,
@@ -71,10 +71,10 @@ describe("hasInterviewOn", () => {
 });
 
 describe("applicationCounts", () => {
-  it("counts this program week (Thu–Wed) and the total", () => {
+  it("counts this program week (Tue–Mon) and the total", () => {
     const apps = [
-      app({ appliedOn: "2026-10-28" }), // Wed, week 2
-      app({ appliedOn: "2026-10-29" }), // Thu, week 3 starts
+      app({ appliedOn: "2026-10-26" }), // Mon, week 2
+      app({ appliedOn: "2026-10-27" }), // Tue, week 3 starts
       app({ appliedOn: "2026-11-02" }),
     ];
     expect(applicationCounts(apps, "2026-11-02", START)).toMatchObject({ thisWeek: 2, total: 3, weeklyTarget: 5 });

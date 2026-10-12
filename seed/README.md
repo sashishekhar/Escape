@@ -1,0 +1,42 @@
+# Curriculum sources
+
+How the syllabus in this folder was chosen (last refreshed 12 Oct 2026), and how to change it safely.
+
+## DSA (`dsa.json`, 110 problems, 92 core)
+
+- **Frequency data:** [snehasishroy/leetcode-companywise-interview-questions](https://github.com/snehasishroy/leetcode-companywise-interview-questions) (updated 16 Aug 2026). Each problem was scored by how often it was asked in the last 30 days / 3 months / 6 months (weights 3/2/1) across 20 companies: Google, Amazon, Microsoft, Meta, Uber, Apple, Bloomberg, Goldman Sachs, Salesforce, Atlassian, Flipkart, Adobe, Walmart Labs, LinkedIn, Intuit, Visa, NVIDIA, PhonePe, Meesho and DE Shaw.
+- **Result:** most of the old list was already high-signal. 12 low-signal problems were swapped for frequently asked ones (Next Permutation, String Compression, Subarray Product Less Than K, Minimum Remove to Make Valid Parentheses, Basic Calculator II, Capacity To Ship Packages, Split Array Largest Sum, Reorganize String, Letter Combinations, Generate Parentheses, Longest Palindromic Subsequence, First Missing Positive). The 4 weakest bonus problems were dropped so the plan still fits 8 weeks.
+- **Premium, written up in the app:** every slug was checked against LeetCode's API. Six often-asked Premium-only problems (Meeting Rooms II, Alien Dictionary, Binary Tree Vertical Order Traversal, Encode and Decode Strings, Design Hit Counter, Graph Valid Tree) link to `/problems/<slug>` instead, a page that shows the problem from `premium.json`: statement in our own words, examples, constraints and a C++ signature. To add one, put its row in `dsa.json` and its write-up in `premium.json` (same slug and title).
+- **Order:** diagnostics first, then every core problem, then bonus ones, each in file order.
+
+## DSA study write-ups (`study.json`, 24 problems)
+
+Important problems with no desk time in the 8 weeks (many were cut from `dsa.json` to make the plan fit): Decode Ways, House Robber II, Target Sum, Stock with Cooldown, K Closest Points, Hand of Straights, Redundant Connection, Min Cost to Connect All Points, Swim in Rising Water, Path With Minimum Effort, Design Twitter, Add and Search Words, Continuous Subarray Sum, Minimum Interval to Include Each Query, Distinct Subsequences, Interleaving String, Surrounded Regions, Longest Valid Parentheses, Maximal Square, Minimum Arrows to Burst Balloons, Kth Smallest in a Sorted Matrix, Find the Duplicate Number, Bus Routes, Maximum Frequency Stack.
+
+- Each is a 10-minute commute item (15 for Hard), `Study: <title>`, opening `/problems/<slug>`: the statement, then (behind *Show the solution*) the key idea, steps, complexity, pitfalls and a C++ solution.
+- Every solution was compiled and run against the examples plus edge cases (with address/UB sanitizers) before it was added.
+- Logging one schedules phone flashcards (7 and 21 days, or 3 and 10 when it didn't click), never a desk re-solve. Study items don't count toward pattern strength, mocks or the interview warm-up.
+- To add one, append to `study.json` with the same fields; its slug must not also be in `dsa.json`.
+- **Recent interview reports** (LeetCode Discuss, Glassdoor, 2026) match this mix: sliding window, monotonic stack, DP and graphs in Amazon SDE-2 loops, and string/array mediums at Google.
+
+## System design (`hld.json`) and LLD (`lld.json`)
+
+- **Videos:** Gaurav Sen's *System Design Playlist* (26 videos, updated Jan 2026) and LLD playlist, and sudoCODE's *System Design Primer*, *Microservices*, *LLD Primer* and *Design Patterns* courses. Where neither covers a case study, Hello Interview, codeKarle, Tushar Roy or NeetCode fill in. Every video ID was checked to exist and to belong to the channel named in `by`.
+- **Reading after each recall** (`read`): a written breakdown (Hello Interview's free ones) or a real engineering write-up (Stripe, Discord, Meta, Notion, Figma, Zerodha, Razorpay, Airbnb, Swiggy). A link is included only once it's confirmed live.
+- **Added because recent loops ask them:** a stock broker (Zerodha), e-commerce inventory under concurrency, real-time top-K, an LLM chat service (ChatGPT), geospatial indexing, and interview framing/estimation. LLD adds concurrency, ride matching and inventory.
+- **AI engineering** (`webdev.json`): RAG, agents and evals, because 2026 loops increasingly ask about LLM apps.
+
+## WebDev (`webdev.json`, plus in-app reading), for full-stack roles
+
+- **Project code walkthroughs** (`walkthroughs.json`, 4 parts each for GymLog AI and Vault, `/learn/<slug>`): what the code does and why, file by file and flow by flow, with real bugs and tradeoffs found in the code and first-person interview answers. Written from the repositories themselves. The parts unlock one a day on the commute; the Sunday "Project walkthrough" rehearsal waits for the last part.
+- **Cheat sheets** (`cheatsheets.json`, `/learn/<slug>`): must-know facts, the most-asked interview questions with answers hidden until tapped, code to know, traps. Each follows its concept video the next day (`cheatsheet` field in `webdev.json`); ones without a video stand alone. Flashcards bring each back at 7, 21 and 45 days (3, 10, 25 if it didn't click), so they stay fresh into interview season.
+- **JS exercises** (`js-exercises.json`, 24, `/problems/js-<slug>`): 15–30 minute hands-on problems for the weekday WebDev desk slot (debounce, throttle, Promise.all, bind, deep clone, EventEmitter, retry with backoff, concurrency limit, LRU, Express-style middleware, token bucket, a basic Promise, race-free typeahead…). Each has a solution behind a toggle; every solution runs against its tests in `prisma/seed-items.test.ts`.
+- The weekday WebDev slot takes the next exercise that fits (long tasks used to block it, so its time went unused); Sunday's 90-minute block takes long tasks first and fills the rest with exercises.
+- Content rule: prose is plain text (no Markdown); code blocks can hold anything.
+
+## Applying a new syllabus
+
+- `npx prisma db seed` is safe at any time. Existing items only get content updates (titles, links, hints); new items are appended; your order, bonus/core choices and progress are kept.
+- `SEED_SYNC=1 npx prisma db seed` makes the backlogs match these files **exactly**: it removes dropped syllabus items and resets order and core/bonus. It also sets the program start date to `PROGRAM_START` in `lib/program.ts` (13 Oct 2026). It only runs while nothing has been logged, and never touches custom items or job applications.
+- Keep a row's `title` unchanged when editing it: the database key comes from the title.
+- After changing the syllabus, `npx vitest run` must pass. The 8-week simulation checks that everything still fits.

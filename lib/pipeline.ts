@@ -37,7 +37,7 @@ const NEXT_STEP: Record<Stage, string> = {
   GHOSTED: "",
 };
 
-/** Weekly application target from week 3 (roadmap: 5+/week, ≥ 30 by 9 Dec). */
+/** Weekly application target from week 3 (roadmap: 5+/week, ≥ 30 by 7 Dec). */
 export const WEEKLY_TARGET = 5;
 export const TOTAL_TARGET = 30;
 
@@ -98,7 +98,7 @@ export function hasInterviewOn(apps: Application[], date: ISODate): boolean {
   return apps.some((a) => a.stage.startsWith("ROUND_") && a.nextStepOn === date);
 }
 
-/** Applications sent in the current program week (weeks run Thu–Wed from the start date), and overall. */
+/** Applications sent in the current program week (weeks run Tue–Mon from the start date), and overall. */
 export function applicationCounts(apps: Application[], today: ISODate, startDate: ISODate) {
   // Not programWeek(): it stops at week 8, and "this week" would then count everything since week 8
   const weekStart = addDays(startDate, Math.max(0, Math.floor(diffDays(today, startDate) / 7)) * 7);

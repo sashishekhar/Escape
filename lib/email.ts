@@ -1,4 +1,5 @@
 import type { TrackProgress } from "./data";
+import { addDays } from "./dates";
 import { DAY_MODE_LABEL } from "./day-mode";
 import { PHASE_LABEL, PROGRAM_WEEKS } from "./program";
 import type { TodayView, ViewSection } from "./today";
@@ -30,7 +31,11 @@ function cardLabel(c: ViewSection["cards"][number]): string {
 function projectionLine(t: TrackProgress): string | null {
   const p = t.projection;
   if (p.status === "ON_TRACK") return `${TRACK_LABEL[t.track]}: on track (${t.coreDone}/${t.coreTotal})`;
-  if (p.status === "BEHIND") return `${TRACK_LABEL[t.track]}: ~${p.daysLate} days past 9 Dec (${t.coreDone}/${t.coreTotal})`;
+  if (p.status === "BEHIND") {
+    // The last day isn't passed in: finishOn − daysLate is exactly it when behind
+    const end = new Date(`${addDays(p.finishOn!, -p.daysLate)}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+    return `${TRACK_LABEL[t.track]}: ~${p.daysLate} days past ${end} (${t.coreDone}/${t.coreTotal})`;
+  }
   if (p.status === "DONE") return `${TRACK_LABEL[t.track]}: core done`;
   return null;
 }
@@ -83,6 +88,8 @@ export function renderMorningEmail(args: {
     ? `\nINTERVIEW PIPELINE\n${view.pipeline.map((d) => `  - ${d.application.title}: ${d.label}`).join("\n")}`
     : "";
 
+  // In-app pages (/problems, /learn, /mock) need the full address in a mail client
+  const abs = (url: string) => (url.startsWith("/") ? `${appUrl.replace(/\/+$/, "")}${url}` : url);
   const htmlSection = (title: string, sections: ViewSection[]) => {
     if (!sections.length) return "";
     const blocks = sections
@@ -90,12 +97,12 @@ export function renderMorningEmail(args: {
         const rows = s.cards
           .map((c) => {
             const label = esc(cardLabel(c));
-            const link = c.item.url ? `<a href="${esc(c.item.url)}" style="color:#4f46e5;text-decoration:none">${label}</a>` : label;
+            const link = c.item.url ? `<a href="${esc(abs(c.item.url))}" style="color:#4f46e5;text-decoration:none">${label}</a>` : label;
             return `<li style="margin:4px 0">${link} <span style="color:#71717a">· ${formatMinutes(c.entry.estMinutes)}</span></li>`;
           })
           .join("");
         const block = s.block
-          ? `<li style="margin:4px 0">${s.block.url ? `<a href="${esc(s.block.url)}" style="color:#4f46e5;text-decoration:none">${esc(s.block.title)}</a>` : esc(s.block.title)}</li>`
+          ? `<li style="margin:4px 0">${s.block.url ? `<a href="${esc(abs(s.block.url))}" style="color:#4f46e5;text-decoration:none">${esc(s.block.title)}</a>` : esc(s.block.title)}</li>`
           : "";
         return `<p style="margin:12px 0 4px;font-weight:600">${esc(s.title)}</p><ul style="margin:0;padding-left:18px">${block}${rows}</ul>`;
       })

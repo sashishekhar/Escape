@@ -24,7 +24,7 @@ Before completing any assigned task or reporting a step done:
 - Components go in `components/` (`components/ui` for primitive shadcn components, `components/today`, `components/review` etc. for feature widgets).
 - Server Actions go in `app/actions/` or directly inside feature directories.
 - Database schema and client live in `prisma/schema.prisma` and `lib/prisma.ts`.
-- Syllabus seed data lives in `seed/*.json`; `prisma/seed.ts` loads it. LeetCode URLs are built from slugs; videos use YouTube search URLs (never hard-code guessed video links).
+- Syllabus seed data lives in `seed/*.json`; `prisma/seed.ts` loads it. LeetCode URLs are built from slugs. Videos link a specific `video`/`playlist` ID only after checking it exists and belongs to the named channel (YouTube oEmbed); otherwise a YouTube search URL (never a guessed link). See `seed/README.md`.
 - Business logic (`buildToday`, review scheduling, projections) lives in pure, framework-free functions in `lib/` with Vitest tests.
 - Keep components small, modular, and explicit about rendering boundaries (`"use client"` vs Server Components).
 
