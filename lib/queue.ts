@@ -278,17 +278,16 @@ export function buildToday(args: {
   const commuteBudget = scale(COMMUTE_MINUTES);
   const flashcards = fill(0, [], reviewCandidates((r) => r.mode === "COMMUTE"), Math.min(FLASHCARD_CAP, commuteBudget));
   const flashMinutes = sum(flashcards);
-  const watchable = roundRobin(
-    (["HLD", "DSA", "WEBDEV", "LLD"] as Track[]).map((t) =>
-      candidates(
-        (i) => i.track === t && i.mode === "COMMUTE" && (doneToday(i) || i.kind !== "WATCH" || !watchBlocked(t))
-      )
-    )
+  // Tracks take turns, starting with a different one each day
+  const commuteTracks = (["HLD", "DSA", "WEBDEV", "LLD"] as Track[]).map((_, k, all) => all[(k + Math.max(0, programDay(date, startDate) - 1)) % all.length]);
+  const queues = commuteTracks.map((t) =>
+    candidates((i) => i.track === t && i.mode === "COMMUTE" && (doneToday(i) || i.kind !== "WATCH" || !watchBlocked(t)))
   );
   // Keep warm: no new lectures, the commute is for flashcards only.
+  const watching = keepWarm ? [] : fillTakingTurns(commuteBudget - flashMinutes, commuteBudget, queues);
+  watching.forEach((e) => used.add(e.id));
   // A long video (real length × 1.5 can pass 2 hours) may be taken even when flashcards leave less room;
   // then the last flashcards wait a day so the commute never runs over.
-  const watching = keepWarm ? [] : fill(commuteBudget - flashMinutes, watchable, [], 0, commuteBudget);
   while (flashcards.length && sum(flashcards) + sum(watching) > commuteBudget) used.delete(flashcards.pop()!.id);
   const spare = keepWarm ? 0 : commuteBudget - sum(flashcards) - sum(watching);
   const commute = dropEmpty([
@@ -360,9 +359,32 @@ function dropEmpty(sections: Section[]): Section[] {
   return sections.filter((s) => s.block || s.entries.length > 0);
 }
 
-function roundRobin<T>(lists: T[][]): T[] {
-  const out: T[] = [];
-  const longest = Math.max(0, ...lists.map((l) => l.length));
-  for (let i = 0; i < longest; i++) for (const l of lists) if (i < l.length) out.push(l[i]);
-  return out;
+/**
+ * Commute fill: tracks take turns, one item each, in backlog order. An item that doesn't fit holds back
+ * only its own track for the day (later ones never jump ahead of it), so one long video can't block the
+ * rest of the commute. The first item of the day may run past `budget` up to `max`: with the starting
+ * track rotating daily, every track's long video gets a day where it goes first.
+ */
+function fillTakingTurns(budget: number, max: number, queues: QueueItem[][]): Entry[] {
+  const entries: Entry[] = [];
+  let spent = 0;
+  const heads = queues.map(() => 0);
+  const blocked = queues.map(() => false);
+  for (let progress = true; progress; ) {
+    progress = false;
+    queues.forEach((q, t) => {
+      if (blocked[t] || heads[t] >= q.length) return;
+      const i = q[heads[t]];
+      const fits = spent + i.estMinutes <= budget || (entries.length === 0 && i.estMinutes <= max);
+      if (!fits) {
+        blocked[t] = true;
+        return;
+      }
+      entries.push({ type: "item", id: i.id, estMinutes: i.estMinutes, done: i.status === "DONE" });
+      spent += i.estMinutes;
+      heads[t]++;
+      progress = true;
+    });
+  }
+  return entries;
 }

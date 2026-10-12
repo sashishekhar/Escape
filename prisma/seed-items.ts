@@ -45,15 +45,19 @@ type DsaRow = { slug: string; title: string; difficulty: keyof typeof DSA_MINUTE
  * diagnostic; then every CORE problem; then bonus (STRETCH), each in file order. The planner also
  * holds a pattern's problems until its revision is done or skipped (lib/queue.ts).
  */
+type StriverRow = { pattern: string; videos: { video: string; seconds: number; title: string; covers?: string; solves?: string[] }[] };
+
 function dsaItems(): Seed[] {
   const rows = load<DsaRow>("dsa");
+  // Problems Striver solves in a revision video: re-implemented from memory, never a diagnostic
+  const solvedOnVideo = new Map(load<StriverRow>("striver").flatMap((r) => r.videos.flatMap((v) => (v.solves ?? []).map((s) => [s, v.title] as const))));
   const revision = (pattern: string) => REFRESHERS.find((g) => g.pattern === pattern);
   const ordered: (DsaRow | Guide)[] = [
     ...rows.filter((r) => r.diagnostic).flatMap((r) => [revision(r.pattern), r].filter((x): x is DsaRow | Guide => !!x)),
     ...rows.filter((r) => !r.diagnostic && r.priority === "CORE"),
     ...rows.filter((r) => !r.diagnostic && r.priority !== "CORE"),
   ];
-  return ordered.map((x, i) => ("sections" in x ? reviseItem(x, i * 10) : problemItem(x, i * 10)));
+  return ordered.map((x, i) => ("sections" in x ? reviseItem(x, i * 10) : problemItem(x, i * 10, solvedOnVideo.get(x.slug))));
 }
 
 function reviseItem(g: Guide, order: number): Seed {
@@ -72,7 +76,7 @@ function reviseItem(g: Guide, order: number): Seed {
   };
 }
 
-function problemItem(r: DsaRow, order: number): Seed {
+function problemItem(r: DsaRow, order: number, video?: string): Seed {
   return {
     key: `dsa:${r.slug}`,
     track: "DSA",
@@ -88,8 +92,10 @@ function problemItem(r: DsaRow, order: number): Seed {
     order,
     diagnostic: !!r.diagnostic,
     hint: r.diagnostic
-      ? "Diagnostic: solve timed in C++, no hints. Log honestly."
-      : getWriteup(r.slug)
+      ? `Diagnostic: solve timed in C++, no hints. Log honestly.${video ? " (You saw it in the revision video: code it from memory, don't rewatch.)" : ""}`
+      : video
+        ? `Striver solves this in your revision video (${video}): re-implement it from memory, timed. Don't rewatch first.`
+        : getWriteup(r.slug)
         ? "LeetCode Premium: the problem is written up here (Read). Code it in your own editor and test with its examples."
         : null,
   };
@@ -100,7 +106,7 @@ function problemItem(r: DsaRow, order: number): Seed {
  * the desk revision block. Ordered by pattern, after the desk problems and before the study write-ups.
  */
 function striverItems(): Seed[] {
-  const rows = load<{ pattern: string; videos: { video: string; seconds: number; title: string; covers?: string }[] }>("striver");
+  const rows = load<StriverRow>("striver");
   const first = load<unknown>("dsa").length + REFRESHERS.length;
   return rows.flatMap((r) => r.videos.map((v) => ({ ...v, pattern: r.pattern }))).map((v, i) => ({
     key: `dsa:video-${v.video}`,

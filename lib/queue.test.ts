@@ -324,7 +324,7 @@ describe("buildToday: weekday", () => {
 });
 
 describe("buildToday: commute", () => {
-  it("interleaves HLD, WebDev and LLD videos after flashcards", () => {
+  it("interleaves the tracks' videos after flashcards, starting with a different track each day", () => {
     const h = item({ track: "HLD", kind: "WATCH", mode: "COMMUTE", estMinutes: 40 });
     const w = item({ track: "WEBDEV", kind: "CONCEPT", mode: "COMMUTE", estMinutes: 40 });
     const l = item({ track: "LLD", kind: "CONCEPT", mode: "COMMUTE", estMinutes: 40 });
@@ -332,7 +332,23 @@ describe("buildToday: commute", () => {
     const card = review({ mode: "COMMUTE", estMinutes: 3 });
     const t = buildToday({ date: MON_W1, startDate: START, items: [h, h2, w, l], reviews: [card] });
     expect(ids(t, "flashcards", "commute")).toEqual([card.id]);
-    expect(ids(t, "watch", "commute")).toEqual([h.id, w.id, l.id, h2.id]);
+    expect(ids(t, "watch", "commute")).toEqual([w.id, l.id, h.id, h2.id]); // day 7: WebDev's turn to start
+    const tue = buildToday({ date: START, startDate: START, items: [h, h2, w, l], reviews: [card] });
+    expect(ids(tue, "watch", "commute")).toEqual([h.id, w.id, l.id, h2.id]); // day 1: HLD starts
+  });
+
+  it("lets a long video hold back only its own track, and go first on its track's day", () => {
+    const long = item({ track: "LLD", kind: "WATCH", mode: "COMMUTE", estMinutes: 162 });
+    const reads = [1, 2, 3].map(() => item({ track: "DSA", kind: "STUDY", mode: "COMMUTE", estMinutes: 10 }));
+    const cards = Array.from({ length: 10 }, () => review({ mode: "COMMUTE", estMinutes: 3, dueOn: START }));
+    // Day 2 (DSA starts): the long LLD video doesn't fit after 30 min of flashcards and a read, but doesn't block the reads
+    const day2 = buildToday({ date: "2026-10-14", startDate: START, items: [long, ...reads], reviews: cards });
+    expect(ids(day2, "watch", "commute")).toEqual(reads.map((r) => r.id));
+    // Day 4 (LLD starts): it goes first, the reads fill what's left, and the commute stays within 180
+    const day4 = buildToday({ date: "2026-10-16", startDate: START, items: [long, ...reads], reviews: cards });
+    expect(ids(day4, "watch", "commute")[0]).toBe(long.id);
+    const total = day4.commute.flatMap((s) => s.entries).reduce((m, e) => m + e.estMinutes, 0);
+    expect(total).toBeLessThanOrEqual(180);
   });
 
   it("stops new HLD videos while 3 recalls are waiting, and offers free listening instead", () => {
