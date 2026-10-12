@@ -1,4 +1,5 @@
 import { fromDbDate, type ISODate } from "./dates";
+import { briefWarning, hourIST } from "./heartbeat";
 import { prisma } from "./prisma";
 import { PROGRAM_START } from "./program";
 import { buildToday, type Entry, type Section, type Today } from "./queue";
@@ -29,6 +30,8 @@ export interface Card {
 export interface TodayView extends Omit<Today, "commute" | "desk"> {
   commute: ViewSection[];
   desk: ViewSection[];
+  /** Set when this morning's brief should have gone out and didn't (roadmap-v1 §0.6) */
+  briefWarning: string | null;
 }
 
 export interface ViewSection extends Omit<Section, "entries"> {
@@ -104,5 +107,13 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
   const view = (sections: Section[]): ViewSection[] =>
     sections.map(({ entries, ...rest }) => ({ ...rest, cards: entries.map(toCard) }));
 
-  return { ...today, commute: view(today.commute), desk: view(today.desk) };
+  const warning = briefWarning({
+    lastBriefOn: setting ? fromDbDate(setting.lastBriefOn) : null,
+    lastBriefError: setting?.lastBriefError ?? null,
+    today: date,
+    hour: hourIST(new Date()),
+    cronConfigured: !!process.env.CRON_SECRET,
+  });
+
+  return { ...today, commute: view(today.commute), desk: view(today.desk), briefWarning: warning };
 }

@@ -6,7 +6,6 @@ import type { ActionResult } from "@/lib/action";
 import { todayIST } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 import { hasSession } from "@/lib/session";
-import { logAttempt } from "./log";
 
 const TRACKS = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"] as const;
 
@@ -123,14 +122,4 @@ export async function setLowEnergy(on: boolean): Promise<ActionResult> {
     else dates.delete(date);
     await prisma.setting.update({ where: { id: 1 }, data: { lowEnergyDates: [...dates] } });
   }, "Could not update");
-}
-
-/** Flashcard shortcut: "Got it" counts as a clean, confident review; "Shaky" restarts the plan. */
-export async function logFlashcard(reviewId: string, gotIt: boolean) {
-  return logAttempt({
-    reviewId,
-    result: gotIt ? "CLEAN" : "HINTED",
-    confidence: gotIt ? 4 : 2,
-    minutes: 3,
-  });
 }
