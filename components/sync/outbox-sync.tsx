@@ -20,7 +20,7 @@ export function OutboxSync() {
     const sync = async () => {
       const { sent, dropped } = await replayOutbox();
       if (sent) toast.success(`Synced ${sent} offline log${sent > 1 ? "s" : ""}`);
-      if (dropped) toast(`${dropped} offline log${dropped > 1 ? "s were" : " was"} already saved from another device`);
+      if (dropped) toast(`${dropped} offline log${dropped > 1 ? "s were" : " was"} already saved`);
       if (sent || dropped) router.refresh();
     };
     const onVisible = () => document.visibilityState === "visible" && sync();

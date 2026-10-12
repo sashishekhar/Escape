@@ -17,8 +17,6 @@ const logSchema = z
     minutes: z.number().int().min(1).max(600),
     confidence: z.number().int().min(1).max(5),
     note: z.string().max(4000).optional(),
-    /** Set by the client so a replay from the offline outbox can't log twice */
-    clientId: z.string().uuid().optional(),
     /** IST date the card was cleared on the device; only differs from today for offline replays */
     doneOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   })
@@ -33,15 +31,10 @@ export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDu
   if (!(await hasSession())) return SESSION_EXPIRED;
   const parsed = logSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
-  const { itemId, reviewId, result, minutes, confidence, clientId } = parsed.data;
+  const { itemId, reviewId, result, minutes, confidence } = parsed.data;
   const note = parsed.data.note?.trim() || null;
   const today = replayDate(parsed.data.doneOn, todayIST());
   const doneOn = toDbDate(today);
-
-  // Replayed from the outbox after an earlier send already got through
-  if (clientId && (await prisma.attempt.findUnique({ where: { clientId }, select: { id: true } }))) {
-    return { success: true, data: { nextDueOn: null } };
-  }
 
   try {
     const nextDueOn = await prisma.$transaction(async (tx) => {
@@ -50,7 +43,7 @@ export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDu
         if (!review) throw new Error("Review not found");
         if (review.status === "DONE") throw new Error("Review already logged");
 
-        await tx.attempt.create({ data: { itemId: review.itemId, reviewId, doneOn, result, minutes, confidence, note, clientId } });
+        await tx.attempt.create({ data: { itemId: review.itemId, reviewId, doneOn, result, minutes, confidence, note } });
         await tx.review.update({ where: { id: reviewId }, data: { status: "DONE", completedOn: doneOn } });
 
         const next = nextReview(review.gaps, review.step, isReviewSuccess(result, confidence), today);
@@ -72,7 +65,7 @@ export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDu
       if (!item) throw new Error("Item not found");
       if (item.status === "DONE") throw new Error("Item already logged today");
 
-      await tx.attempt.create({ data: { itemId: item.id, doneOn, result, minutes, confidence, note, clientId } });
+      await tx.attempt.create({ data: { itemId: item.id, doneOn, result, minutes, confidence, note } });
       await tx.item.update({ where: { id: item.id }, data: { status: "DONE", completedOn: doneOn } });
 
       const plan = planReviews({ track: item.track, kind: item.kind, result, confidence, estMinutes: item.estMinutes });

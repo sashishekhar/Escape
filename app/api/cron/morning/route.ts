@@ -9,8 +9,7 @@ import { getTodayView } from "@/lib/today";
 /**
  * Morning brief, triggered by Vercel Cron at 07:00 IST (vercel.json).
  * `?dry=1` returns the rendered HTML instead of sending, for previewing.
- * Every real run records its outcome on Setting (lastBriefOn / lastBriefError), so Today can
- * show when the brief didn't go out. On Sundays the email also carries a full JSON backup.
+ * On Sundays the email also carries a full JSON backup.
  */
 export async function GET(request: Request) {
   if (!checkBearer(request.headers.get("authorization"), process.env.CRON_SECRET)) {
@@ -69,16 +68,9 @@ export async function GET(request: Request) {
     });
     if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 200)}`);
 
-    await recordBrief({ lastBriefOn: toDbDate(today), lastBriefError: null });
     return Response.json({ success: true, data: { date: today, subject: email.subject, backup: !!attachments } });
   } catch (e) {
     const error = e instanceof Error ? e.message : "Morning brief failed";
-    if (!dry) await recordBrief({ lastBriefError: error });
     return Response.json({ success: false, error }, { status: 502 });
   }
-}
-
-/** Best effort: a broken database is already the error being reported. */
-async function recordBrief(data: { lastBriefOn?: Date; lastBriefError: string | null }) {
-  await prisma.setting.updateMany({ where: { id: 1 }, data }).catch(() => {});
 }

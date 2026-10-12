@@ -72,6 +72,8 @@ export type SubmitResult =
  * Sends a log, or keeps it on the device when it can't be sent right now.
  * The caller treats "sent" and "queued" the same way: the card counts as cleared.
  */
+// `clientId` is sent along with each log but the server ignores it (zod strips unknown keys);
+// it only identifies the entry in this device's queue.
 export async function submitLog(input: Omit<OutboxLog, "clientId" | "doneOn">): Promise<SubmitResult> {
   const log: OutboxLog = { ...input, clientId: crypto.randomUUID(), doneOn: todayIST() };
   const queue = (message: string): SubmitResult => {

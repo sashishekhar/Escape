@@ -26,11 +26,6 @@ export function TodayHud({ view }: { view: TodayView }) {
         </div>
         <LowEnergyToggle on={view.lowEnergy} />
       </div>
-      {view.briefWarning && (
-        <p className="border-2 border-rematch bg-rematch/10 px-2 py-1.5 text-sm leading-snug text-rematch" role="status">
-          {view.briefWarning}
-        </p>
-      )}
       {cards.length > 0 && (
         <div className="space-y-1.5">
           <div className="flex items-baseline justify-between">
