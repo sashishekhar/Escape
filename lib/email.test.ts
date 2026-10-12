@@ -20,6 +20,7 @@ const view: TodayView = {
   phase: "REACTIVATE",
   dayType: "WEEKDAY",
   lowEnergy: false,
+  pipeline: [],
   commute: [{ key: "watch", title: "Watch & learn", budget: 180, cards: [card("consistent-hashing", 45)] }],
   desk: [
     {
@@ -58,6 +59,19 @@ describe("renderMorningEmail", () => {
     expect(email.text).toContain("Yesterday: 3 items, 1 review, 2h 5m.");
     expect(email.text).toContain("DSA: ~6 days past 9 Dec (12/87)");
     expect(email.text).not.toContain("HLD:");
+  });
+
+  it("leads with interview steps when any are due", () => {
+    const due = {
+      application: { id: "a", title: "Razorpay · SDE <2>", url: "https://jobs.example/1", stage: "OA" as const, nextStepOn: "2026-10-19", notes: null, appliedOn: "2026-10-10" },
+      label: "OA due today",
+      past: false,
+    };
+    const e = renderMorningEmail({ view: { ...view, pipeline: [due] }, yesterday: { items: 0, reviews: 0, minutes: 0 }, tracks: [], appUrl: "x" });
+    expect(e.text).toContain("INTERVIEW PIPELINE\n  - Razorpay · SDE <2>: OA due today");
+    expect(e.text.indexOf("INTERVIEW PIPELINE")).toBeLessThan(e.text.indexOf("COMMUTE"));
+    expect(e.html).toContain("Razorpay · SDE &lt;2&gt;");
+    expect(email.text).not.toContain("INTERVIEW PIPELINE");
   });
 
   it("encourages instead of scolding after a missed day", () => {

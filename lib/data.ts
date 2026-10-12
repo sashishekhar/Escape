@@ -1,4 +1,5 @@
-import { addDays, fromDbDate, toDbDate, type ISODate } from "./dates";
+import { addDays, fromDbDate, toDbDate, todayIST, type ISODate } from "./dates";
+import { APPLICATION_KIND, applicationCounts, sortApplications, toStage, type Application } from "./pipeline";
 import { prisma } from "./prisma";
 import { PROGRAM_START, PROGRAM_WEEKS } from "./program";
 import { projectTrack, type Projection } from "./projection";
@@ -6,6 +7,33 @@ import { patternKey, patternStrength } from "./strength";
 import type { Result, Track } from "./types";
 
 export const TRACKS: Track[] = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"];
+
+// ---------- Pipeline ----------
+
+type ApplicationRow = { id: string; title: string; url: string | null; pattern: string | null; availableOn: Date | null; hint: string | null; createdAt: Date };
+
+export function toApplication(i: ApplicationRow): Application {
+  return {
+    id: i.id,
+    title: i.title,
+    url: i.url,
+    stage: toStage(i.pattern),
+    nextStepOn: fromDbDate(i.availableOn),
+    notes: i.hint,
+    appliedOn: todayIST(i.createdAt),
+  };
+}
+
+export async function getApplications(): Promise<Application[]> {
+  const rows = await prisma.item.findMany({ where: { kind: APPLICATION_KIND } });
+  return rows.map(toApplication);
+}
+
+export async function getPipeline(today: ISODate) {
+  const [applications, setting] = await Promise.all([getApplications(), prisma.setting.findUnique({ where: { id: 1 } })]);
+  const startDate = setting ? fromDbDate(setting.startDate) : PROGRAM_START;
+  return { applications: sortApplications(applications), counts: applicationCounts(applications, today, startDate) };
+}
 
 // ---------- DSA strength ----------
 
@@ -148,7 +176,7 @@ export interface BacklogItem {
 
 export async function getBacklog(track: Track): Promise<BacklogItem[]> {
   const items = await prisma.item.findMany({
-    where: { track },
+    where: { track, kind: { not: APPLICATION_KIND } },
     orderBy: { order: "asc" },
     include: {
       attempts: { orderBy: { createdAt: "desc" }, take: 1, select: { result: true } },
@@ -198,6 +226,7 @@ export async function getProgress(today: ISODate) {
   // Includes today's solves; Today's list picks them up from tomorrow
   const [items, attempts, reviewsDone, strength] = await Promise.all([
     prisma.item.findMany({
+      where: { kind: { not: APPLICATION_KIND } },
       select: { id: true, track: true, pattern: true, priority: true, status: true, estMinutes: true, order: true },
       orderBy: { order: "desc" },
     }),

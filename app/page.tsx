@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { ListSkeleton, MissingDb } from "@/components/page-shell";
 import { TodayHud } from "@/components/today/hud";
+import { PipelineDue } from "@/components/today/pipeline-due";
 import { TodayTabs } from "@/components/today/today-tabs";
 import { todayIST } from "@/lib/dates";
 import { getTodayView } from "@/lib/today";
@@ -26,6 +27,7 @@ async function Today() {
   return (
     <>
       <TodayHud view={view} />
+      <PipelineDue steps={view.pipeline} />
       <TodayTabs view={view} />
     </>
   );
