@@ -1,6 +1,6 @@
 import { diffDays, type ISODate } from "./dates";
 
-export const PROGRAM_START: ISODate = "2026-10-15";
+export const PROGRAM_START: ISODate = "2026-10-13";
 export const PROGRAM_WEEKS = 8;
 
 export type Phase = "REACTIVATE" | "BUILD" | "PERFORM" | "KEEP_WARM";

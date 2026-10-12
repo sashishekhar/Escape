@@ -20,7 +20,7 @@ Its single job is to **remove the daily decision of "what should I practice, rev
 
 Weekly: **18 h commute + 18 h desk + 10 h Sunday = 46 h**. Over 8 weeks that's about 225 h of focused work plus about 145 h of watching.
 
-**Timeline:** Thu 15 Oct 2026 → Wed 9 Dec 2026 (8 weeks). The app is built Mon 12 – Wed 14 Oct.
+**Timeline:** Tue 13 Oct 2026 → Mon 7 Dec 2026 (8 weeks, Tue–Mon). The app was built before the start.
 
 ## 4. Tracks
 1. **DSA**: about 120 frequently asked LeetCode problems grouped by pattern, solved **timed, in C++**. A diagnostic in week 1 finds weak patterns; the queue then gives those patterns more problems.

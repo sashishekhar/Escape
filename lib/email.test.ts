@@ -35,7 +35,7 @@ const view: TodayView = {
 };
 
 const tracks = [
-  { track: "DSA", coreTotal: 87, coreDone: 12, stretchOpen: 21, skipped: 0, projection: { status: "BEHIND", pace: 80, finishOn: "2026-12-15", daysLate: 6, suggestedCut: 3 } },
+  { track: "DSA", coreTotal: 87, coreDone: 12, stretchOpen: 21, skipped: 0, projection: { status: "BEHIND", pace: 80, finishOn: "2026-12-13", daysLate: 6, suggestedCut: 3 } },
   { track: "HLD", coreTotal: 44, coreDone: 2, stretchOpen: 0, skipped: 0, projection: { status: "NOT_ENOUGH_DATA", pace: 0, finishOn: null, daysLate: 0, suggestedCut: 0 } },
 ] as TrackProgress[];
 
@@ -59,7 +59,7 @@ describe("renderMorningEmail", () => {
 
   it("includes yesterday and only meaningful projections", () => {
     expect(email.text).toContain("Yesterday: 3 items, 1 review, 2h 5m.");
-    expect(email.text).toContain("DSA: ~6 days past 9 Dec (12/87)");
+    expect(email.text).toContain("DSA: ~6 days past 7 Dec (12/87)");
     expect(email.text).not.toContain("HLD:");
   });
 

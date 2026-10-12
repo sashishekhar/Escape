@@ -1,4 +1,5 @@
 import type { TrackProgress } from "./data";
+import { addDays } from "./dates";
 import { DAY_MODE_LABEL } from "./day-mode";
 import { PHASE_LABEL, PROGRAM_WEEKS } from "./program";
 import type { TodayView, ViewSection } from "./today";
@@ -30,7 +31,11 @@ function cardLabel(c: ViewSection["cards"][number]): string {
 function projectionLine(t: TrackProgress): string | null {
   const p = t.projection;
   if (p.status === "ON_TRACK") return `${TRACK_LABEL[t.track]}: on track (${t.coreDone}/${t.coreTotal})`;
-  if (p.status === "BEHIND") return `${TRACK_LABEL[t.track]}: ~${p.daysLate} days past 9 Dec (${t.coreDone}/${t.coreTotal})`;
+  if (p.status === "BEHIND") {
+    // The last day isn't passed in: finishOn − daysLate is exactly it when behind
+    const end = new Date(`${addDays(p.finishOn!, -p.daysLate)}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+    return `${TRACK_LABEL[t.track]}: ~${p.daysLate} days past ${end} (${t.coreDone}/${t.coreTotal})`;
+  }
   if (p.status === "DONE") return `${TRACK_LABEL[t.track]}: core done`;
   return null;
 }

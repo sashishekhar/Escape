@@ -12,6 +12,7 @@ import { flashcardLog, pendingIds, readOutbox } from "@/lib/outbox";
 import { TRACK_STYLE } from "@/lib/track-style";
 import { TRACK_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ItemLink, isInApp } from "@/components/item-link";
 
 const SWIPE_PX = 80;
 
@@ -124,9 +125,9 @@ export function FlashcardDeck({ cards: initial }: { cards: Flashcard[] }) {
           </Button>
         )}
         {card.url && (
-          <a href={card.url} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm text-hld hover:underline">
-            <ExternalLinkIcon className="size-4" /> Open problem
-          </a>
+          <ItemLink href={card.url} className="mt-3 inline-flex items-center gap-1 text-sm text-hld hover:underline">
+            <ExternalLinkIcon className="size-4" /> {isInApp(card.url) ? "Read problem" : "Open problem"}
+          </ItemLink>
         )}
       </div>
 

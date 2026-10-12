@@ -8,6 +8,7 @@ import { HudLabel, PX_TOGGLE, PixelTag, PixelTitle } from "@/components/retro";
 import type { NoteEntry } from "@/lib/data";
 import { RESULT_STYLE } from "@/lib/track-style";
 import { TRACK_LABEL, type Track } from "@/lib/types";
+import { ItemLink } from "@/components/item-link";
 
 const FILTERS: (Track | "ALL")[] = ["ALL", "DSA", "HLD", "LLD", "WEBDEV", "CAREER"];
 
@@ -79,9 +80,9 @@ export function NotesBrowser({ notes }: { notes: NoteEntry[] }) {
               <div className="flex items-start gap-2">
                 <p className="flex-1 text-lg leading-tight text-foreground">{n.title}</p>
                 {n.url && (
-                  <a href={n.url} target="_blank" rel="noreferrer" className="text-dim hover:text-foreground" aria-label="Open">
+                  <ItemLink href={n.url} className="text-dim hover:text-foreground" aria-label="Open">
                     <ExternalLinkIcon className="size-4" />
-                  </a>
+                  </ItemLink>
                 )}
               </div>
               <p className="mt-2 whitespace-pre-wrap border-l-2 border-edge pl-3 text-base leading-snug text-foreground/90">{n.note}</p>

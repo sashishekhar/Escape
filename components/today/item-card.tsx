@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
-import { ExternalLinkIcon, PlayIcon, SquareIcon, Undo2Icon } from "lucide-react";
+import { BookOpenIcon, ExternalLinkIcon, PlayIcon, SquareIcon, Undo2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { undoItem, undoReview } from "@/app/actions/log";
 import { HudLabel, PX_BTN, PixelTag } from "@/components/retro";
@@ -13,6 +13,7 @@ import { REVIEW_STYLE, TRACK_STYLE, formatMinutes } from "@/lib/track-style";
 import { TRACK_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useTimer } from "./use-timer";
+import { ItemLink, isInApp } from "@/components/item-link";
 
 export function reviewLabel(card: Card): string | null {
   if (!card.review) return null;
@@ -74,9 +75,17 @@ export function ItemCard({
 
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           {item.url && (
-            <a href={item.url} target="_blank" rel="noreferrer" className={cn(buttonVariants(), PX_BTN.secondary)}>
-              <ExternalLinkIcon /> Open
-            </a>
+            <ItemLink href={item.url} className={cn(buttonVariants(), PX_BTN.secondary)}>
+              {isInApp(item.url) ? (
+                <>
+                  <BookOpenIcon /> Read
+                </>
+              ) : (
+                <>
+                  <ExternalLinkIcon /> Open
+                </>
+              )}
+            </ItemLink>
           )}
           {done ? (
             <>
