@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Prisma } from "../generated/prisma/client";
 import { addDays, toDbDate } from "../lib/dates";
+import { getWriteup, problemPath } from "../lib/problems";
 import { PROGRAM_START } from "../lib/program";
 
 const load = <T>(name: string): T[] => JSON.parse(readFileSync(join(process.cwd(), "seed", `${name}.json`), "utf8"));
@@ -30,14 +31,19 @@ const DSA_MINUTES = { EASY: 20, MEDIUM: 35, HARD: 50 } as const;
 
 function dsaItems(): Seed[] {
   const rows = load<{ slug: string; title: string; difficulty: keyof typeof DSA_MINUTES; pattern: string; priority: "CORE" | "STRETCH"; diagnostic?: boolean }>("dsa");
-  // Week-1 diagnostic problems (one per pattern) go first, then the rest in file order
-  const ordered = [...rows.filter((r) => r.diagnostic), ...rows.filter((r) => !r.diagnostic)];
+  // Week-1 diagnostic problems (one per pattern) go first, then CORE, then bonus (STRETCH), each in file order
+  const ordered = [
+    ...rows.filter((r) => r.diagnostic),
+    ...rows.filter((r) => !r.diagnostic && r.priority === "CORE"),
+    ...rows.filter((r) => !r.diagnostic && r.priority !== "CORE"),
+  ];
   return ordered.map((r, i) => ({
     key: `dsa:${r.slug}`,
     track: "DSA",
     kind: "PROBLEM",
     title: r.title,
-    url: leetcode(r.slug),
+    // Premium problems are written up in the app: no subscription needed
+    url: getWriteup(r.slug) ? problemPath(r.slug) : leetcode(r.slug),
     pattern: r.pattern,
     difficulty: r.difficulty,
     mode: "DESK",
@@ -45,7 +51,11 @@ function dsaItems(): Seed[] {
     priority: r.priority,
     order: i * 10,
     diagnostic: !!r.diagnostic,
-    hint: r.diagnostic ? "Diagnostic: solve timed in C++, no hints. Log honestly." : null,
+    hint: r.diagnostic
+      ? "Diagnostic: solve timed in C++, no hints. Log honestly."
+      : getWriteup(r.slug)
+        ? "LeetCode Premium: the problem is written up here (Read). Code it in your own editor and test with its examples."
+        : null,
   }));
 }
 

@@ -3,7 +3,7 @@ import { addDays } from "./dates";
 import { projectTrack } from "./projection";
 
 const TODAY = "2026-11-01";
-const END = "2026-12-09";
+const END = "2026-12-07";
 
 /** `minutes` per day for each of the `days` days before today */
 function history(days: number, minutes: number): Record<string, number> {
@@ -44,7 +44,7 @@ describe("projectTrack", () => {
   });
 
   it("flags BEHIND and suggests how many STRETCH items to cut", () => {
-    // 60 min/day, 3000 min left → 50 days → 20 Dec, 11 days late → 660 min to save
+    // 60 min/day, 3000 min left → 50 days → 20 Dec, 13 days late → 780 min to save
     const p = projectTrack({
       today: TODAY,
       endDate: END,
@@ -54,8 +54,8 @@ describe("projectTrack", () => {
     });
     expect(p.status).toBe("BEHIND");
     expect(p.finishOn).toBe("2026-12-20");
-    expect(p.daysLate).toBe(11);
-    expect(p.suggestedCut).toBe(5); // 50+50+200+200+200 = 700 ≥ 660
+    expect(p.daysLate).toBe(13);
+    expect(p.suggestedCut).toBe(6); // 50+50+200+200+200+200 = 900 ≥ 780
   });
 });
 
@@ -67,7 +67,7 @@ describe("projectTrack: rest days", () => {
     const minutesByDay = Object.fromEntries(
       Array.from({ length: 7 }, (_, i) => addDays(today, -1 - i)).map((d) => [d, d === sickDay ? 0 : 60])
     );
-    const base = { today, endDate: "2026-12-09", remainingMinutes: 6000, minutesByDay, stretchMinutes: [] };
+    const base = { today, endDate: "2026-12-07", remainingMinutes: 6000, minutesByDay, stretchMinutes: [] };
     const plain = projectTrack(base);
     const rested = projectTrack({ ...base, restDays: new Set([sickDay]) });
     expect(plain.pace).toBeCloseTo(360 / 7);

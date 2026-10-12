@@ -17,15 +17,15 @@ v0 is live: Today, reviews, logging, backlogs, progress, morning email, PWA. V1 
 |---|---|---|---|
 | Tue 13 Oct | 0.2 Backups + export ✅ | Restore windows are short; history is the product | 1 h |
 | Tue 13 Oct | 0.3 Seed can't overwrite your decisions ✅ | Re-seeding resets backlog order and bonus cuts | 30 min |
-| Wed 14 Oct | 0.4 Offline-safe logging ✅ | Commute connectivity; first commute is Thu 15 Oct | 3 h |
+| Wed 14 Oct | 0.4 Offline-safe logging ✅ | Commute connectivity; first commute is Tue 13 Oct | 3 h |
 | Wed 14 Oct | 0.5 Undo for reviews and flashcards ✅ | One mis-swipe resets a review plan with no way back | 45 min |
-| Sun 18 Oct | 1.1 Adaptive DSA ordering (pattern strength) ✅ | Week 2 is "weakest patterns first"; diagnostic ends 21 Oct | 1.5 h |
+| Sun 18 Oct | 1.1 Adaptive DSA ordering (pattern strength) ✅ | Week 2 is "weakest patterns first"; diagnostic ends 19 Oct | 1.5 h |
 | Sun 25 Oct | 1.2 Interview pipeline tracker ✅ | Applications start Sun 1 Nov | 1.5 h |
 | Sun 1 Nov | 1.3 Off-day and interview-day modes + estimate recalibration ✅ | Interviews and sick days start to appear; projections need real times | 1.5 h |
 | Sun 8 Nov | 1.4 Mock interview mode ✅ | Week 7 (from 26 Nov) is timed sets and mocks | 1.5 h |
 | Sun 15, 22 Nov | (no build) | Walkthrough #2 and take-home practice need the block | 0 |
-| Sun 29 Nov | 1.5 Week-8 sweep + revision sheet ✅ | Week 8 (from 3 Dec) re-solves every FAILED/HINTED problem | 1.5 h |
-| Sun 6 Dec | 1.6 Keep-warm mode after 9 Dec ✅ | Interviews will continue after the program ends | 1 h |
+| Sun 29 Nov | 1.5 Week-8 sweep + revision sheet ✅ | Week 8 (from 1 Dec) re-solves every FAILED/HINTED problem | 1.5 h |
+| Sun 6 Dec | 1.6 Keep-warm mode after 7 Dec ✅ | Interviews will continue after the program ends | 1 h |
 
 If a Sunday item doesn't fit in its block, it slips to the next free Sunday. **It never takes study time.**
 
@@ -121,16 +121,16 @@ If a Sunday item doesn't fit in its block, it slips to the next free Sunday. **I
 - In the PERFORM phase's last week, `buildToday` pulls every item whose latest attempt is FAILED or HINTED into rematches, weakest pattern first, regardless of due date.
 - `/notes/sheet`: a print-friendly revision sheet (one page per track, grouped by pattern, FAILED/HINTED first) for the commute and for the hour before each interview.
 
-**Done when:** on a simulated 3 Dec date, Today's DSA section is all rematches for FAILED/HINTED problems, and the sheet prints cleanly on A4.
+**Done when:** on a simulated 1 Dec date, Today's DSA section is all rematches for FAILED/HINTED problems, and the sheet prints cleanly on A4.
 
-### 1.6 Keep-warm mode after 9 Dec (Sun 6 Dec)
+### 1.6 Keep-warm mode after 7 Dec (Sun 6 Dec)
 
 > **Built (12 Oct).** From day 57: due reviews, two DSA problems (weakest first), 30 min of system design, flashcards only on the commute, no 10-hour Sunday. Stats shows a New cycle button that restarts the 8 weeks tomorrow.
-**Why:** `programWeek` clamps to week 8 forever, so from 10 Dec Today keeps building week-8 lists. Interviews will very likely still be running.
+**Why:** `programWeek` clamps to week 8 forever, so from 8 Dec Today keeps building week-8 lists. Interviews will very likely still be running.
 - After the last program day, switch to a lighter steady state: due reviews, 1–2 DSA problems (weakest pattern first), 30 min of system design, and the pipeline.
 - Optionally allow "Start new cycle" from Stats, which sets a new `startDate` for a second round.
 
-**Done when:** Today on 10 Dec shows the keep-warm list, not week 8 again.
+**Done when:** Today on 8 Dec shows the keep-warm list, not week 8 again.
 
 ---
 
@@ -145,7 +145,7 @@ If a Sunday item doesn't fit in its block, it slips to the next free Sunday. **I
 ## Not in V1 (on purpose)
 
 - AI follow-up questions on notes: nice, but it adds an API dependency and cost to a study tool that has to stay reliable.
-- Keyboard shortcuts, pattern-strength heatmap, actual-vs-estimate charts: polish for after 9 Dec.
+- Keyboard shortcuts, pattern-strength heatmap, actual-vs-estimate charts: polish for after 7 Dec.
 - Web push notifications: still unreliable on iOS; the morning email covers it.
 - A separate dev database and a morning-brief heartbeat: both need database changes (a Neon branch, new columns).
 - Multi-user anything.

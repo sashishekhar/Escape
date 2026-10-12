@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, fromDbDate, type ISODate } from "../lib/dates";
+import { WRITEUPS } from "../lib/problems";
 import { PROGRAM_START, PROGRAM_WEEKS } from "../lib/program";
 import { buildToday, type QueueItem, type QueueReview } from "../lib/queue";
 import { nextReview, planReviews, isReviewSuccess } from "../lib/review";
@@ -48,6 +49,20 @@ describe("curriculum sources", () => {
     const recall = seeds.find((s) => s.key === "hld:design-a-url-shortener:recall")!;
     expect(recall.url).toContain("hellointerview.com");
     expect(recall.hint).toContain("compare with");
+  });
+});
+
+describe("Premium problems", () => {
+  it("are written up in the app, never linked to leetcode.com", () => {
+    for (const w of WRITEUPS) {
+      const seed = seeds.find((s) => s.key === `dsa:${w.slug}`);
+      expect(seed, w.slug).toBeDefined();
+      expect(seed!.url).toBe(`/problems/${w.slug}`);
+      expect(seed!.title).toBe(w.title);
+      expect(seed!.difficulty).toBe(w.difficulty);
+      expect(w.statement.length && w.examples.length && w.signature).toBeTruthy();
+    }
+    expect(seeds.filter((s) => s.url?.startsWith("/problems/"))).toHaveLength(WRITEUPS.length);
   });
 });
 

@@ -11,7 +11,7 @@ const backup = (): Backup => ({
   ],
   attempts: [{ id: "a1", itemId: "watch", reviewId: "r1", doneOn: "2026-10-16T00:00:00.000Z" }],
   reviews: [{ id: "r1", itemId: "watch", dueOn: "2026-10-17T00:00:00.000Z" }],
-  settings: [{ id: 1, startDate: "2026-10-15T00:00:00.000Z", lowEnergyDates: [] }],
+  settings: [{ id: 1, startDate: "2026-10-13T00:00:00.000Z", lowEnergyDates: [] }],
 });
 
 /** Records writes in order, like a Prisma transaction client would receive them. */

@@ -48,7 +48,8 @@ async function main() {
   await prisma.setting.upsert({
     where: { id: 1 },
     create: { id: 1, startDate: toDbDate(PROGRAM_START), lowEnergyDates: [] },
-    update: {},
+    // A sync runs before anything is logged, so it can also move the start date to PROGRAM_START
+    update: sync ? { startDate: toDbDate(PROGRAM_START) } : {},
   });
 
   const counts = await prisma.item.groupBy({ by: ["track"], _count: true });

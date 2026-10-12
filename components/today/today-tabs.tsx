@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ExternalLinkIcon } from "lucide-react";
+import { BookOpenIcon, ExternalLinkIcon } from "lucide-react";
 import { HudLabel, PX_BTN, PixelTitle } from "@/components/retro";
 import { buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,6 +11,7 @@ import { formatMinutes } from "@/lib/track-style";
 import { cn } from "@/lib/utils";
 import { ItemCard } from "./item-card";
 import { LogSheet, type LogTarget } from "./log-sheet";
+import { ItemLink, isInApp } from "@/components/item-link";
 
 type Slot = "commute" | "desk";
 
@@ -131,9 +132,9 @@ function SectionBlock({
                 <p className="text-sm text-dim">{[w.pattern, w.difficulty?.toLowerCase()].filter(Boolean).join(" · ")}</p>
               </div>
               {w.url && (
-                <a href={w.url} target="_blank" rel="noreferrer" className={cn(buttonVariants(), PX_BTN.secondary)}>
-                  <ExternalLinkIcon /> Open
-                </a>
+                <ItemLink href={w.url} className={cn(buttonVariants(), PX_BTN.secondary)}>
+                  {isInApp(w.url) ? <BookOpenIcon /> : <ExternalLinkIcon />} {isInApp(w.url) ? "Read" : "Open"}
+                </ItemLink>
               )}
             </div>
           ))
