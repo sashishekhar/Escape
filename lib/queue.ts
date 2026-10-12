@@ -96,6 +96,12 @@ const WARMUP: StaticBlock = {
   title: "Two problems you've solved cleanly, then stop",
   note: "Timed in C++, just to warm up: nothing to log. Then read your notes for the company in Jobs. Everything else waits.",
 };
+const MOCK: StaticBlock = {
+  title: "Timed set: 2 mediums in 60 min",
+  url: "/mock",
+  note: "Solved problems you haven't seen for 2 weeks, titles hidden. Misses come back as rematches.",
+};
+const MOCK_MINUTES = 60;
 const FREE_LISTENING: StaticBlock = {
   title: "Free listening: mock interviews",
   url: "https://www.youtube.com/results?search_query=software+engineer+mock+interview",
@@ -282,10 +288,15 @@ export function buildToday(args: {
   const webdev = fill(webdevBudget, candidates(deskOf("WEBDEV")));
   const career = fill(careerBudget, candidates(deskOf("CAREER")));
   const deskTotal = scale(b.DSA + b.SD + b.WEBDEV + b.CAREER);
-  const dsaBudget = Math.max(0, deskTotal - sum(sd) - sum(webdev) - sum(career));
+  // Week 7 (Perform, before the week-8 sweep): a timed set on Mon/Wed/Fri comes out of the DSA time
+  // (roadmap-v1 §1.4). Three a week, not daily: the 8-week simulation shows daily sets leave DSA core unfinished.
+  const mockDay = phase === "PERFORM" && !sweep && [1, 3, 5].includes(weekday(date));
+  const mockBudget = mockDay ? scale(MOCK_MINUTES) : 0;
+  const dsaBudget = Math.max(0, deskTotal - sum(sd) - sum(webdev) - sum(career) - mockBudget);
   const dsa = fill(dsaBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), Math.round(dsaBudget * (sweeping ? 1 : DSA_REVIEW_SHARE)));
 
   const desk = dropEmpty([
+    ...(mockDay ? [section("mock", "Mock interview", mockBudget, [], MOCK)] : []),
     section("dsa", "DSA", dsaBudget, dsa),
     section("sd", hldFirst ? "System Design: HLD day" : "System Design: LLD day", sdBudget, sd),
     section("webdev", "WebDev", webdevBudget, webdev),

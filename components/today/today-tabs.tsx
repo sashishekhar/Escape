@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { ExternalLinkIcon } from "lucide-react";
 import { HudLabel, PX_BTN, PixelTitle } from "@/components/retro";
 import { buttonVariants } from "@/components/ui/button";
@@ -21,6 +22,7 @@ const SECTION_NAME: Record<string, string> = {
   flashcards: "Quick cards",
   reviews: "Rematches",
   rest: "Rest stop",
+  mock: "Boss rush",
   warmup: "Warm-up",
 };
 
@@ -107,10 +109,16 @@ function SectionBlock({
         <div className="border-2 border-dashed border-edge p-3">
           <p className="text-lg text-foreground">{section.block.title}</p>
           {section.block.note && <p className="mt-1 text-sm text-dim">{section.block.note}</p>}
-          {section.block.url && (
-            <a href={section.block.url} target="_blank" rel="noreferrer" className={cn(buttonVariants(), PX_BTN.secondary, "mt-3")}>
-              <ExternalLinkIcon /> Open
-            </a>
+          {section.block.url?.startsWith("/") ? (
+            <Link href={section.block.url} className={cn(buttonVariants(), PX_BTN.primary, "mt-3")}>
+              ▶ Start
+            </Link>
+          ) : (
+            section.block.url && (
+              <a href={section.block.url} target="_blank" rel="noreferrer" className={cn(buttonVariants(), PX_BTN.secondary, "mt-3")}>
+                <ExternalLinkIcon /> Open
+              </a>
+            )
           )}
         </div>
       )}

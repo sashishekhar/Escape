@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { connection } from "next/server";
 import { ListSkeleton, MissingDb, PageShell } from "@/components/page-shell";
 import { CutButton } from "@/components/progress/cut-button";
@@ -29,7 +30,7 @@ async function ProgressView() {
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
   const today = todayIST();
-  const { tracks, patterns, totals, calibration, endDate } = await getProgress(today);
+  const { tracks, patterns, totals, calibration, endDate, mocks } = await getProgress(today);
 
   return (
     <div className="space-y-10">
@@ -68,6 +69,18 @@ async function ProgressView() {
       </section>
 
       <PatternTable patterns={patterns} />
+
+      <section className="space-y-3">
+        <PixelTitle as="h2">▸ Mock interviews</PixelTitle>
+        <p className="text-sm text-dim">
+          {mocks.count === 0
+            ? "None yet. Week 7 puts one on Mon, Wed and Fri; try one whenever you want a reality check."
+            : `${mocks.count} done · ${Math.round((mocks.cleanRate ?? 0) * 100)}% clean · median ${mocks.medianMinutes} min per problem`}
+        </p>
+        <Link href="/mock" className={cn(buttonVariants(), PX_BTN.secondary)}>
+          ▶ Start a mock
+        </Link>
+      </section>
 
       {today > endDate && (
         <section className="space-y-2">

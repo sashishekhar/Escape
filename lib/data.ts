@@ -4,7 +4,7 @@ import { prisma } from "./prisma";
 import { CALIBRATION_DAYS, calibrated, calibrationFactors } from "./calibration";
 import { restDays } from "./day-mode";
 import { buildRevisionSheet } from "./revision";
-import { isMockNote } from "./mock";
+import { isMockNote, mockStats, type MockCandidate } from "./mock";
 import { PROGRAM_START, PROGRAM_WEEKS } from "./program";
 import { projectTrack, type Projection } from "./projection";
 import { patternKey, patternStrength } from "./strength";
@@ -57,6 +57,24 @@ export async function getCalibration(today: ISODate): Promise<Map<string, number
       .map((a) => ({ track: a.item.track, kind: a.item.kind, estMinutes: a.item.estMinutes, minutes: a.minutes, doneOn: fromDbDate(a.doneOn) })),
     today
   );
+}
+
+// ---------- Mock interviews ----------
+
+/** Solved DSA problems with the last day you touched them, for lib/mock.ts pickMock. */
+export async function getMockPool(): Promise<MockCandidate[]> {
+  const items = await prisma.item.findMany({
+    where: { track: "DSA", status: "DONE" },
+    include: { attempts: { orderBy: { doneOn: "desc" }, take: 1, select: { doneOn: true } } },
+  });
+  return items.map((i) => ({
+    id: i.id,
+    title: i.title,
+    url: i.url,
+    pattern: i.pattern,
+    difficulty: i.difficulty,
+    lastAttemptOn: i.attempts[0] ? fromDbDate(i.attempts[0].doneOn) : null,
+  }));
 }
 
 // ---------- DSA strength ----------
@@ -271,7 +289,7 @@ export async function getProgress(today: ISODate) {
       select: { id: true, track: true, kind: true, pattern: true, priority: true, status: true, estMinutes: true, order: true },
       orderBy: { order: "desc" },
     }),
-    prisma.attempt.findMany({ select: { itemId: true, reviewId: true, result: true, minutes: true, doneOn: true, createdAt: true } }),
+    prisma.attempt.findMany({ select: { itemId: true, reviewId: true, result: true, minutes: true, doneOn: true, createdAt: true, note: true } }),
     prisma.review.count({ where: { status: "DONE" } }),
     getDsaStrength(addDays(today, 1)),
     prisma.setting.findUnique({ where: { id: 1 } }),
@@ -336,6 +354,7 @@ export async function getProgress(today: ISODate) {
   return {
     endDate,
     calibration: [...calibration].map(([key, factor]) => ({ key, factor })),
+    mocks: mockStats(attempts),
     tracks,
     patterns,
     totals: {

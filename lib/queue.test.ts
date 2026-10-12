@@ -100,6 +100,22 @@ describe("buildToday: day modes", () => {
   });
 });
 
+describe("buildToday: week-7 mocks", () => {
+  it("puts a timed set first on week-7 Mon/Wed/Fri, out of the DSA time", () => {
+    const t = buildToday({ date: "2026-11-30", startDate: START, items: dsaItems(6), reviews: [] });
+    expect(t.week).toBe(7);
+    expect(t.desk[0]).toMatchObject({ key: "mock", budget: 60 });
+    expect(t.desk[0].block?.url).toBe("/mock");
+    expect(t.desk.find((s) => s.key === "dsa")!.budget).toBe(120); // 180 desk − 60 mock, SD/WebDev/Career empty
+  });
+
+  it("has no mock block on other days, in week 8 or on Sundays", () => {
+    expect(buildToday({ date: "2026-12-01", startDate: START, items: dsaItems(3), reviews: [] }).desk.some((s) => s.key === "mock")).toBe(false);
+    expect(buildToday({ date: "2026-12-07", startDate: START, items: dsaItems(3), reviews: [] }).desk.some((s) => s.key === "mock")).toBe(false);
+    expect(buildToday({ date: "2026-11-29", startDate: START, items: dsaItems(3), reviews: [] }).desk.some((s) => s.key === "mock")).toBe(false);
+  });
+});
+
 describe("buildToday: week-8 sweep", () => {
   const W8 = "2026-12-07"; // Monday of week 8
   const later = "2026-12-30";
