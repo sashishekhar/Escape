@@ -1,4 +1,5 @@
 import { fromDbDate, type ISODate } from "./dates";
+import { getDsaStrength } from "./data";
 import { prisma } from "./prisma";
 import { PROGRAM_START } from "./program";
 import { buildToday, type Entry, type Section, type Today } from "./queue";
@@ -36,7 +37,7 @@ export interface ViewSection extends Omit<Section, "entries"> {
 }
 
 export async function getTodayView(date: ISODate): Promise<TodayView> {
-  const [items, reviews, setting] = await Promise.all([
+  const [items, reviews, setting, dsaStrength] = await Promise.all([
     prisma.item.findMany({
       include: { attempts: { orderBy: { createdAt: "desc" }, take: 1, select: { note: true } } },
     }),
@@ -45,12 +46,15 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
       include: { item: { select: { track: true } } },
     }),
     prisma.setting.findUnique({ where: { id: 1 } }),
+    // Solves before today only, so the list doesn't reshuffle while you work through it
+    getDsaStrength(date),
   ]);
 
   const today = buildToday({
     date,
     startDate: setting ? fromDbDate(setting.startDate) : PROGRAM_START,
     lowEnergy: setting?.lowEnergyDates.includes(date) ?? false,
+    dsaStrength,
     items: items.map((i) => ({
       id: i.id,
       track: i.track,
@@ -62,6 +66,8 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
       completedOn: fromDbDate(i.completedOn),
       availableOn: fromDbDate(i.availableOn),
       afterId: i.afterId,
+      pattern: i.pattern,
+      diagnostic: i.diagnostic,
     })),
     reviews: reviews.map((r) => ({
       id: r.id,
