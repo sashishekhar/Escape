@@ -2,9 +2,37 @@ import { addDays, fromDbDate, toDbDate, type ISODate } from "./dates";
 import { prisma } from "./prisma";
 import { PROGRAM_START, PROGRAM_WEEKS } from "./program";
 import { projectTrack, type Projection } from "./projection";
+import { patternKey, patternStrength } from "./strength";
 import type { Result, Track } from "./types";
 
 export const TRACKS: Track[] = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"];
+
+// ---------- DSA strength ----------
+
+/**
+ * Pattern strength from DSA solves logged before `before` (lib/strength.ts). Counts first solves
+ * and timed rematches; phone flashcards are recall checks, not solves, so they're left out.
+ */
+export async function getDsaStrength(before: ISODate): Promise<Map<string, number>> {
+  const attempts = await prisma.attempt.findMany({
+    where: {
+      doneOn: { lt: toDbDate(before) },
+      item: { track: "DSA" },
+      OR: [{ reviewId: null }, { review: { is: { mode: "DESK" } } }],
+    },
+    select: { result: true, minutes: true, confidence: true, doneOn: true, item: { select: { pattern: true, difficulty: true } } },
+  });
+  return patternStrength(
+    attempts.map((a) => ({
+      pattern: a.item.pattern,
+      difficulty: a.item.difficulty,
+      result: a.result,
+      minutes: a.minutes,
+      confidence: a.confidence,
+      doneOn: fromDbDate(a.doneOn),
+    }))
+  );
+}
 
 // ---------- Review ----------
 
@@ -160,20 +188,22 @@ export interface PatternStat {
   pattern: string;
   total: number;
   done: number;
-  /** Share of first attempts solved CLEAN, 0–1; null until something is done */
-  cleanRate: number | null;
+  /** 0–1 from recent solves (lib/strength.ts), the same number Today ranks by; null until solved */
+  strength: number | null;
   avgMinutes: number | null;
 }
 
 export async function getProgress(today: ISODate) {
   const endDate = addDays(PROGRAM_START, PROGRAM_WEEKS * 7 - 1);
-  const [items, attempts, reviewsDone] = await Promise.all([
+  // Includes today's solves; Today's list picks them up from tomorrow
+  const [items, attempts, reviewsDone, strength] = await Promise.all([
     prisma.item.findMany({
       select: { id: true, track: true, pattern: true, priority: true, status: true, estMinutes: true, order: true },
       orderBy: { order: "desc" },
     }),
     prisma.attempt.findMany({ select: { itemId: true, reviewId: true, result: true, minutes: true, doneOn: true, createdAt: true } }),
     prisma.review.count({ where: { status: "DONE" } }),
+    getDsaStrength(addDays(today, 1)),
   ]);
   const trackOf = new Map(items.map((i) => [i.id, i.track]));
 
@@ -204,28 +234,26 @@ export async function getProgress(today: ISODate) {
     };
   });
 
-  // DSA patterns: first attempt per item tells how rusty the pattern is
+  // DSA patterns: avg time of first solves, strength from the same function Today ranks by
   const firstAttempt = new Map<string, (typeof attempts)[number]>();
   for (const a of [...attempts].sort((x, y) => x.createdAt.getTime() - y.createdAt.getTime())) {
     if (!a.reviewId && !firstAttempt.has(a.itemId)) firstAttempt.set(a.itemId, a);
   }
-  const byPattern = new Map<string, PatternStat & { minutes: number; clean: number; attempted: number }>();
+  const byPattern = new Map<string, PatternStat & { minutes: number; attempted: number }>();
   for (const i of items.filter((x) => x.track === "DSA" && x.status !== "SKIPPED")) {
-    const key = i.pattern ?? "Other";
-    const s = byPattern.get(key) ?? { pattern: key, total: 0, done: 0, cleanRate: null, avgMinutes: null, minutes: 0, clean: 0, attempted: 0 };
+    const key = patternKey(i.pattern);
+    const s = byPattern.get(key) ?? { pattern: key, total: 0, done: 0, strength: strength.get(key) ?? null, avgMinutes: null, minutes: 0, attempted: 0 };
     s.total++;
     if (i.status === "DONE") s.done++;
     const a = firstAttempt.get(i.id);
     if (a) {
       s.attempted++;
       s.minutes += a.minutes;
-      if (a.result === "CLEAN") s.clean++;
     }
     byPattern.set(key, s);
   }
-  const patterns: PatternStat[] = [...byPattern.values()].map(({ minutes, clean, attempted, ...s }) => ({
+  const patterns: PatternStat[] = [...byPattern.values()].map(({ minutes, attempted, ...s }) => ({
     ...s,
-    cleanRate: attempted ? clean / attempted : null,
     avgMinutes: attempted ? Math.round(minutes / attempted) : null,
   }));
 

@@ -102,18 +102,21 @@ function TrackRow({ t }: { t: TrackProgress }) {
 }
 
 function PatternTable({ patterns }: { patterns: PatternStat[] }) {
-  const sorted = [...patterns].sort((a, b) => (a.cleanRate ?? 2) - (b.cleanRate ?? 2) || a.pattern.localeCompare(b.pattern));
+  const sorted = [...patterns].sort((a, b) => (a.strength ?? 2) - (b.strength ?? 2) || a.pattern.localeCompare(b.pattern));
   return (
     <section className="space-y-3">
       <PixelTitle as="h2">▸ DSA skills · weakest first</PixelTitle>
-      <p className="text-sm text-dim">Clean = solved without hints on the first attempt. Move weak patterns up in the Backlog.</p>
+      <p className="text-sm text-dim">
+        Skill = your last 5 solves per pattern: clean/hinted/failed, speed against E 15 · M 25 · H 40 min, and confidence. Each
+        morning Quests serves weak patterns (under 50%) first and twice as often. Move to top in the Backlog still wins.
+      </p>
       <div className="pixel-box overflow-hidden bg-panel">
         <table className="w-full text-base">
           <thead className="border-b-2 border-black bg-panel-2 text-left">
             <tr>
               <th className="px-3 py-2.5"><HudLabel>Pattern</HudLabel></th>
               <th className="px-3 py-2.5 text-right"><HudLabel>Done</HudLabel></th>
-              <th className="px-3 py-2.5"><HudLabel>Clean</HudLabel></th>
+              <th className="px-3 py-2.5"><HudLabel>Skill</HudLabel></th>
               <th className="hidden px-3 py-2.5 text-right sm:table-cell"><HudLabel>Avg</HudLabel></th>
             </tr>
           </thead>
@@ -125,17 +128,17 @@ function PatternTable({ patterns }: { patterns: PatternStat[] }) {
                   {s.done}/{s.total}
                 </td>
                 <td className="w-28 px-3 py-2 sm:w-40">
-                  {s.cleanRate === null ? (
+                  {s.strength === null ? (
                     <span className="text-dim">–</span>
                   ) : (
                     <div className="flex items-center gap-2">
                       <PixelBar
-                        value={s.cleanRate}
+                        value={s.strength}
                         segments={5}
-                        fill={s.cleanRate < 0.5 ? "bg-rematch" : s.cleanRate >= 0.8 ? "bg-dsa" : "bg-coin"}
+                        fill={s.strength < 0.5 ? "bg-rematch" : s.strength >= 0.8 ? "bg-dsa" : "bg-coin"}
                         className="flex-1"
                       />
-                      <span className="w-10 text-right tabular-nums text-dim">{Math.round(s.cleanRate * 100)}%</span>
+                      <span className="w-10 text-right tabular-nums text-dim">{Math.round(s.strength * 100)}%</span>
                     </div>
                   )}
                 </td>

@@ -46,6 +46,12 @@ async function Backlog({ params }: { params: PageProps<"/tracks/[track]">["param
           </Link>
         ))}
       </nav>
+      {track === "DSA" && (
+        <p className="text-sm text-dim">
+          Once you&apos;ve logged solves, Quests serves weak patterns first (see Stats). This order still decides which
+          problem comes next within a pattern, and Move to top always wins.
+        </p>
+      )}
       <BacklogList key={track} track={track} items={items} />
     </div>
   );
