@@ -59,8 +59,12 @@ export function FlashcardDeck({ cards: initial }: { cards: Flashcard[] }) {
       const undo = async () => {
         if (res.status === "queued") discardQueued(card.reviewId);
         else {
-          const u = await undoReview(card.reviewId);
-          if (!u.success) return void toast.error(u.error);
+          try {
+            const u = await undoReview(card.reviewId);
+            if (!u.success) return void toast.error(u.error);
+          } catch {
+            return void toast.error("No connection. Undo needs the server: try again when you're back online.");
+          }
         }
         setIndex(at);
         setRevealed(false);

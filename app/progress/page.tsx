@@ -38,7 +38,7 @@ async function ProgressView() {
         {[
           ["Time played", formatMinutes(totals.minutes)],
           ["Days active", String(totals.activeDays)],
-          ["Quests", String(totals.attempts - totals.reviewsDone)],
+          ["Quests", String(totals.attempts - totals.reviewsDone - mocks.count)],
           ["Rematches", String(totals.reviewsDone)],
         ].map(([label, value]) => (
           <div key={label} className="pixel-box space-y-2 bg-panel p-3">

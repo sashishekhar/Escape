@@ -22,12 +22,29 @@ async function run(fn: () => Promise<void>, fallback: string): Promise<ActionRes
   }
 }
 
-/** Skips (scope cut) or restores a single item. */
+/**
+ * A follow-up (recall / implement) only unlocks once its parent is DONE, so skipping a parent would
+ * leave it locked forever and still counted as remaining work. Its open follow-ups go with it.
+ */
+async function withFollowups(ids: string[], status: "TODO" | "SKIPPED"): Promise<string[]> {
+  const followups = await prisma.item.findMany({
+    where: { afterId: { in: ids }, status: status === "SKIPPED" ? "TODO" : "SKIPPED" },
+    select: { id: true },
+  });
+  return [...ids, ...followups.map((f) => f.id)];
+}
+
+/** Skips (scope cut) or restores a single item, together with its follow-ups. */
 export async function setSkipped(itemId: string, skipped: boolean): Promise<ActionResult> {
   return run(async () => {
     const item = await prisma.item.findUniqueOrThrow({ where: { id: itemId } });
     if (item.status === "DONE") throw new Error("Finished items can't be skipped");
-    await prisma.item.update({ where: { id: itemId }, data: { status: skipped ? "SKIPPED" : "TODO" } });
+    if (!skipped && item.afterId) {
+      const parent = await prisma.item.findUnique({ where: { id: item.afterId }, select: { status: true, title: true } });
+      if (parent?.status === "SKIPPED") throw new Error(`Restore "${parent.title}" first: this one unlocks after it`);
+    }
+    const status = skipped ? "SKIPPED" : "TODO";
+    await prisma.item.updateMany({ where: { id: { in: await withFollowups([itemId], status) } }, data: { status } });
   }, "Could not update item");
 }
 
@@ -46,7 +63,8 @@ export async function cutStretch(track: (typeof TRACKS)[number], count: number):
       take: count,
       select: { id: true },
     });
-    await prisma.item.updateMany({ where: { id: { in: items.map((i) => i.id) } }, data: { status: "SKIPPED" } });
+    const ids = await withFollowups(items.map((i) => i.id), "SKIPPED");
+    await prisma.item.updateMany({ where: { id: { in: ids } }, data: { status: "SKIPPED" } });
   }, "Could not cut items");
 }
 

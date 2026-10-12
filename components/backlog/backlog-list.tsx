@@ -81,7 +81,7 @@ export function BacklogList({ track, items }: { track: Track; items: BacklogItem
               <div className="mt-3 flex flex-wrap justify-end gap-2">
                 {item.status === "TODO" ? (
                   <>
-                    <Button className={PX_BTN.icon} aria-label="Move to top" disabled={idx === 0} onClick={() => act(() => moveItem(item.id, "top"))}>
+                    <Button className={PX_BTN.icon} aria-label="Move to top" disabled={idx === 0 && item.pinned} onClick={() => act(() => moveItem(item.id, "top"))}>
                       <ArrowUpToLineIcon />
                     </Button>
                     <Button className={PX_BTN.icon} aria-label="Move up" disabled={idx === 0} onClick={() => act(() => moveItem(item.id, "up"))}>
