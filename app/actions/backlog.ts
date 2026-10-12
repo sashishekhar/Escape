@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action";
 import { todayIST } from "@/lib/dates";
+import { DAY_MODES, withDayMode, type DayMode } from "@/lib/day-mode";
 import { APPLICATION_KIND } from "@/lib/pipeline";
 import { prisma } from "@/lib/prisma";
 import { hasSession } from "@/lib/session";
@@ -117,13 +118,11 @@ export async function addItem(input: AddItemInput): Promise<ActionResult> {
   }, "Could not add item");
 }
 
-export async function setLowEnergy(on: boolean): Promise<ActionResult> {
+/** Sets today's mode (Normal / Easy / Off / Interview), stored in Setting.lowEnergyDates (lib/day-mode.ts). */
+export async function setDayMode(mode: DayMode): Promise<ActionResult> {
+  if (!DAY_MODES.includes(mode)) return { success: false, error: "Unknown day mode" };
   return run(async () => {
-    const date = todayIST();
     const setting = await prisma.setting.findUniqueOrThrow({ where: { id: 1 } });
-    const dates = new Set(setting.lowEnergyDates);
-    if (on) dates.add(date);
-    else dates.delete(date);
-    await prisma.setting.update({ where: { id: 1 }, data: { lowEnergyDates: [...dates] } });
+    await prisma.setting.update({ where: { id: 1 }, data: { lowEnergyDates: withDayMode(setting.lowEnergyDates, todayIST(), mode) } });
   }, "Could not update");
 }

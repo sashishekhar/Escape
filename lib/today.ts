@@ -1,6 +1,7 @@
 import { fromDbDate, type ISODate } from "./dates";
 import { getDsaStrength, toApplication } from "./data";
-import { dueSteps, isApplication, type DueStep } from "./pipeline";
+import { pickWarmup, resolveDayMode, type WarmupCandidate } from "./day-mode";
+import { dueSteps, hasInterviewOn, isApplication, type DueStep } from "./pipeline";
 import { prisma } from "./prisma";
 import { PROGRAM_START } from "./program";
 import { buildToday, type Entry, type Section, type Today } from "./queue";
@@ -33,6 +34,8 @@ export interface TodayView extends Omit<Today, "commute" | "desk"> {
   desk: ViewSection[];
   /** Interview steps due today/tomorrow (or missed): shown above everything else */
   pipeline: DueStep[];
+  /** Interview day only: solved-clean problems for the warm-up section */
+  warmup: WarmupCandidate[];
 }
 
 export interface ViewSection extends Omit<Section, "entries"> {
@@ -42,7 +45,7 @@ export interface ViewSection extends Omit<Section, "entries"> {
 export async function getTodayView(date: ISODate): Promise<TodayView> {
   const [allItems, reviews, setting, dsaStrength] = await Promise.all([
     prisma.item.findMany({
-      include: { attempts: { orderBy: { createdAt: "desc" }, take: 1, select: { note: true } } },
+      include: { attempts: { orderBy: { createdAt: "desc" }, take: 1, select: { note: true, result: true } } },
     }),
     prisma.review.findMany({
       where: { OR: [{ status: "PENDING", dueOn: { lte: new Date(`${date}T00:00:00Z`) } }, { completedOn: new Date(`${date}T00:00:00Z`) }] },
@@ -54,12 +57,23 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
   ]);
   // Applications live in the Item table but are never study quests
   const items = allItems.filter((i) => !isApplication(i));
-  const pipeline = dueSteps(allItems.filter(isApplication).map(toApplication), date);
+  const applications = allItems.filter(isApplication).map(toApplication);
+  const pipeline = dueSteps(applications, date);
+  const dayMode = resolveDayMode(setting?.lowEnergyDates ?? [], date, hasInterviewOn(applications, date));
+  const warmup =
+    dayMode === "INTERVIEW"
+      ? pickWarmup(
+          items
+            .filter((i) => i.track === "DSA" && i.status === "DONE")
+            .map((i) => ({ id: i.id, title: i.title, url: i.url, pattern: i.pattern, difficulty: i.difficulty, lastResult: i.attempts[0]?.result ?? null })),
+          dsaStrength
+        )
+      : [];
 
   const today = buildToday({
     date,
     startDate: setting ? fromDbDate(setting.startDate) : PROGRAM_START,
-    lowEnergy: setting?.lowEnergyDates.includes(date) ?? false,
+    dayMode,
     dsaStrength,
     items: items.map((i) => ({
       id: i.id,
@@ -116,5 +130,5 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
   const view = (sections: Section[]): ViewSection[] =>
     sections.map(({ entries, ...rest }) => ({ ...rest, cards: entries.map(toCard) }));
 
-  return { ...today, commute: view(today.commute), desk: view(today.desk), pipeline };
+  return { ...today, commute: view(today.commute), desk: view(today.desk), pipeline, warmup };
 }

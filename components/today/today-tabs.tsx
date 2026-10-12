@@ -20,6 +20,8 @@ const SECTION_NAME: Record<string, string> = {
   free: "Side quest",
   flashcards: "Quick cards",
   reviews: "Rematches",
+  rest: "Rest stop",
+  warmup: "Warm-up",
 };
 
 export function TodayTabs({ view }: { view: TodayView }) {
@@ -44,7 +46,7 @@ export function TodayTabs({ view }: { view: TodayView }) {
     ) : (
       <div className="space-y-8">
         {sections.map((s) => (
-          <SectionBlock key={s.key} section={s} onDone={onDone} />
+          <SectionBlock key={s.key} section={s} onDone={onDone} warmup={view.warmup} />
         ))}
       </div>
     );
@@ -75,7 +77,15 @@ export function TodayTabs({ view }: { view: TodayView }) {
   );
 }
 
-function SectionBlock({ section, onDone }: { section: ViewSection; onDone: Parameters<typeof ItemCard>[0]["onDone"] }) {
+function SectionBlock({
+  section,
+  onDone,
+  warmup,
+}: {
+  section: ViewSection;
+  onDone: Parameters<typeof ItemCard>[0]["onDone"];
+  warmup: TodayView["warmup"];
+}) {
   const done = section.cards.filter((c) => c.entry.done).length;
   const allClear = section.cards.length > 0 && done === section.cards.length;
   return (
@@ -85,10 +95,13 @@ function SectionBlock({ section, onDone }: { section: ViewSection; onDone: Param
           {allClear ? "★ " : "▸ "}
           {SECTION_NAME[section.key] ?? section.title}
         </PixelTitle>
-        <HudLabel>
-          {section.cards.length > 0 && `${done}/${section.cards.length} · `}
-          {formatMinutes(section.block ? section.budget : sectionMinutes(section))}
-        </HudLabel>
+        {/* A rest stop has no time to show */}
+        {(section.cards.length > 0 || section.budget > 0) && (
+          <HudLabel>
+            {section.cards.length > 0 && `${done}/${section.cards.length} · `}
+            {formatMinutes(section.block ? section.budget : sectionMinutes(section))}
+          </HudLabel>
+        )}
       </header>
       {section.block && (
         <div className="border-2 border-dashed border-edge p-3">
@@ -101,6 +114,24 @@ function SectionBlock({ section, onDone }: { section: ViewSection; onDone: Param
           )}
         </div>
       )}
+      {section.key === "warmup" &&
+        (warmup.length ? (
+          warmup.map((w) => (
+            <div key={w.id} className="pixel-box flex items-center gap-3 bg-panel p-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-lg leading-tight text-foreground">{w.title}</p>
+                <p className="text-sm text-dim">{[w.pattern, w.difficulty?.toLowerCase()].filter(Boolean).join(" · ")}</p>
+              </div>
+              {w.url && (
+                <a href={w.url} target="_blank" rel="noreferrer" className={cn(buttonVariants(), PX_BTN.secondary)}>
+                  <ExternalLinkIcon /> Open
+                </a>
+              )}
+            </div>
+          ))
+        ) : (
+          <p className="text-sm text-dim">No clean solves logged yet. Skim your Journal notes instead.</p>
+        ))}
       {section.cards.map((card) => (
         <ItemCard key={card.entry.id} card={card} onDone={onDone} />
       ))}

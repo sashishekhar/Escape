@@ -58,3 +58,20 @@ describe("projectTrack", () => {
     expect(p.suggestedCut).toBe(5); // 50+50+200+200+200 = 700 ≥ 660
   });
 });
+
+describe("projectTrack: rest days", () => {
+  it("leaves off and interview days out of the pace", () => {
+    const today = "2026-11-10";
+    const sickDay = addDays(today, -3);
+    // 60 min on each of the last 7 days except a sick day
+    const minutesByDay = Object.fromEntries(
+      Array.from({ length: 7 }, (_, i) => addDays(today, -1 - i)).map((d) => [d, d === sickDay ? 0 : 60])
+    );
+    const base = { today, endDate: "2026-12-09", remainingMinutes: 6000, minutesByDay, stretchMinutes: [] };
+    const plain = projectTrack(base);
+    const rested = projectTrack({ ...base, restDays: new Set([sickDay]) });
+    expect(plain.pace).toBeCloseTo(360 / 7);
+    expect(rested.pace).toBe(60);
+    expect(rested.finishOn! < plain.finishOn!).toBe(true);
+  });
+});
