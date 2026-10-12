@@ -17,3 +17,5 @@ export const STUDY_KIND = "STUDY"; // DSA worked solution, read on the commute
 export const EXERCISE_KIND = "EXERCISE"; // JS exercise, weekday WebDev desk slot
 export const CHEATSHEET_KIND = "CHEATSHEET"; // WebDev interview cheat sheet, commute
 export const READ_KIND = "READ"; // project code walkthrough part, commute
+export const REVISE_KIND = "REVISE"; // DSA pattern revision at the desk, before that pattern's problems
+export const PROBLEM_KIND = "PROBLEM"; // a DSA problem you solve (seeded or added by you)

@@ -8,7 +8,7 @@ import { REAL_NOTE, isMockNote, isRealNote, mockStats, type MockCandidate } from
 import { PROGRAM_START, PROGRAM_WEEKS } from "./program";
 import { projectTrack, type Projection } from "./projection";
 import { patternKey, patternStrength } from "./strength";
-import { STUDY_KIND, type Result, type Track } from "./types";
+import { PROBLEM_KIND, type Result, type Track } from "./types";
 
 export const TRACKS: Track[] = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"];
 
@@ -64,8 +64,8 @@ export async function getCalibration(today: ISODate): Promise<Map<string, number
 /** Solved DSA problems with the last day you touched them, for lib/mock.ts pickMock. */
 export async function getMockPool(): Promise<MockCandidate[]> {
   const items = await prisma.item.findMany({
-    // Problems you solved, not worked solutions you read
-    where: { track: "DSA", kind: { not: STUDY_KIND }, status: "DONE" },
+    // Problems you solved, not worked solutions you read, revision blocks or videos
+    where: { track: "DSA", kind: PROBLEM_KIND, status: "DONE" },
     include: { attempts: { orderBy: { doneOn: "desc" }, take: 1, select: { doneOn: true } } },
   });
   return items.map((i) => ({
@@ -88,7 +88,7 @@ export async function getDsaStrength(before: ISODate): Promise<Map<string, numbe
   const attempts = await prisma.attempt.findMany({
     where: {
       doneOn: { lt: toDbDate(before) },
-      item: { track: "DSA", kind: { not: STUDY_KIND } },
+      item: { track: "DSA", kind: PROBLEM_KIND },
       OR: [{ reviewId: null }, { review: { is: { mode: "DESK" } } }],
     },
     select: { result: true, minutes: true, confidence: true, doneOn: true, item: { select: { pattern: true, difficulty: true } } },
@@ -350,7 +350,7 @@ export async function getProgress(today: ISODate) {
     if (!a.reviewId && !firstAttempt.has(a.itemId)) firstAttempt.set(a.itemId, a);
   }
   const byPattern = new Map<string, PatternStat & { minutes: number; attempted: number }>();
-  for (const i of items.filter((x) => x.track === "DSA" && x.kind !== STUDY_KIND && x.status !== "SKIPPED")) {
+  for (const i of items.filter((x) => x.track === "DSA" && x.kind === PROBLEM_KIND && x.status !== "SKIPPED")) {
     const key = patternKey(i.pattern);
     const s = byPattern.get(key) ?? { pattern: key, total: 0, done: 0, strength: strength.get(key) ?? null, avgMinutes: null, minutes: 0, attempted: 0 };
     s.total++;

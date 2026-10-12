@@ -190,6 +190,27 @@ describe("buildToday: keep warm after the 8 weeks", () => {
   });
 });
 
+describe("buildToday: DSA revision before solving", () => {
+  const revise = (pattern: string, over: Partial<QueueItem> = {}) => item({ kind: "REVISE", pattern, estMinutes: 25, ...over });
+  const problem = (pattern: string, over: Partial<QueueItem> = {}) => item({ pattern, ...over });
+
+  it("holds a pattern's problems until its revision is done, and serves the revision first", () => {
+    const r = revise("Graphs");
+    const diag = problem("Graphs", { diagnostic: true });
+    const other = problem("Arrays");
+    const t = buildToday({ date: MON_W1, startDate: START, items: [r, diag, other], reviews: [] });
+    expect(ids(t, "dsa")).toEqual([r.id, other.id]);
+  });
+
+  it("releases them once the revision is done (same day) or skipped", () => {
+    const diag = problem("Graphs", { diagnostic: true });
+    const done = revise("Graphs", { status: "DONE", completedOn: MON_W1 });
+    expect(ids(buildToday({ date: MON_W1, startDate: START, items: [done, diag], reviews: [] }), "dsa")).toContain(diag.id);
+    const skipped = revise("Graphs", { status: "SKIPPED" });
+    expect(ids(buildToday({ date: MON_W1, startDate: START, items: [skipped, diag], reviews: [] }), "dsa")).toEqual([diag.id]);
+  });
+});
+
 describe("buildToday: WebDev slots", () => {
   const long = (over: Partial<QueueItem> = {}) => item({ track: "WEBDEV", kind: "WALKTHROUGH", estMinutes: 60, ...over });
   const exercise = () => item({ track: "WEBDEV", kind: "EXERCISE", estMinutes: 20 });

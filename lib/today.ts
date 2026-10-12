@@ -8,7 +8,7 @@ import { PROGRAM_START } from "./program";
 import { isMockNote, isRealNote } from "./mock";
 import { weakBefore } from "./review";
 import { buildToday, type Entry, type Section, type Today } from "./queue";
-import { STUDY_KIND, type Mode, type Track } from "./types";
+import { PROBLEM_KIND, type Mode, type Track } from "./types";
 
 export interface CardItem {
   id: string;
@@ -70,7 +70,7 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
     dayMode === "INTERVIEW"
       ? pickWarmup(
           items
-            .filter((i) => i.track === "DSA" && i.kind !== STUDY_KIND && i.status === "DONE")
+            .filter((i) => i.track === "DSA" && i.kind === PROBLEM_KIND && i.status === "DONE")
             .map((i) => ({
               id: i.id,
               title: i.title,

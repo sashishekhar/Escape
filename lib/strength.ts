@@ -59,12 +59,13 @@ export interface RankableItem {
   pattern?: string | null;
   diagnostic?: boolean;
   priority?: "CORE" | "STRETCH";
+  kind?: string;
 }
 
 /**
  * Orders unstarted DSA problems:
  * 1. Problems you pinned (Move to top / Add as next give a negative order), in your order.
- * 2. Week-1 diagnostics, in backlog order, until they're all done.
+ * 2. Pattern revisions and week-1 diagnostics, in backlog order (revision, then its diagnostic), until done.
  * 3. The rest in rounds over patterns, weakest first: a weak pattern gives two problems per round,
  *    others one, each in backlog order. So weak patterns lead and repeat, without a week of only graphs.
  *    Core problems go through these rounds first, then bonus ones, so a pattern with few core
@@ -76,8 +77,9 @@ export function rankDsa<T extends RankableItem>(items: T[], strength: Map<string
   if (strength.size === 0) return [...items].sort(byOrder);
 
   const pinned = items.filter((i) => i.order < 0).sort(byOrder);
-  const diagnostics = items.filter((i) => i.order >= 0 && i.diagnostic).sort(byOrder);
-  const rest = items.filter((i) => i.order >= 0 && !i.diagnostic).sort(byOrder);
+  const early = (i: T) => !!i.diagnostic || i.kind === "REVISE";
+  const diagnostics = items.filter((i) => i.order >= 0 && early(i)).sort(byOrder);
+  const rest = items.filter((i) => i.order >= 0 && !early(i)).sort(byOrder);
   const isBonus = (i: T) => i.priority === "STRETCH";
   return [...pinned, ...diagnostics, ...roundsByPattern(rest.filter((i) => !isBonus(i)), strength), ...roundsByPattern(rest.filter(isBonus), strength)];
 }
