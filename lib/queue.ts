@@ -10,6 +10,7 @@ import {
   programWeek,
   type Phase,
 } from "./program";
+import type { DayMode } from "./day-mode";
 import { rankDsa } from "./strength";
 import type { ItemStatus, Mode, Track } from "./types";
 
@@ -67,6 +68,8 @@ export interface Today {
   week: number;
   phase: Phase;
   dayType: "WEEKDAY" | "SUNDAY";
+  dayMode: DayMode;
+  /** Same as dayMode === "EASY" */
   lowEnergy: boolean;
   commute: Section[];
   desk: Section[];
@@ -81,6 +84,14 @@ const RETRO: StaticBlock = {
   title: "Weekly retro",
   note: "Check Progress, pick next week's weak patterns, reorder backlogs.",
 };
+const DAY_OFF: StaticBlock = {
+  title: "Day off. Nothing planned.",
+  note: "Rest counts. Everything waits at the front of its backlog for tomorrow, and this day doesn't drag your projections.",
+};
+const WARMUP: StaticBlock = {
+  title: "Two problems you've solved cleanly, then stop",
+  note: "Timed in C++, just to warm up: nothing to log. Then read your notes for the company in Jobs. Everything else waits.",
+};
 const FREE_LISTENING: StaticBlock = {
   title: "Free listening: mock interviews",
   url: "https://www.youtube.com/results?search_query=software+engineer+mock+interview",
@@ -94,10 +105,14 @@ export function buildToday(args: {
   items: QueueItem[];
   reviews: QueueReview[];
   lowEnergy?: boolean;
+  /** Overrides lowEnergy when set (roadmap-v1 §1.3) */
+  dayMode?: DayMode;
   /** Pattern → strength 0–1 from solves before today (lib/strength.ts). Empty keeps backlog order. */
   dsaStrength?: Map<string, number>;
 }): Today {
-  const { date, startDate, items, reviews, lowEnergy = false, dsaStrength = new Map<string, number>() } = args;
+  const { date, startDate, items, reviews, dsaStrength = new Map<string, number>() } = args;
+  const dayMode: DayMode = args.dayMode ?? (args.lowEnergy ? "EASY" : "NORMAL");
+  const lowEnergy = dayMode === "EASY";
   const week = programWeek(date, startDate);
   const phase = phaseFor(week);
   const isSunday = weekday(date) === 0;
@@ -183,7 +198,21 @@ export function buildToday(args: {
   const deskOf = (track: Track) => (i: QueueItem) => i.track === track && i.mode === "DESK";
   const deskReviewsOf = (...tracks: Track[]) => (r: QueueReview) => r.mode === "DESK" && tracks.includes(r.track);
 
-  const base = { date, day: programDay(date, startDate), week, phase, lowEnergy };
+  const base = { date, day: programDay(date, startDate), week, phase, dayMode, lowEnergy, dayType: isSunday ? ("SUNDAY" as const) : ("WEEKDAY" as const) };
+
+  // Off: nothing planned; due flashcards stay available on the commute, marked optional
+  if (dayMode === "OFF") {
+    const cards = fill(0, [], reviewCandidates((r) => r.mode === "COMMUTE"), FLASHCARD_CAP);
+    return {
+      ...base,
+      commute: dropEmpty([section("flashcards", "Optional flashcards", FLASHCARD_CAP, cards)]),
+      desk: [section("rest", "Day off", 0, [], DAY_OFF)],
+    };
+  }
+  // Interview: a short warm-up only (the problems come from getTodayView); the pipeline block shows the interview
+  if (dayMode === "INTERVIEW") {
+    return { ...base, commute: [], desk: [section("warmup", "Interview warm-up", 30, [], WARMUP)] };
+  }
 
   if (isSunday) {
     // Fill the other blocks first; whatever they leave unused goes to DSA
@@ -206,7 +235,7 @@ export function buildToday(args: {
       section("career", "Career", scale(60), career),
       section("retro", "Retro", 30, [], RETRO),
     ];
-    return { ...base, dayType: "SUNDAY", commute: [], desk: dropEmpty(desk) };
+    return { ...base, commute: [], desk: dropEmpty(desk) };
   }
 
   // Weekday: commute (mobile) first
@@ -252,7 +281,7 @@ export function buildToday(args: {
     section("career", "Career", careerBudget, career),
   ]);
 
-  return { ...base, dayType: "WEEKDAY", commute, desk };
+  return { ...base, commute, desk };
 }
 
 function sorted(xs: QueueItem[]): QueueItem[] {

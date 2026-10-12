@@ -1,6 +1,7 @@
 import { addDays, fromDbDate, toDbDate, todayIST, type ISODate } from "./dates";
 import { APPLICATION_KIND, applicationCounts, sortApplications, toStage, type Application } from "./pipeline";
 import { prisma } from "./prisma";
+import { restDays } from "./day-mode";
 import { PROGRAM_START, PROGRAM_WEEKS } from "./program";
 import { projectTrack, type Projection } from "./projection";
 import { patternKey, patternStrength } from "./strength";
@@ -222,9 +223,8 @@ export interface PatternStat {
 }
 
 export async function getProgress(today: ISODate) {
-  const endDate = addDays(PROGRAM_START, PROGRAM_WEEKS * 7 - 1);
   // Includes today's solves; Today's list picks them up from tomorrow
-  const [items, attempts, reviewsDone, strength] = await Promise.all([
+  const [items, attempts, reviewsDone, strength, setting] = await Promise.all([
     prisma.item.findMany({
       where: { kind: { not: APPLICATION_KIND } },
       select: { id: true, track: true, pattern: true, priority: true, status: true, estMinutes: true, order: true },
@@ -233,7 +233,10 @@ export async function getProgress(today: ISODate) {
     prisma.attempt.findMany({ select: { itemId: true, reviewId: true, result: true, minutes: true, doneOn: true, createdAt: true } }),
     prisma.review.count({ where: { status: "DONE" } }),
     getDsaStrength(addDays(today, 1)),
+    prisma.setting.findUnique({ where: { id: 1 } }),
   ]);
+  const endDate = addDays(setting ? fromDbDate(setting.startDate) : PROGRAM_START, PROGRAM_WEEKS * 7 - 1);
+  const rest = restDays(setting?.lowEnergyDates ?? []);
   const trackOf = new Map(items.map((i) => [i.id, i.track]));
 
   const tracks: TrackProgress[] = TRACKS.map((track) => {
@@ -259,6 +262,7 @@ export async function getProgress(today: ISODate) {
         remainingMinutes: core.filter((i) => i.status === "TODO").reduce((n, i) => n + i.estMinutes, 0),
         minutesByDay,
         stretchMinutes: stretch.map((i) => i.estMinutes),
+        restDays: rest,
       }),
     };
   });

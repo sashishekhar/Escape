@@ -21,7 +21,7 @@ v0 is live: Today, reviews, logging, backlogs, progress, morning email, PWA. V1 
 | Wed 14 Oct | 0.5 Undo for reviews and flashcards ✅ | One mis-swipe resets a review plan with no way back | 45 min |
 | Sun 18 Oct | 1.1 Adaptive DSA ordering (pattern strength) ✅ | Week 2 is "weakest patterns first"; diagnostic ends 21 Oct | 1.5 h |
 | Sun 25 Oct | 1.2 Interview pipeline tracker ✅ | Applications start Sun 1 Nov | 1.5 h |
-| Sun 1 Nov | 1.3 Off-day and interview-day modes + estimate recalibration | Interviews and sick days start to appear; projections need real times | 1.5 h |
+| Sun 1 Nov | 1.3 Off-day and interview-day modes ✅ + estimate recalibration (open) | Interviews and sick days start to appear; projections need real times | 1.5 h |
 | Sun 8 Nov | 1.4 Mock interview mode | Week 7 (from 26 Nov) is timed sets and mocks | 1.5 h |
 | Sun 15, 22 Nov | (no build) | Walkthrough #2 and take-home practice need the block | 0 |
 | Sun 29 Nov | 1.5 Week-8 sweep + revision sheet | Week 8 (from 3 Dec) re-solves every FAILED/HINTED problem | 1.5 h |
@@ -93,6 +93,8 @@ If a Sunday item doesn't fit in its block, it slips to the next free Sunday. **I
 **Done when:** an OA due tomorrow appears on today's Today page and in the morning email.
 
 ### 1.3 Off-day and interview-day modes + estimate recalibration (Sun 1 Nov)
+
+> **Day modes built (12 Oct).** The Easy switch on Today is now a four-way picker: Normal / Easy / Off / Interview. **Off** plans nothing (due flashcards stay, marked optional). **Interview** shows the pipeline block plus a 30-min warm-up of two problems you solved cleanly, from your strongest patterns, easiest first. A day with an interview round in Jobs becomes an interview day automatically; picking Normal overrides it. Off and interview days are left out of the pace, and projections now read the start date from Setting. Stored in `Setting.lowEnergyDates` with suffixes (`:off`, `:interview`, `:normal`; a plain date stays Easy). No schema change. **Not built yet:** estimate recalibration.
 **Why:** sick days, travel and real interviews will happen. Today has to stay zero-decision on those days, and the projections have to stay honest.
 - **Off day:** budget 0, except due flashcards (optional). Days marked off are excluded from the 7-day pace average, so one sick day doesn't push every projection back.
 - **Interview day:** Today shows only a 30-min warm-up (2 easy CLEAN re-solves from your strongest patterns, plus that company's pipeline notes), and everything else waits.

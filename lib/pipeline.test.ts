@@ -3,6 +3,7 @@ import {
   applicationCounts,
   applicationTitle,
   dueSteps,
+  hasInterviewOn,
   isActive,
   nextStage,
   sortApplications,
@@ -58,6 +59,14 @@ describe("dueSteps", () => {
     const due = dueSteps([oa, round, missed, later, undated, closed], today);
     expect(due.map((d) => d.label)).toEqual(["Follow up was due 3 Nov: update it", "Round 2 today", "OA due tomorrow"]);
     expect(due.map((d) => d.past)).toEqual([true, false, false]);
+  });
+});
+
+describe("hasInterviewOn", () => {
+  it("is true for an interview round that day, not for an OA or another day", () => {
+    expect(hasInterviewOn([app({ stage: "ROUND_1", nextStepOn: "2026-11-05" })], "2026-11-05")).toBe(true);
+    expect(hasInterviewOn([app({ stage: "OA", nextStepOn: "2026-11-05" })], "2026-11-05")).toBe(false);
+    expect(hasInterviewOn([app({ stage: "ROUND_2", nextStepOn: "2026-11-06" })], "2026-11-05")).toBe(false);
   });
 });
 

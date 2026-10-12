@@ -1,4 +1,5 @@
 import type { TrackProgress } from "./data";
+import { DAY_MODE_LABEL } from "./day-mode";
 import { PHASE_LABEL, PROGRAM_WEEKS } from "./program";
 import type { TodayView, ViewSection } from "./today";
 import { formatMinutes } from "./track-style";
@@ -48,12 +49,18 @@ export function renderMorningEmail(args: {
     month: "short",
     timeZone: "UTC",
   });
+  const modeNote = view.dayMode === "NORMAL" ? "" : ` · ${DAY_MODE_LABEL[view.dayMode]} day`;
   const header =
-    view.day >= 1
+    (view.day >= 1
       ? `Week ${view.week} · Day ${view.day}/${PROGRAM_WEEKS * 7} · ${PHASE_LABEL[view.phase]}`
-      : `Starts in ${1 - view.day} day${view.day === 0 ? "" : "s"}`;
+      : `Starts in ${1 - view.day} day${view.day === 0 ? "" : "s"}`) + modeNote;
   const total = minutes(view.commute) + minutes(view.desk);
-  const subject = `${dayLabel}: ${formatMinutes(total)} planned${view.dayType === "SUNDAY" ? " (Sunday)" : ""}`;
+  const subject =
+    view.dayMode === "OFF"
+      ? `${dayLabel}: day off`
+      : view.dayMode === "INTERVIEW"
+        ? `${dayLabel}: interview day, warm-up only`
+        : `${dayLabel}: ${formatMinutes(total)} planned${view.dayType === "SUNDAY" ? " (Sunday)" : ""}`;
   const lines = tracks.map(projectionLine).filter((l): l is string => !!l);
   const yesterdayLine = yesterday.items + yesterday.reviews
     ? `Yesterday: ${yesterday.items} item${yesterday.items === 1 ? "" : "s"}, ${yesterday.reviews} review${yesterday.reviews === 1 ? "" : "s"}, ${formatMinutes(yesterday.minutes)}.`
