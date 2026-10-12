@@ -16,12 +16,12 @@ v0 is live: Today, reviews, logging, backlogs, progress, morning email, PWA. V1 
 
 | When | Item | Needed because | Size |
 |---|---|---|---|
-| Tue 13 Oct | 0.1 Separate database for preview/dev | Testing currently writes to your real study log | 15 min |
-| Tue 13 Oct | 0.2 Backups + export | Neon restore windows are short; history is the product | 1 h |
-| Tue 13 Oct | 0.3 Seed can't overwrite your decisions | Re-seeding resets backlog order and bonus cuts | 30 min |
-| Wed 14 Oct | 0.4 Offline-safe logging | Commute connectivity; first commute is Thu 15 Oct | 3 h |
-| Wed 14 Oct | 0.5 Undo for reviews and flashcards | One mis-swipe resets a review plan with no way back | 45 min |
-| Wed 14 Oct | 0.6 Morning-brief heartbeat | A failed cron is currently silent | 30 min |
+| Tue 13 Oct | 0.1 Separate database for preview/dev (your step: Neon + Vercel settings) | Testing currently writes to your real study log | 15 min |
+| Tue 13 Oct | 0.2 Backups + export ✅ | Neon restore windows are short; history is the product | 1 h |
+| Tue 13 Oct | 0.3 Seed can't overwrite your decisions ✅ | Re-seeding resets backlog order and bonus cuts | 30 min |
+| Wed 14 Oct | 0.4 Offline-safe logging ✅ | Commute connectivity; first commute is Thu 15 Oct | 3 h |
+| Wed 14 Oct | 0.5 Undo for reviews and flashcards ✅ | One mis-swipe resets a review plan with no way back | 45 min |
+| Wed 14 Oct | 0.6 Morning-brief heartbeat ✅ | A failed cron is currently silent | 30 min |
 | Sun 18 Oct | 1.1 Adaptive DSA ordering (pattern strength) | Week 2 is "weakest patterns first"; diagnostic ends 21 Oct | 1.5 h |
 | Sun 25 Oct | 1.2 Interview pipeline tracker | Applications start Sun 1 Nov | 1.5 h |
 | Sun 1 Nov | 1.3 Off-day and interview-day modes + estimate recalibration | Interviews and sick days start to appear; projections need real times | 1.5 h |
@@ -35,6 +35,10 @@ If a Sunday item doesn't fit in its block, it slips to the next free Sunday. **I
 ---
 
 ## Tier 0: Make it unbreakable (Tue 13 – Wed 14 Oct)
+
+> **Status (12 Oct):** 0.2–0.6 are built and tested (unit tests, plus an end-to-end run against a local Postgres: offline clear → sync, duplicate replay, flashcard undo, backup download → restore into an empty database with identical data). 0.1 is a settings change only you can make.
+>
+> **Deploy order:** this adds two nullable columns (`Attempt.clientId`, `Setting.lastBriefOn` / `lastBriefError`). Snapshot production (Neon branch), run `npx prisma db push` against production, **then** deploy. The old code keeps working on the new schema; the new code fails on the old one.
 
 ### 0.1 Separate database for preview and local dev
 **Why:** Vercel Preview deployments and `npm run dev` use whatever `DATABASE_URL` they're given. If that's the production database, every test click becomes a real attempt, review or skip.

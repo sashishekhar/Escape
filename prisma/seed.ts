@@ -3,26 +3,28 @@ import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaClient } from "../generated/prisma/client";
 import { toDbDate } from "../lib/dates";
 import { PROGRAM_START } from "../lib/program";
-import { buildSeedItems } from "./seed-items";
+import { buildSeedItems, newItemOrders, seedUpdate } from "./seed-items";
 
 const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL! }) });
 
 async function main() {
   const seeds = buildSeedItems();
   const ids = new Map<string, string>();
+  const existing = await prisma.item.findMany({ select: { key: true, track: true, order: true } });
+  const orders = newItemOrders(seeds, existing);
 
   // Parents come before their follow-ups in each list, so afterKey always resolves.
-  // Re-running is safe: seeds carry no progress fields, so status/completedOn are kept.
+  // Re-running is safe: existing items only get content updates (seedUpdate), never order/priority/progress.
   for (const { afterKey, ...data } of seeds) {
     const afterId = afterKey ? ids.get(afterKey) ?? null : null;
-    const { key, ...content } = data;
+    const order = orders.get(data.key) ?? data.order;
     const row = await prisma.item.upsert({
-      where: { key },
-      create: { ...data, afterId },
-      update: { ...content, afterId },
+      where: { key: data.key },
+      create: { ...data, order, afterId },
+      update: { ...seedUpdate(data), afterId },
       select: { id: true },
     });
-    ids.set(key, row.id);
+    ids.set(data.key, row.id);
   }
 
   await prisma.setting.upsert({

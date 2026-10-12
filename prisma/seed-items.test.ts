@@ -4,7 +4,7 @@ import { PROGRAM_START, PROGRAM_WEEKS } from "../lib/program";
 import { buildToday, type QueueItem, type QueueReview } from "../lib/queue";
 import { nextReview, planReviews, isReviewSuccess } from "../lib/review";
 import type { Result, Track } from "../lib/types";
-import { buildSeedItems } from "./seed-items";
+import { buildSeedItems, newItemOrders, seedUpdate } from "./seed-items";
 
 const seeds = buildSeedItems();
 
@@ -26,6 +26,36 @@ describe("seed data", () => {
     const diagnostics = dsa.filter((s) => s.diagnostic);
     expect(dsa.slice(0, diagnostics.length).every((s) => s.diagnostic)).toBe(true);
     expect(new Set(diagnostics.map((s) => s.pattern)).size).toBe(diagnostics.length);
+  });
+});
+
+describe("re-seeding", () => {
+  const dsa = seeds.find((s) => s.track === "DSA")!;
+
+  it("never overwrites backlog order, bonus/core or progress", () => {
+    const update = seedUpdate(dsa);
+    for (const field of ["order", "priority", "status", "completedOn", "key", "track"]) {
+      expect(update, field).not.toHaveProperty(field);
+    }
+    expect(update.title).toBe(dsa.title);
+  });
+
+  it("keeps file order on an empty database", () => {
+    const orders = newItemOrders(seeds, []);
+    expect(orders.size).toBe(seeds.length);
+    expect(orders.get(dsa.key)).toBe(dsa.order);
+  });
+
+  it("appends new items after the last existing one in their track", () => {
+    const [a, b, c] = seeds.filter((s) => s.track === "DSA");
+    const existing = [
+      { key: b.key, track: "DSA", order: -50 },
+      { key: c.key, track: "DSA", order: 900 },
+    ];
+    const orders = newItemOrders([a, b, c], existing);
+    expect(orders.get(a.key)).toBe(910);
+    expect(orders.has(b.key)).toBe(false);
+    expect(orders.has(c.key)).toBe(false);
   });
 });
 

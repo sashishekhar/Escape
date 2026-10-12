@@ -20,6 +20,7 @@ const view: TodayView = {
   phase: "REACTIVATE",
   dayType: "WEEKDAY",
   lowEnergy: false,
+  briefWarning: null,
   commute: [{ key: "watch", title: "Watch & learn", budget: 180, cards: [card("consistent-hashing", 45)] }],
   desk: [
     {
