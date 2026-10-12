@@ -51,7 +51,9 @@ export function renderMorningEmail(args: {
   });
   const modeNote = view.dayMode === "NORMAL" ? "" : ` · ${DAY_MODE_LABEL[view.dayMode]} day`;
   const header =
-    (view.day >= 1
+    (view.phase === "KEEP_WARM"
+      ? `${PHASE_LABEL[view.phase]}: the 8 weeks are done, staying sharp for interviews`
+      : view.day >= 1
       ? `Week ${view.week} · Day ${view.day}/${PROGRAM_WEEKS * 7} · ${PHASE_LABEL[view.phase]}`
       : `Starts in ${1 - view.day} day${view.day === 0 ? "" : "s"}`) + modeNote;
   const total = minutes(view.commute) + minutes(view.desk);
