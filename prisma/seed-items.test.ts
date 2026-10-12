@@ -8,7 +8,7 @@ import { PROGRAM_START, PROGRAM_WEEKS } from "../lib/program";
 import { buildToday, type QueueItem, type QueueReview } from "../lib/queue";
 import { nextReview, planReviews, isReviewSuccess } from "../lib/review";
 import type { Result, Track } from "../lib/types";
-import { buildSeedItems, isSeedKey, newItemOrders, seedUpdate, staleSeedKeys } from "./seed-items";
+import { buildSeedItems, isSeedKey, videoMinutes, newItemOrders, seedUpdate, staleSeedKeys } from "./seed-items";
 
 const seeds = buildSeedItems();
 const slugify = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -54,6 +54,27 @@ describe("SEED_SYNC", () => {
     const stale = staleSeedKeys(seeds, [seeds[0].key, "dsa:hand-of-straights", "hld:old-topic:recall", "custom:abc", "app:xyz"]);
     expect(stale).toEqual(["dsa:hand-of-straights", "hld:old-topic:recall"]);
     expect(isSeedKey("custom:abc")).toBe(false);
+  });
+});
+
+describe("video time", () => {
+  it("is 1.5x the real length, rounded up to the minute", () => {
+    expect(videoMinutes(650)).toBe(17);
+    expect(videoMinutes(60)).toBe(2);
+  });
+
+  it("pins every video row to a specific video with its real length, and fits a commute", () => {
+    for (const f of ["hld", "lld", "webdev"]) {
+      const rows = JSON.parse(readFileSync(`seed/${f}.json`, "utf8")) as { title: string; query?: string; video?: string; playlist?: string; seconds?: number }[];
+      for (const r of rows.filter((r) => r.query || r.video || r.playlist)) {
+        expect(r.video, `${f}: ${r.title}`).toMatch(/^[\w-]{11}$/);
+        expect(r.seconds, `${f}: ${r.title}`).toBeGreaterThan(120);
+      }
+    }
+    for (const s of seeds.filter((s) => /youtube\.com/.test(s.url ?? ""))) {
+      expect(s.url, s.key).toMatch(/watch\?v=/);
+      expect(s.estMinutes, s.key).toBeLessThanOrEqual(180);
+    }
   });
 });
 

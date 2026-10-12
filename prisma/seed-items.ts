@@ -216,6 +216,7 @@ function webdevItems(): Seed[] {
       priority: "CORE" | "STRETCH";
       /** Cheat sheet slug read the day after this video */
       cheatsheet?: string;
+      by?: string;
       /** Walkthrough guide (slug without the part number) to read before this task */
       guide?: string;
     }
@@ -262,7 +263,7 @@ function webdevItems(): Seed[] {
       mode: r.mode,
       estMinutes: watchMinutes(r, r.estMinutes ?? (r.kind === "MOCK_WATCH" ? 45 : 40)),
       priority: r.priority,
-      hint: r.note ?? null,
+      hint: [r.by && `Video: ${r.by}.`, r.note].filter(Boolean).join(" ") || null,
     });
     const sheet = r.cheatsheet ? CHEATSHEETS.find((g) => g.slug === r.cheatsheet) : undefined;
     if (sheet) {
