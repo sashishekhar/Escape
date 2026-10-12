@@ -1,5 +1,5 @@
 import { addDays, type ISODate } from "./dates";
-import { CHEATSHEET_KIND, EXERCISE_KIND, READ_KIND, STUDY_KIND, type Mode, type Result, type Track } from "./types";
+import { CHEATSHEET_KIND, EXERCISE_KIND, READ_KIND, REVISE_KIND, STUDY_KIND, type Mode, type Result, type Track } from "./types";
 
 export interface ReviewPlan {
   mode: Mode;
@@ -19,6 +19,14 @@ export function planReviews(input: {
   estMinutes: number;
 }): ReviewPlan | null {
   const { track, kind, result, confidence, estMinutes } = input;
+
+  // A DSA revision block: recall the templates and when to use them on the phone, through the program
+  if (track === "DSA" && kind === REVISE_KIND) {
+    const gaps = result !== "CLEAN" || confidence <= 2 ? [3, 10, 25] : [7, 21, 45];
+    return { mode: "COMMUTE", gaps, estMinutes: FLASHCARD_MINUTES };
+  }
+  // A revision video: the desk revision block that follows is what gets reviewed
+  if (track === "DSA" && kind === "WATCH") return null;
 
   // A worked solution read on the commute: recall the idea later, on the phone
   if (track === "DSA" && kind === STUDY_KIND) {

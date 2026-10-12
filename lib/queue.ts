@@ -13,8 +13,8 @@ import {
   type Phase,
 } from "./program";
 import type { DayMode } from "./day-mode";
-import { rankDsa } from "./strength";
-import type { ItemStatus, Mode, Track } from "./types";
+import { patternKey, rankDsa } from "./strength";
+import { REVISE_KIND, type ItemStatus, type Mode, type Track } from "./types";
 
 export interface QueueItem {
   id: string;
@@ -160,8 +160,11 @@ export function buildToday(args: {
     const list = items.filter((i) => filter(i) && !used.has(i.id));
     return [...sorted(list.filter(doneToday)), ...rank(list.filter(available))];
   };
-  // DSA: weakest patterns first (pinned problems and diagnostics still lead)
-  const dsaCandidates = () => candidates(deskOf("DSA"), (xs) => rankDsa(xs, dsaStrength));
+  // DSA: weakest patterns first (pinned problems, revisions and diagnostics still lead). A pattern's problems
+  // wait until its revision block is done (or skipped): you relearn the pattern before solving it.
+  const unrevised = new Set(items.filter((i) => i.kind === REVISE_KIND && i.status === "TODO").map((i) => patternKey(i.pattern)));
+  const dsaCandidates = () =>
+    candidates((i) => deskOf("DSA")(i) && (i.kind === REVISE_KIND || !unrevised.has(patternKey(i.pattern))), (xs) => rankDsa(xs, dsaStrength));
 
   const reviewCandidates = (filter: (r: QueueReview) => boolean) => {
     const list = reviews.filter((r) => filter(r) && !used.has(r.id));
@@ -282,12 +285,15 @@ export function buildToday(args: {
       )
     )
   );
-  // Keep warm: no new lectures, the commute is for flashcards only
-  const watching = keepWarm ? [] : fill(commuteBudget - flashMinutes, watchable);
-  const spare = keepWarm ? 0 : commuteBudget - flashMinutes - sum(watching);
+  // Keep warm: no new lectures, the commute is for flashcards only.
+  // A long video (real length × 1.5 can pass 2 hours) may be taken even when flashcards leave less room;
+  // then the last flashcards wait a day so the commute never runs over.
+  const watching = keepWarm ? [] : fill(commuteBudget - flashMinutes, watchable, [], 0, commuteBudget);
+  while (flashcards.length && sum(flashcards) + sum(watching) > commuteBudget) used.delete(flashcards.pop()!.id);
+  const spare = keepWarm ? 0 : commuteBudget - sum(flashcards) - sum(watching);
   const commute = dropEmpty([
     section("flashcards", "Review flashcards", Math.min(FLASHCARD_CAP, commuteBudget), flashcards),
-    section("watch", "Watch & learn", commuteBudget - flashMinutes, watching),
+    section("watch", "Watch & learn", commuteBudget - sum(flashcards), watching),
     ...(spare >= 20 ? [section("free", "Free listening", spare, [], FREE_LISTENING)] : []),
   ]);
 
