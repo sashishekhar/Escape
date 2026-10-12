@@ -1,10 +1,11 @@
 /**
  * Restores a backup from Stats → Download backup (or the Sunday email) into an EMPTY database.
  *
- *   1. Neon console → Branches → create a branch, copy its connection string.
- *   2. DATABASE_URL="<branch url>" npx prisma db push
- *   3. DATABASE_URL="<branch url>" npx tsx scripts/restore.ts escape-backup-2026-10-18.json
- *   4. Check the app against that branch, then point production at it (or keep it as a known-good copy).
+ * Emergency use only, e.g. if the production database is lost:
+ *   1. Create an empty Postgres database (a new Neon project works) and copy its connection string.
+ *   2. DATABASE_URL="<new url>" npx prisma db push
+ *   3. DATABASE_URL="<new url>" npx tsx scripts/restore.ts escape-backup-2026-10-18.json
+ *   4. Check the app against it, then set it as DATABASE_URL in Vercel.
  *
  * Refuses to run if the target already has items or attempts, so it can't clobber live data.
  */

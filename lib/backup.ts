@@ -56,7 +56,7 @@ type TxDb = Pick<Prisma.TransactionClient, "item" | "attempt" | "review" | "sett
  */
 export async function restoreBackup(db: TxDb, backup: Backup): Promise<Record<string, number>> {
   const [items, attempts] = await Promise.all([db.item.count(), db.attempt.count()]);
-  if (items || attempts) throw new Error(`Target database isn't empty (${items} items, ${attempts} attempts). Restore into a fresh Neon branch.`);
+  if (items || attempts) throw new Error(`Target database isn't empty (${items} items, ${attempts} attempts). Restore into an empty database.`);
 
   const links = backup.items.filter((i) => i.afterId).map((i) => ({ id: i.id as string, afterId: i.afterId as string }));
   await db.item.createMany({ data: backup.items.map((i) => ({ ...i, afterId: null })) as Prisma.ItemCreateManyInput[] });

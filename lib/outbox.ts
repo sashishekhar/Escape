@@ -3,8 +3,9 @@ import type { Result } from "./types";
 
 /**
  * Offline outbox for logs (roadmap-v1 §0.4). A log that can't reach the server (no signal on the
- * commute) is kept on the device and replayed later. Each entry carries a `clientId`, so a replay
- * whose earlier send actually got through is a no-op on the server.
+ * commute) is kept on the device and replayed later. Replays can't double-log: the server only
+ * accepts one log per TODO item or PENDING review, so a resend of a log that already got through
+ * is refused and dropped here. `clientId` is a device-local id for the queue entry only.
  *
  * This file is framework-free: storage is passed in, so the logic is unit-tested without a browser.
  */
@@ -76,7 +77,7 @@ export type ReplayOutcome = "sent" | "drop" | "keep";
 
 /**
  * - Network failure (thrown) or an expired session: keep it and stop; a later try can succeed.
- * - Any other refusal ("already logged" from another device, item deleted): retrying can't help, drop it.
+ * - Any other refusal ("already logged" by an earlier send or another device, item deleted): retrying can't help, drop it.
  */
 export function replayOutcome(res: { success: boolean; code?: string } | "network-error"): ReplayOutcome {
   if (res === "network-error") return "keep";
