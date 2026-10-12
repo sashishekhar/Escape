@@ -1,7 +1,9 @@
 import { addDays, fromDbDate, toDbDate, todayIST, type ISODate } from "./dates";
 import { APPLICATION_KIND, applicationCounts, sortApplications, toStage, type Application } from "./pipeline";
 import { prisma } from "./prisma";
+import { CALIBRATION_DAYS, calibrated, calibrationFactors } from "./calibration";
 import { restDays } from "./day-mode";
+import { isMockNote } from "./mock";
 import { PROGRAM_START, PROGRAM_WEEKS } from "./program";
 import { projectTrack, type Projection } from "./projection";
 import { patternKey, patternStrength } from "./strength";
@@ -34,6 +36,26 @@ export async function getPipeline(today: ISODate) {
   const [applications, setting] = await Promise.all([getApplications(), prisma.setting.findUnique({ where: { id: 1 } })]);
   const startDate = setting ? fromDbDate(setting.startDate) : PROGRAM_START;
   return { applications: sortApplications(applications), counts: applicationCounts(applications, today, startDate) };
+}
+
+// ---------- Estimate calibration ----------
+
+/** Actual vs estimated time per track + kind over the last two weeks (lib/calibration.ts). Mocks don't count. */
+export async function getCalibration(today: ISODate): Promise<Map<string, number>> {
+  const attempts = await prisma.attempt.findMany({
+    where: {
+      reviewId: null,
+      doneOn: { gte: toDbDate(addDays(today, -CALIBRATION_DAYS)), lt: toDbDate(today) },
+      item: { kind: { not: APPLICATION_KIND } },
+    },
+    select: { minutes: true, doneOn: true, note: true, item: { select: { track: true, kind: true, estMinutes: true } } },
+  });
+  return calibrationFactors(
+    attempts
+      .filter((a) => !isMockNote(a.note))
+      .map((a) => ({ track: a.item.track, kind: a.item.kind, estMinutes: a.item.estMinutes, minutes: a.minutes, doneOn: fromDbDate(a.doneOn) })),
+    today
+  );
 }
 
 // ---------- DSA strength ----------
@@ -224,17 +246,19 @@ export interface PatternStat {
 
 export async function getProgress(today: ISODate) {
   // Includes today's solves; Today's list picks them up from tomorrow
-  const [items, attempts, reviewsDone, strength, setting] = await Promise.all([
+  const [items, attempts, reviewsDone, strength, setting, calibration] = await Promise.all([
     prisma.item.findMany({
       where: { kind: { not: APPLICATION_KIND } },
-      select: { id: true, track: true, pattern: true, priority: true, status: true, estMinutes: true, order: true },
+      select: { id: true, track: true, kind: true, pattern: true, priority: true, status: true, estMinutes: true, order: true },
       orderBy: { order: "desc" },
     }),
     prisma.attempt.findMany({ select: { itemId: true, reviewId: true, result: true, minutes: true, doneOn: true, createdAt: true } }),
     prisma.review.count({ where: { status: "DONE" } }),
     getDsaStrength(addDays(today, 1)),
     prisma.setting.findUnique({ where: { id: 1 } }),
+    getCalibration(today),
   ]);
+  const est = (i: { track: string; kind: string; estMinutes: number }) => calibrated(i.estMinutes, i.track, i.kind, calibration);
   const endDate = addDays(setting ? fromDbDate(setting.startDate) : PROGRAM_START, PROGRAM_WEEKS * 7 - 1);
   const rest = restDays(setting?.lowEnergyDates ?? []);
   const trackOf = new Map(items.map((i) => [i.id, i.track]));
@@ -259,9 +283,9 @@ export async function getProgress(today: ISODate) {
       projection: projectTrack({
         today,
         endDate,
-        remainingMinutes: core.filter((i) => i.status === "TODO").reduce((n, i) => n + i.estMinutes, 0),
+        remainingMinutes: core.filter((i) => i.status === "TODO").reduce((n, i) => n + est(i), 0),
         minutesByDay,
-        stretchMinutes: stretch.map((i) => i.estMinutes),
+        stretchMinutes: stretch.map(est),
         restDays: rest,
       }),
     };
@@ -292,6 +316,7 @@ export async function getProgress(today: ISODate) {
 
   return {
     endDate,
+    calibration: [...calibration].map(([key, factor]) => ({ key, factor })),
     tracks,
     patterns,
     totals: {

@@ -27,7 +27,7 @@ const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en
 async function ProgressView() {
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
-  const { tracks, patterns, totals } = await getProgress(todayIST());
+  const { tracks, patterns, totals, calibration } = await getProgress(todayIST());
 
   return (
     <div className="space-y-10">
@@ -49,6 +49,17 @@ async function ProgressView() {
 
       <section className="space-y-3">
         <PixelTitle as="h2">▸ Tracks</PixelTitle>
+        {calibration.length > 0 && (
+          <p className="text-sm text-dim">
+            Estimates matched to your last 2 weeks:{" "}
+            {calibration
+              .map(({ key, factor }) => {
+                const [track, kind] = key.split(":");
+                return `${TRACK_LABEL[track as keyof typeof TRACK_LABEL] ?? track} ${kind.toLowerCase()} ×${factor}`;
+              })
+              .join(" · ")}
+          </p>
+        )}
         {tracks.map((t) => (
           <TrackRow key={t.track} t={t} />
         ))}
