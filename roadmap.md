@@ -1,6 +1,6 @@
 # Roadmap
 
-Two parts: **build the app (3 days)**, then **use it (8 weeks)**.
+Two parts: **build the app (3 days)**, then **use it (8 weeks)**. The V1 plan (reliability, then just-in-time features built in Sunday WebDev blocks) is in [`roadmap-v1.md`](roadmap-v1.md).
 
 ---
 
