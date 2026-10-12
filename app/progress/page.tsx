@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { ListSkeleton, MissingDb, PageShell } from "@/components/page-shell";
 import { CutButton } from "@/components/progress/cut-button";
+import { NewCycleButton } from "@/components/progress/new-cycle-button";
 import { DownloadIcon } from "lucide-react";
 import { HudLabel, PX_BTN, PixelBar, PixelTitle } from "@/components/retro";
 import { buttonVariants } from "@/components/ui/button";
@@ -27,7 +28,8 @@ const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en
 async function ProgressView() {
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
-  const { tracks, patterns, totals, calibration } = await getProgress(todayIST());
+  const today = todayIST();
+  const { tracks, patterns, totals, calibration, endDate } = await getProgress(today);
 
   return (
     <div className="space-y-10">
@@ -66,6 +68,17 @@ async function ProgressView() {
       </section>
 
       <PatternTable patterns={patterns} />
+
+      {today > endDate && (
+        <section className="space-y-2">
+          <PixelTitle as="h2">▸ Bonus stage</PixelTitle>
+          <p className="text-sm text-dim">
+            The 8 weeks ended {fmtDate(endDate)}. Quests now runs the keep-warm plan: due reviews, two DSA problems
+            (weakest first), 30 min of system design and your pipeline. Want the full plan again?
+          </p>
+          <NewCycleButton />
+        </section>
+      )}
 
       <section className="space-y-2">
         <PixelTitle as="h2">▸ Save file</PixelTitle>

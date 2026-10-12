@@ -100,6 +100,36 @@ describe("buildToday: day modes", () => {
   });
 });
 
+describe("buildToday: keep warm after the 8 weeks", () => {
+  const AFTER = "2026-12-14"; // Monday, day 61
+  const SUNDAY_AFTER = "2026-12-13";
+  const mixed = () => [
+    ...dsaItems(4),
+    item({ track: "HLD", kind: "WATCH", mode: "COMMUTE", estMinutes: 45 }),
+    item({ track: "LLD", kind: "IMPLEMENT", estMinutes: 30 }),
+    item({ track: "WEBDEV", estMinutes: 20 }),
+  ];
+
+  it("switches to a light plan: two DSA problems, 30 min of design, no new lectures", () => {
+    const t = buildToday({ date: AFTER, startDate: START, items: mixed(), reviews: [review({ mode: "COMMUTE", estMinutes: 3, dueOn: AFTER })] });
+    expect(t.phase).toBe("KEEP_WARM");
+    expect(t.desk.map((s) => s.key)).toEqual(["dsa", "sd"]);
+    expect(ids(t, "dsa")).toHaveLength(2); // 2 × 35 within 75
+    expect(t.commute.map((s) => s.key)).toEqual(["flashcards"]);
+  });
+
+  it("treats Sunday as a normal light day", () => {
+    const t = buildToday({ date: SUNDAY_AFTER, startDate: START, items: mixed(), reviews: [] });
+    expect(t.dayType).toBe("SUNDAY");
+    expect(t.desk.some((s) => s.key === "contest")).toBe(false);
+    expect(t.desk.map((s) => s.key)).toContain("dsa");
+  });
+
+  it("is still the full plan on the last day of week 8", () => {
+    expect(buildToday({ date: "2026-12-09", startDate: START, items: mixed(), reviews: [] }).phase).toBe("PERFORM");
+  });
+});
+
 describe("buildToday: weekday", () => {
   it("gives DSA the whole 3h desk when nothing else is ready", () => {
     const items = dsaItems(6);
