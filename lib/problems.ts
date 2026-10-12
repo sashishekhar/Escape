@@ -1,4 +1,5 @@
 import premium from "../seed/premium.json";
+import jsExercises from "../seed/js-exercises.json";
 import study from "../seed/study.json";
 
 /**
@@ -7,12 +8,17 @@ import study from "../seed/study.json";
  *   constraints and a C++ signature.
  * - Study (seed/study.json): important problems the 8 weeks have no desk time for. Read on the commute
  *   as worked solutions: the statement, then the key idea, steps, complexity, pitfalls and tested C++.
+ * - JS exercises (seed/js-exercises.json): hands-on JavaScript for the weekday WebDev desk slot, with a
+ *   solution behind the toggle and tests that run in the test suite.
  * Items link to `/problems/<slug>`. Statements are paraphrased, with our own examples where they help.
  */
 export interface Writeup {
   slug: string;
-  /** LeetCode problem number, for searching discussions */
-  number: number;
+  /** LeetCode problem number, for searching discussions (none for JS exercises) */
+  number?: number;
+  language?: "cpp" | "js";
+  /** JS exercises: desk minutes */
+  minutes?: number;
   title: string;
   difficulty: "EASY" | "MEDIUM" | "HARD";
   statement: string[];
@@ -27,16 +33,18 @@ export interface Writeup {
   approach?: string[];
   complexity?: string;
   pitfalls?: string[];
-  /** Tested C++ solution */
+  /** Tested solution (C++, or JavaScript for JS exercises) */
   solution?: string;
+  /** JS exercises: assertions run against the solution in prisma/seed-items.test.ts */
+  tests?: string;
 }
 
 export const PREMIUM_WRITEUPS = premium as Writeup[];
 export const STUDY_WRITEUPS = study as Writeup[];
-export const WRITEUPS = [...PREMIUM_WRITEUPS, ...STUDY_WRITEUPS];
+export const JS_WRITEUPS = jsExercises as Writeup[];
+export const WRITEUPS = [...PREMIUM_WRITEUPS, ...STUDY_WRITEUPS, ...JS_WRITEUPS];
 
-/** DSA item kind for a study write-up: read on the commute, not solved at the desk */
-export const STUDY_KIND = "STUDY";
+export { EXERCISE_KIND, STUDY_KIND } from "./types";
 
 export const problemPath = (slug: string) => `/problems/${slug}`;
 

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { addDays, fromDbDate, type ISODate } from "../lib/dates";
-import { PREMIUM_WRITEUPS, STUDY_WRITEUPS, WRITEUPS } from "../lib/problems";
+import assert from "node:assert";
+import { readFileSync } from "node:fs";
+import { CHEATSHEETS, GUIDES, WALKTHROUGHS, walkthroughProject } from "../lib/guides";
+import { JS_WRITEUPS, PREMIUM_WRITEUPS, STUDY_WRITEUPS, WRITEUPS } from "../lib/problems";
 import { PROGRAM_START, PROGRAM_WEEKS } from "../lib/program";
 import { buildToday, type QueueItem, type QueueReview } from "../lib/queue";
 import { nextReview, planReviews, isReviewSuccess } from "../lib/review";
@@ -8,6 +11,7 @@ import type { Result, Track } from "../lib/types";
 import { buildSeedItems, isSeedKey, newItemOrders, seedUpdate, staleSeedKeys } from "./seed-items";
 
 const seeds = buildSeedItems();
+const slugify = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 describe("seed data", () => {
   it("has unique keys", () => {
@@ -74,6 +78,54 @@ describe("Study write-ups", () => {
       const seed = seeds.find((s) => s.key === `dsa:study-${w.slug}`)!;
       expect(seed, w.slug).toMatchObject({ kind: "STUDY", mode: "COMMUTE", url: `/problems/${w.slug}`, priority: "CORE" });
       expect(w.idea && w.approach?.length && w.complexity && w.pitfalls?.length && w.solution && w.pattern, w.slug).toBeTruthy();
+    }
+  });
+});
+
+describe("JS exercises", () => {
+  const AsyncFunction = (async () => {}).constructor as new (...args: string[]) => (...a: unknown[]) => Promise<void>;
+  (globalThis as { sleep?: unknown }).sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it.each(JS_WRITEUPS.map((w) => [w.slug, w] as const))("%s: the solution passes its tests", async (_, w) => {
+    expect(w.solution && w.tests).toBeTruthy();
+    await new AsyncFunction("assert", `${w.solution}\n${w.tests}`)(assert);
+  });
+
+  it("are short weekday desk items that open the in-app write-up", () => {
+    for (const w of JS_WRITEUPS) {
+      const seed = seeds.find((s) => s.key === `webdev:${w.slug}`)!;
+      expect(seed, w.slug).toMatchObject({ track: "WEBDEV", kind: "EXERCISE", mode: "DESK", url: `/problems/${w.slug}` });
+      expect(seed.estMinutes).toBeLessThanOrEqual(30);
+    }
+  });
+});
+
+describe("WebDev guides", () => {
+  const rows = JSON.parse(readFileSync("seed/webdev.json", "utf8")) as { title: string; cheatsheet?: string; guide?: string }[];
+
+  it("have unique slugs and plain-text content", () => {
+    expect(new Set(GUIDES.map((g) => g.slug)).size).toBe(GUIDES.length);
+    for (const g of GUIDES) {
+      expect(g.sections.length, g.slug).toBeGreaterThan(0);
+      // Prose is rendered as plain text, so no Markdown (code blocks may contain anything)
+      const prose = [g.intro, ...g.sections.flatMap((s) => [...(s.paragraphs ?? []), ...(s.bullets ?? []), ...(s.qa ?? []).flatMap((q) => [q.q, ...q.a])])];
+      for (const text of prose) expect(text, g.slug).not.toMatch(/\*\*|```|\]\(http/);
+    }
+  });
+
+  it("follow their concept video the next day, and every cheat sheet is seeded", () => {
+    for (const r of rows.filter((r) => r.cheatsheet)) {
+      const sheet = seeds.find((s) => s.key === `webdev:guide-${r.cheatsheet}`);
+      if (CHEATSHEETS.some((g) => g.slug === r.cheatsheet)) expect(sheet?.afterKey, r.cheatsheet).toBe(`webdev:${slugify(r.title)}`);
+    }
+    for (const g of CHEATSHEETS) expect(seeds.some((s) => s.key === `webdev:guide-${g.slug}`), g.slug).toBe(true);
+  });
+
+  it("chain each project's walkthrough parts, and the rehearsal waits for the last part", () => {
+    for (const r of rows.filter((r) => r.guide)) {
+      const parts = WALKTHROUGHS.filter((g) => walkthroughProject(g.slug) === r.guide).map((g) => `webdev:guide-${g.slug}`);
+      parts.forEach((key, i) => expect(seeds.find((s) => s.key === key)?.afterKey).toBe(i ? parts[i - 1] : undefined));
+      expect(seeds.find((s) => s.key === `webdev:${slugify(r.title)}`)?.afterKey).toBe(parts.at(-1));
     }
   });
 });

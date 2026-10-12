@@ -28,7 +28,7 @@ async function Problem({ params }: { params: PageProps<"/problems/[slug]">["para
     <article className="space-y-6">
       <BackButton />
       <header className="space-y-2">
-        <HudLabel>LeetCode {w.number} · {w.solution ? "Worked solution" : "Premium, written up here"}</HudLabel>
+        <HudLabel>{w.language === "js" ? `JavaScript exercise · ${w.minutes ?? 20} min` : `LeetCode ${w.number} · ${w.solution ? "Worked solution" : "Premium, written up here"}`}</HudLabel>
         <PixelTitle>{w.title}</PixelTitle>
         <div className="flex flex-wrap items-center gap-2">
           <PixelTag className="border-dsa text-dsa">{w.difficulty.toLowerCase()}</PixelTag>
@@ -60,7 +60,7 @@ async function Problem({ params }: { params: PageProps<"/problems/[slug]">["para
       </section>
 
       <section className="space-y-2">
-        <PixelTitle as="h2">▸ Constraints</PixelTitle>
+        <PixelTitle as="h2">▸ {w.language === "js" ? "Requirements" : "Constraints"}</PixelTitle>
         <ul className="list-disc space-y-1 pl-5 text-sm text-dim">
           {w.constraints.map((c) => (
             <li key={c}>{c}</li>
@@ -95,11 +95,11 @@ async function Problem({ params }: { params: PageProps<"/problems/[slug]">["para
                 <li key={a}>{a}</li>
               ))}
             </ol>
-            <p className="text-sm text-dim">{w.complexity}</p>
+            {w.complexity && <p className="text-sm text-dim">{w.complexity}</p>}
           </section>
 
           <section className="space-y-2">
-            <PixelTitle as="h2">▸ C++</PixelTitle>
+            <PixelTitle as="h2">▸ {w.language === "js" ? "JavaScript" : "C++"}</PixelTitle>
             <pre className="pixel-box overflow-x-auto bg-panel p-3 text-[13px] leading-snug">{w.solution}</pre>
           </section>
 
@@ -128,7 +128,9 @@ async function Problem({ params }: { params: PageProps<"/problems/[slug]">["para
       )}
 
       <p className="text-sm text-dim">
-        {w.solution
+        {w.language === "js"
+          ? "Code it in your editor and run the examples before opening the solution. Log it on Today."
+          : w.solution
           ? "Log it on Today with the key insight in one line. A flashcard brings it back in a week."
           : "Solve it in your own editor, test with the examples above, then come back to Today and log it."}
       </p>

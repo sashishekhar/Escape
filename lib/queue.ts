@@ -242,7 +242,8 @@ export function buildToday(args: {
     // Fill the other blocks first; whatever they leave unused goes to DSA
     const lld = fill(scale(120), candidates(deskOf("LLD")), reviewCandidates(deskReviewsOf("LLD")), scale(30));
     const hld = fill(scale(90), candidates(deskOf("HLD")));
-    const webdev = fill(scale(90), candidates(deskOf("WEBDEV")));
+    // Sunday's long block goes to long WebDev tasks first; short exercises fill what's left
+    const webdev = fill(scale(90), candidates(deskOf("WEBDEV"), longFirst), [], 0, scale(180), true);
     const career = fill(scale(60), candidates(deskOf("CAREER")));
     const spare = unused(scale(120), lld) + unused(scale(90), hld) + unused(scale(90), webdev) + unused(scale(60), career);
     const upsolveBudget = scale(60) + spare;
@@ -300,7 +301,9 @@ export function buildToday(args: {
   const deskTotal = scale(b.DSA + b.SD + b.WEBDEV + b.CAREER);
   const sd = fill(sdBudget, sdItems, reviewCandidates(deskReviewsOf("HLD", "LLD")), Math.round(sdBudget / 3));
   let room = deskTotal - mockBudget - sum(sd);
-  const webdev = fill(Math.min(webdevBudget, room), candidates(deskOf("WEBDEV")), [], 0, Math.min(webdevBudget * 2, room - careerBudget));
+  // First-fit: the weekday slot takes a short JS exercise and leaves long WebDev tasks (walkthrough
+  // rehearsals, machine coding, the take-home) to Sunday's 90-minute block
+  const webdev = fill(Math.min(webdevBudget, room), candidates(deskOf("WEBDEV")), [], 0, Math.min(webdevBudget * 2, room - careerBudget), true);
   room -= sum(webdev);
   const career = fill(Math.min(careerBudget, room), candidates(deskOf("CAREER")), [], 0, Math.min(careerBudget * 2, room));
   const dsaBudget = Math.max(0, deskTotal - sum(sd) - sum(webdev) - sum(career) - mockBudget);
@@ -316,6 +319,11 @@ export function buildToday(args: {
   ]);
 
   return { ...base, commute, desk };
+}
+
+/** Items too long for a weekday slot (> 30 min) first, each group in backlog order */
+function longFirst(xs: QueueItem[]): QueueItem[] {
+  return sorted(xs).sort((a, b) => Number(b.estMinutes > 30) - Number(a.estMinutes > 30));
 }
 
 function sorted(xs: QueueItem[]): QueueItem[] {

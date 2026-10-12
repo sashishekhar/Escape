@@ -26,6 +26,14 @@ Important problems with no desk time in the 8 weeks (many were cut from `dsa.jso
 - **Added because recent loops ask them:** a stock broker (Zerodha), e-commerce inventory under concurrency, real-time top-K, an LLM chat service (ChatGPT), geospatial indexing, and interview framing/estimation. LLD adds concurrency, ride matching and inventory.
 - **AI engineering** (`webdev.json`): RAG, agents and evals, because 2026 loops increasingly ask about LLM apps.
 
+## WebDev (`webdev.json`, plus in-app reading), for full-stack roles
+
+- **Project code walkthroughs** (`walkthroughs.json`, 4 parts each for GymLog AI and Vault, `/learn/<slug>`): what the code does and why, file by file and flow by flow, with real bugs and tradeoffs found in the code and first-person interview answers. Written from the repositories themselves. The parts unlock one a day on the commute; the Sunday "Project walkthrough" rehearsal waits for the last part.
+- **Cheat sheets** (`cheatsheets.json`, `/learn/<slug>`): must-know facts, the most-asked interview questions with answers hidden until tapped, code to know, traps. Each follows its concept video the next day (`cheatsheet` field in `webdev.json`); ones without a video stand alone. Flashcards bring each back at 7, 21 and 45 days (3, 10, 25 if it didn't click), so they stay fresh into interview season.
+- **JS exercises** (`js-exercises.json`, 24, `/problems/js-<slug>`): 15–30 minute hands-on problems for the weekday WebDev desk slot (debounce, throttle, Promise.all, bind, deep clone, EventEmitter, retry with backoff, concurrency limit, LRU, Express-style middleware, token bucket, a basic Promise, race-free typeahead…). Each has a solution behind a toggle; every solution runs against its tests in `prisma/seed-items.test.ts`.
+- The weekday WebDev slot takes the next exercise that fits (long tasks used to block it, so its time went unused); Sunday's 90-minute block takes long tasks first and fills the rest with exercises.
+- Content rule: prose is plain text (no Markdown); code blocks can hold anything.
+
 ## Applying a new syllabus
 
 - `npx prisma db seed` is safe at any time. Existing items only get content updates (titles, links, hints); new items are appended; your order, bonus/core choices and progress are kept.

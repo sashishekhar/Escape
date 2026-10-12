@@ -1,0 +1,929 @@
+[
+  {
+    "slug": "js-debounce",
+    "title": "Implement debounce",
+    "difficulty": "EASY",
+    "pattern": "Timers & closures",
+    "language": "js",
+    "minutes": 20,
+    "statement": [
+      "Write debounce(fn, wait). It returns a function that, when called repeatedly, only runs fn once the calls have stopped for wait milliseconds, with the latest arguments.",
+      "Keep the caller's this, and add a cancel() method that drops a pending call."
+    ],
+    "examples": [
+      {
+        "input": "d = debounce(save, 300); d('a'); d('b'); d('c')",
+        "output": "save('c') once, 300 ms after the last call"
+      },
+      {
+        "input": "d('x'); d.cancel()",
+        "output": "save is never called"
+      }
+    ],
+    "constraints": [
+      "Use only setTimeout/clearTimeout",
+      "fn receives the arguments of the last call"
+    ],
+    "idea": "A closure holds one timer. Every call clears it and starts a new one, so fn only runs when the calls go quiet.",
+    "approach": [
+      "Keep `timer` in the closure.",
+      "On each call: clearTimeout(timer), then setTimeout(() => fn.apply(this, args), wait).",
+      "Use a regular function for the returned wrapper so `this` is the caller's; the arrow inside the timeout keeps it.",
+      "cancel() clears the timer."
+    ],
+    "pitfalls": [
+      "Using an arrow function for the returned wrapper loses the caller's this.",
+      "Interviewers often follow up with a leading-edge option (run on the first call, then ignore until quiet).",
+      "Real use: search-as-you-type, window resize, autosave."
+    ],
+    "solution": "function debounce(fn, wait) {\n  let timer = null;\n  function debounced(...args) {\n    clearTimeout(timer); // every call restarts the countdown\n    timer = setTimeout(() => {\n      timer = null;\n      fn.apply(this, args); // keep the caller's `this` and the latest arguments\n    }, wait);\n  }\n  debounced.cancel = () => {\n    clearTimeout(timer);\n    timer = null;\n  };\n  return debounced;\n}",
+    "tests": "const calls = [];\nconst d = debounce((x) => calls.push(x), 30);\nd(1); d(2); d(3);\nawait sleep(60);\nassert.deepEqual(calls, [3]);\nd(4); await sleep(10); d(5); await sleep(60);\nassert.deepEqual(calls, [3, 5]);\nd(6); d.cancel(); await sleep(50);\nassert.deepEqual(calls, [3, 5]);\nconst obj = { n: 7, f: debounce(function () { calls.push(this.n); }, 10) };\nobj.f(); await sleep(30);\nassert.deepEqual(calls, [3, 5, 7]);",
+    "followUp": [
+      "Add a { leading: true } option.",
+      "Add flush() that runs the pending call immediately."
+    ]
+  },
+  {
+    "slug": "js-throttle",
+    "title": "Implement throttle",
+    "difficulty": "MEDIUM",
+    "pattern": "Timers & closures",
+    "language": "js",
+    "minutes": 25,
+    "statement": [
+      "Write throttle(fn, wait). The returned function runs fn at most once every wait milliseconds: immediately on the first call (leading edge), and once more at the end of the window if it was called again meanwhile (trailing edge), with the latest arguments."
+    ],
+    "examples": [
+      {
+        "input": "t = throttle(log, 50); t(1); t(2); t(3)",
+        "output": "log(1) now, log(3) about 50 ms later",
+        "note": "t(2) is replaced by the later t(3)."
+      }
+    ],
+    "constraints": [
+      "At most one call per wait window",
+      "The trailing call uses the most recent arguments"
+    ],
+    "idea": "Remember when fn last ran. If the window has passed, run now; otherwise schedule a single trailing run for when it ends.",
+    "approach": [
+      "Track last (timestamp of the last run) and one pending timer.",
+      "remaining = wait − (now − last). If remaining ≤ 0, run immediately.",
+      "Else, if no timer is scheduled, schedule run() after remaining ms.",
+      "Always store the latest args/this so the trailing run uses them."
+    ],
+    "pitfalls": [
+      "Debounce vs throttle is the classic follow-up: debounce waits for silence, throttle guarantees a steady rate (scroll handlers, analytics).",
+      "Without the trailing call, the last scroll position can be lost.",
+      "requestAnimationFrame is the browser-native throttle for visual updates."
+    ],
+    "solution": "function throttle(fn, wait) {\n  let last = 0;          // when fn last ran\n  let timer = null;      // pending trailing call\n  let pendingArgs = null;\n  let pendingThis = null;\n  function run() {\n    last = Date.now();\n    timer = null;\n    fn.apply(pendingThis, pendingArgs);\n    pendingArgs = pendingThis = null;\n  }\n  return function throttled(...args) {\n    pendingArgs = args; // the trailing call uses the latest arguments\n    pendingThis = this;\n    const remaining = wait - (Date.now() - last);\n    if (remaining <= 0) {\n      clearTimeout(timer);\n      run(); // leading edge: run now\n    } else if (!timer) {\n      timer = setTimeout(run, remaining); // trailing edge: run once the window ends\n    }\n  };\n}",
+    "tests": "const calls = [];\nconst t = throttle((x) => calls.push(x), 50);\nt(1); t(2); t(3);\nassert.deepEqual(calls, [1]);\nawait sleep(80);\nassert.deepEqual(calls, [1, 3]);\nawait sleep(80);\nt(4);\nassert.deepEqual(calls, [1, 3, 4]);\nawait sleep(80);\nassert.deepEqual(calls, [1, 3, 4]);"
+  },
+  {
+    "slug": "js-once-memoize",
+    "title": "Implement once and memoize",
+    "difficulty": "EASY",
+    "pattern": "Closures",
+    "language": "js",
+    "minutes": 20,
+    "statement": [
+      "Write once(fn): the returned function calls fn the first time only, and returns that first result on every later call.",
+      "Write memoize(fn, keyOf?): cache results by arguments so repeated calls with the same arguments don't recompute. keyOf builds the cache key (default: JSON of the arguments)."
+    ],
+    "examples": [
+      {
+        "input": "init = once(connect); init(); init()",
+        "output": "connect runs once; both calls return the same result"
+      },
+      {
+        "input": "fib = memoize(k => k < 2 ? k : fib(k-1) + fib(k-2)); fib(80)",
+        "output": "23416728348467685, instantly"
+      }
+    ],
+    "constraints": [
+      "Cache undefined results too",
+      "Keep the caller's this"
+    ],
+    "idea": "Both are closures over private state: a flag and a saved result for once, a Map for memoize.",
+    "approach": [
+      "once: done flag + result; set the flag before calling fn.",
+      "memoize: key = keyOf(...args); return cache.get(key) if cache.has(key), else compute, store, return."
+    ],
+    "pitfalls": [
+      "Check cache.has(key), not if (cache.get(key)): falsy results (0, '', undefined) would be recomputed.",
+      "JSON.stringify keys break for functions, objects with the same shape but different identity, and key order; that's why keyOf is configurable.",
+      "An unbounded cache leaks memory: mention an LRU or a WeakMap for object keys.",
+      "React's useMemo and memo are memoization with a cache of size one."
+    ],
+    "solution": "function once(fn) {\n  let done = false;\n  let result;\n  return function (...args) {\n    if (!done) {\n      done = true;\n      result = fn.apply(this, args);\n    }\n    return result;\n  };\n}\n\nfunction memoize(fn, keyOf = (...args) => JSON.stringify(args)) {\n  const cache = new Map();\n  return function (...args) {\n    const key = keyOf(...args);\n    if (cache.has(key)) return cache.get(key); // has(), not get(): undefined results are cached too\n    const value = fn.apply(this, args);\n    cache.set(key, value);\n    return value;\n  };\n}",
+    "tests": "let n = 0;\nconst init = once(() => ++n);\nassert.equal(init(), 1); assert.equal(init(), 1); assert.equal(n, 1);\nlet calls = 0;\nconst slowSquare = memoize((x) => { calls++; return x * x; });\nassert.equal(slowSquare(4), 16); assert.equal(slowSquare(4), 16); assert.equal(calls, 1);\nassert.equal(slowSquare(5), 25); assert.equal(calls, 2);\nlet u = 0;\nconst nothing = memoize(() => { u++; return undefined; });\nnothing(); nothing();\nassert.equal(u, 1);\nconst fib = memoize((k) => (k < 2 ? k : fib(k - 1) + fib(k - 2)));\nassert.equal(fib(80), 23416728348467685);"
+  },
+  {
+    "slug": "js-curry",
+    "title": "Implement curry (and sum(1)(2)(3)())",
+    "difficulty": "MEDIUM",
+    "pattern": "Closures",
+    "language": "js",
+    "minutes": 20,
+    "statement": [
+      "Write curry(fn). The curried function accepts fn's arguments in any number of calls: add(1)(2)(3), add(1, 2)(3) and add(1)(2, 3) all give the same result once fn.length arguments are collected.",
+      "Also write the popular variant sum(1)(2)(3)() that adds any number of calls and returns the total when called with no argument."
+    ],
+    "examples": [
+      {
+        "input": "add = curry((a, b, c) => a + b + c); add(1)(2)(3)",
+        "output": "6"
+      },
+      {
+        "input": "sum(1)(2)(3)()",
+        "output": "6"
+      }
+    ],
+    "constraints": [
+      "Use fn.length for the number of arguments needed",
+      "Partial applications must be reusable"
+    ],
+    "idea": "Collect arguments in a closure. Once there are at least fn.length, call fn; otherwise return a function that collects more.",
+    "approach": [
+      "curried(...args): if args.length >= fn.length → fn.apply(this, args).",
+      "Else return (...more) => curried(...args, ...more).",
+      "sum(a) returns a function of b: no b → return a, else → sum(a + b)."
+    ],
+    "pitfalls": [
+      "fn.length ignores default and rest parameters, so curry can't know when to stop for those.",
+      "Don't mutate a shared args array, or add1(2) and add1(10) interfere.",
+      "Follow-up: placeholders (lodash curry with _)."
+    ],
+    "solution": "function curry(fn) {\n  return function curried(...args) {\n    if (args.length >= fn.length) return fn.apply(this, args); // enough arguments: call it\n    return (...more) => curried.apply(this, [...args, ...more]); // otherwise collect more\n  };\n}\n\n// Variant often asked: sum(1)(2)(3)() with any number of calls, ending with an empty call\nfunction sum(a) {\n  return function next(b) {\n    return b === undefined ? a : sum(a + b);\n  };\n}",
+    "tests": "const add3 = curry((a, b, c) => a + b + c);\nassert.equal(add3(1)(2)(3), 6);\nassert.equal(add3(1, 2)(3), 6);\nassert.equal(add3(1)(2, 3), 6);\nassert.equal(add3(1, 2, 3), 6);\nconst add1 = add3(1);\nassert.equal(add1(2)(3), 6); assert.equal(add1(10)(20), 31); // partials are reusable\nassert.equal(sum(1)(2)(3)(), 6);\nassert.equal(sum(5)(), 5);"
+  },
+  {
+    "slug": "js-compose-pipe",
+    "title": "Implement compose and pipe (sync and async)",
+    "difficulty": "EASY",
+    "pattern": "Functional",
+    "language": "js",
+    "minutes": 15,
+    "statement": [
+      "Write pipe(...fns), which runs functions left to right (pipe(f, g)(x) = g(f(x))), and compose(...fns), which runs them right to left (compose(f, g)(x) = f(g(x))).",
+      "Then write pipeAsync, where any step may return a promise."
+    ],
+    "examples": [
+      {
+        "input": "pipe(inc, double)(3)",
+        "output": "8"
+      },
+      {
+        "input": "compose(inc, double)(3)",
+        "output": "7"
+      },
+      {
+        "input": "await pipeAsync(fetchUser, getName)(id)",
+        "output": "the user's name"
+      }
+    ],
+    "constraints": [
+      "With no functions, return the input unchanged"
+    ],
+    "idea": "It's a reduce: the accumulator is the value flowing through the functions.",
+    "approach": [
+      "pipe: fns.reduce((v, fn) => fn(v), input).",
+      "compose: the same with reduceRight.",
+      "pipeAsync: start from Promise.resolve(input) and chain .then(fn)."
+    ],
+    "pitfalls": [
+      "Middleware chains and Redux enhancers are built on compose.",
+      "Sync pipe with an async step passes a promise into the next function: that's why pipeAsync exists."
+    ],
+    "solution": "const pipe = (...fns) => (input) => fns.reduce((value, fn) => fn(value), input); // left to right\nconst compose = (...fns) => (input) => fns.reduceRight((value, fn) => fn(value), input); // right to left\n\n// Async version: each step may return a promise\nconst pipeAsync = (...fns) => (input) => fns.reduce((p, fn) => p.then(fn), Promise.resolve(input));",
+    "tests": "const inc = (x) => x + 1, dbl = (x) => x * 2;\nassert.equal(pipe(inc, dbl)(3), 8);\nassert.equal(compose(inc, dbl)(3), 7);\nassert.equal(pipe()(5), 5);\nconst slowInc = (x) => new Promise((r) => setTimeout(() => r(x + 1), 5));\nassert.equal(await pipeAsync(slowInc, dbl, slowInc)(1), 5);"
+  },
+  {
+    "slug": "js-bind-call-apply",
+    "title": "Polyfill call, apply and bind",
+    "difficulty": "MEDIUM",
+    "pattern": "this & prototypes",
+    "language": "js",
+    "minutes": 30,
+    "statement": [
+      "Implement Function.prototype.myCall(thisArg, ...args), myApply(thisArg, argsArray) and myBind(thisArg, ...partial) without using the built-in call/apply/bind.",
+      "myBind must support partial arguments and must still work with new (then thisArg is ignored and instanceof works)."
+    ],
+    "examples": [
+      {
+        "input": "greet.myCall({ name: 'Asha' }, 'Hi', '!')",
+        "output": "'Hi, Asha!'"
+      },
+      {
+        "input": "hi = greet.myBind(me, 'Hello'); hi('.')",
+        "output": "'Hello, Asha.'"
+      },
+      {
+        "input": "P = Point.myBind(null, 1); new P(2)",
+        "output": "Point { x: 1, y: 2 }"
+      }
+    ],
+    "constraints": [
+      "Don't leave extra properties on thisArg",
+      "null/undefined thisArg means the global object (non-strict behaviour)"
+    ],
+    "idea": "A function called as a method gets that object as this. So temporarily attach the function to thisArg under a unique Symbol key, call it, and delete it.",
+    "approach": [
+      "myCall: box thisArg with Object(), store this under a Symbol, call ctx[key](...args), delete in finally.",
+      "myApply: myCall with the array spread.",
+      "myBind: return a function that merges bound and new arguments; if new.target is set, construct fn instead.",
+      "Link prototypes so instances of the bound function are instanceof the original."
+    ],
+    "pitfalls": [
+      "Using a string key like ctx.fn can overwrite a real property: use a Symbol.",
+      "Forgetting the new case is the most common miss.",
+      "Arrow functions ignore call/apply/bind for this: be ready to explain why (lexical this)."
+    ],
+    "solution": "Function.prototype.myCall = function (thisArg, ...args) {\n  const ctx = thisArg == null ? globalThis : Object(thisArg); // primitives get boxed\n  const key = Symbol(\"fn\"); // a unique key can't clash with the object's own properties\n  ctx[key] = this;          // calling it as a method sets `this` to ctx\n  try {\n    return ctx[key](...args);\n  } finally {\n    delete ctx[key];\n  }\n};\n\nFunction.prototype.myApply = function (thisArg, args = []) {\n  return this.myCall(thisArg, ...args);\n};\n\nFunction.prototype.myBind = function (thisArg, ...bound) {\n  const fn = this;\n  function bound_(...args) {\n    // Called with `new`: ignore thisArg, like the real bind\n    if (new.target) return new fn(...bound, ...args);\n    return fn.myCall(thisArg, ...bound, ...args);\n  }\n  if (fn.prototype) bound_.prototype = Object.create(fn.prototype);\n  return bound_;\n};",
+    "tests": "function greet(greeting, mark) { return `${greeting}, ${this.name}${mark}`; }\nconst me = { name: \"Asha\" };\nassert.equal(greet.myCall(me, \"Hi\", \"!\"), \"Hi, Asha!\");\nassert.equal(greet.myApply(me, [\"Yo\", \"?\"]), \"Yo, Asha?\");\nconst hi = greet.myBind(me, \"Hello\");\nassert.equal(hi(\".\"), \"Hello, Asha.\");\nassert.deepEqual(Object.keys(me), [\"name\"]);\nfunction Point(x, y) { this.x = x; this.y = y; }\nconst P = Point.myBind(null, 1);\nconst p = new P(2);\nassert.equal(p.x, 1); assert.equal(p.y, 2); assert.ok(p instanceof Point);\nassert.equal(function () { return typeof this; }.myCall(5), \"object\");"
+  },
+  {
+    "slug": "js-array-polyfills",
+    "title": "Polyfill map, filter and reduce",
+    "difficulty": "EASY",
+    "pattern": "Arrays",
+    "language": "js",
+    "minutes": 20,
+    "statement": [
+      "Implement Array.prototype.myMap, myFilter and myReduce to behave like the built-ins: callbacks get (element, index, array), map and filter take an optional thisArg, and holes in sparse arrays are skipped."
+    ],
+    "examples": [
+      {
+        "input": "[1, 2, 3].myMap((x, i) => x * 10 + i)",
+        "output": "[10, 21, 32]"
+      },
+      {
+        "input": "[1, 2, 3].myReduce((a, b) => a + b)",
+        "output": "6"
+      },
+      {
+        "input": "[].myReduce((a, b) => a + b)",
+        "output": "TypeError",
+        "note": "No elements and no initial value."
+      }
+    ],
+    "constraints": [
+      "Don't use the built-in versions",
+      "reduce with an explicit initial value of undefined must use it"
+    ],
+    "idea": "Loop over indexes, skip the ones that aren't present (i in this), and call the callback with the right this and arguments. reduce takes its first value from the initial value, or from the first present element.",
+    "approach": [
+      "map: out = new Array(length); set out[i] only for present indexes.",
+      "filter: push elements whose callback returns truthy.",
+      "reduce: detect whether an initial value was passed with a rest parameter (...initial), not by checking undefined.",
+      "Throw TypeError on an empty array with no initial value."
+    ],
+    "pitfalls": [
+      "Checking initial === undefined is wrong: reduce(fn, undefined) is a valid call.",
+      "Use a regular function so this is the array.",
+      "Common follow-up: implement them without modifying the prototype (as plain functions)."
+    ],
+    "solution": "Array.prototype.myMap = function (callback, thisArg) {\n  const out = new Array(this.length);\n  for (let i = 0; i < this.length; i++) {\n    if (i in this) out[i] = callback.call(thisArg, this[i], i, this); // skip holes, like the real map\n  }\n  return out;\n};\n\nArray.prototype.myFilter = function (callback, thisArg) {\n  const out = [];\n  for (let i = 0; i < this.length; i++) {\n    if (i in this && callback.call(thisArg, this[i], i, this)) out.push(this[i]);\n  }\n  return out;\n};\n\nArray.prototype.myReduce = function (callback, ...initial) {\n  let i = 0;\n  let acc;\n  if (initial.length) {\n    acc = initial[0]; // an explicit initial value, even if it's undefined\n  } else {\n    while (i < this.length && !(i in this)) i++;\n    if (i >= this.length) throw new TypeError(\"Reduce of empty array with no initial value\");\n    acc = this[i++];\n  }\n  for (; i < this.length; i++) {\n    if (i in this) acc = callback(acc, this[i], i, this);\n  }\n  return acc;\n};",
+    "tests": "assert.deepEqual([1, 2, 3].myMap((x, i) => x * 10 + i), [10, 21, 32]);\nassert.deepEqual([1, 2, 3, 4].myFilter((x) => x % 2 === 0), [2, 4]);\nassert.equal([1, 2, 3].myReduce((a, b) => a + b), 6);\nassert.equal([1, 2, 3].myReduce((a, b) => a + b, 10), 16);\nassert.equal([].myReduce((a, b) => a + b, 0), 0);\nassert.throws(() => [].myReduce((a, b) => a + b), TypeError);\nassert.equal([, 5].myReduce((a, b) => a + b), 5);\nconst holes = [1, , 3].myMap((x) => x * 2);\nassert.equal(1 in holes, false); assert.equal(holes[2], 6);\nassert.deepEqual([3].myMap(function () { return this.k; }, { k: 9 }), [9]);"
+  },
+  {
+    "slug": "js-flatten",
+    "title": "Flatten a nested array (with depth)",
+    "difficulty": "EASY",
+    "pattern": "Arrays",
+    "language": "js",
+    "minutes": 15,
+    "statement": [
+      "Write flatten(arr, depth = Infinity), which flattens nested arrays up to depth levels like Array.prototype.flat.",
+      "Then write an iterative flattenDeep that can't overflow the call stack on very deep nesting."
+    ],
+    "examples": [
+      {
+        "input": "flatten([1, [2, [3, [4]]], 5])",
+        "output": "[1, 2, 3, 4, 5]"
+      },
+      {
+        "input": "flatten([1, [2, [3, [4]]]], 1)",
+        "output": "[1, 2, [3, [4]]]"
+      }
+    ],
+    "constraints": [
+      "Don't use Array.prototype.flat"
+    ],
+    "idea": "Recursion with a depth counter; or an explicit stack when nesting can be very deep.",
+    "approach": [
+      "Recursive: for each item, if it's an array and depth > 0, push the flattened item (depth − 1), else push it.",
+      "Iterative: pop from a stack; arrays get spread back on the stack, values go to the output; reverse once at the end."
+    ],
+    "pitfalls": [
+      "Spreading a huge array into push(...) can hit argument limits; fine for interviews, but know it.",
+      "The same recursion pattern flattens nested objects to 'a.b.c' keys: a frequent follow-up."
+    ],
+    "solution": "function flatten(arr, depth = Infinity) {\n  const out = [];\n  for (const item of arr) {\n    if (Array.isArray(item) && depth > 0) out.push(...flatten(item, depth - 1));\n    else out.push(item);\n  }\n  return out;\n}\n\n// Iterative version (no recursion limit): a stack of remaining items\nfunction flattenDeep(arr) {\n  const stack = [...arr];\n  const out = [];\n  while (stack.length) {\n    const item = stack.pop();\n    if (Array.isArray(item)) stack.push(...item);\n    else out.push(item);\n  }\n  return out.reverse(); // popped from the end, so reverse once at the end\n}",
+    "tests": "assert.deepEqual(flatten([1, [2, [3, [4]]], 5]), [1, 2, 3, 4, 5]);\nassert.deepEqual(flatten([1, [2, [3, [4]]]], 1), [1, 2, [3, [4]]]);\nassert.deepEqual(flatten([[], [[]]]), []);\nassert.deepEqual(flattenDeep([1, [2, [3, [4]]], 5]), [1, 2, 3, 4, 5]);\nlet deep = [0]; for (let i = 1; i < 20000; i++) deep = [deep, i];\nassert.equal(flattenDeep(deep).length, 20000);"
+  },
+  {
+    "slug": "js-deep-clone",
+    "title": "Implement deepClone (with cycles)",
+    "difficulty": "MEDIUM",
+    "pattern": "Objects",
+    "language": "js",
+    "minutes": 30,
+    "statement": [
+      "Write deepClone(value) that copies objects and arrays at every level, so changing the copy never affects the original.",
+      "Handle Date, RegExp, Map and Set, keep the prototype of class instances, copy symbol keys, and handle circular references and shared references (two properties pointing to the same object stay that way)."
+    ],
+    "examples": [
+      {
+        "input": "c = deepClone(obj); c.b.c.push(9)",
+        "output": "obj is unchanged"
+      },
+      {
+        "input": "obj.self = obj; deepClone(obj).self",
+        "output": "the copy itself, not the original"
+      }
+    ],
+    "constraints": [
+      "Primitives and functions are returned as they are"
+    ],
+    "idea": "Recurse, but remember every object you've already copied in a Map (original → copy). Register the copy before recursing, so a cycle finds it instead of looping forever.",
+    "approach": [
+      "Return primitives as they are; return the stored copy if the object was seen.",
+      "Special-case Date, RegExp, Map and Set.",
+      "Create the copy with the same prototype, store it in the map, then copy each own key (Reflect.ownKeys includes symbols)."
+    ],
+    "pitfalls": [
+      "JSON.parse(JSON.stringify(x)) drops undefined, functions and symbols, turns Dates into strings and throws on cycles: say this before writing the real one.",
+      "structuredClone(x) is the built-in answer in modern browsers and Node 17+ (but it drops prototypes and can't clone functions).",
+      "Shallow copies ({...obj}, Object.assign) share nested objects: a classic React state bug."
+    ],
+    "solution": "function deepClone(value, seen = new Map()) {\n  if (value === null || typeof value !== \"object\") return value; // primitives and functions as is\n  if (seen.has(value)) return seen.get(value); // cycles and shared references\n  if (value instanceof Date) return new Date(value.getTime());\n  if (value instanceof RegExp) return new RegExp(value.source, value.flags);\n  if (value instanceof Map) {\n    const copy = new Map();\n    seen.set(value, copy);\n    value.forEach((v, k) => copy.set(deepClone(k, seen), deepClone(v, seen)));\n    return copy;\n  }\n  if (value instanceof Set) {\n    const copy = new Set();\n    seen.set(value, copy);\n    value.forEach((v) => copy.add(deepClone(v, seen)));\n    return copy;\n  }\n  const copy = Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value));\n  seen.set(value, copy); // register before recursing, or a cycle loops forever\n  for (const key of Reflect.ownKeys(value)) copy[key] = deepClone(value[key], seen); // includes symbol keys\n  return copy;\n}",
+    "tests": "const src = { a: 1, b: { c: [1, 2, { d: 3 }] }, when: new Date(0), tags: new Set([1]), m: new Map([[\"k\", { v: 1 }]]) };\nsrc.self = src;\nconst c = deepClone(src);\nassert.notEqual(c, src); assert.notEqual(c.b, src.b); assert.notEqual(c.b.c[2], src.b.c[2]);\nassert.deepEqual(c.b, src.b);\nassert.equal(c.self, c);\nassert.ok(c.when instanceof Date); assert.equal(c.when.getTime(), 0); assert.notEqual(c.when, src.when);\nassert.ok(c.tags.has(1)); assert.notEqual(c.m.get(\"k\"), src.m.get(\"k\")); assert.equal(c.m.get(\"k\").v, 1);\nconst shared = { x: 1 }; const two = deepClone({ p: shared, q: shared });\nassert.equal(two.p, two.q);\nclass Pt { constructor() { this.x = 1; } norm() { return this.x; } }\nassert.equal(deepClone(new Pt()).norm(), 1);"
+  },
+  {
+    "slug": "js-deep-equal",
+    "title": "Implement deepEqual",
+    "difficulty": "EASY",
+    "pattern": "Objects",
+    "language": "js",
+    "minutes": 15,
+    "statement": [
+      "Write deepEqual(a, b) that returns true when two values are structurally equal: same primitives, or objects/arrays with the same keys and deeply equal values. NaN equals NaN; [] is not equal to {}; Dates compare by time."
+    ],
+    "examples": [
+      {
+        "input": "deepEqual({ a: [1, { b: 2 }] }, { a: [1, { b: 2 }] })",
+        "output": "true"
+      },
+      {
+        "input": "deepEqual({ a: 1 }, { a: 1, b: undefined })",
+        "output": "false"
+      }
+    ],
+    "constraints": [
+      "No cycles in the input"
+    ],
+    "idea": "Compare primitives with Object.is; for objects, require the same prototype and the same own keys, then recurse into each value.",
+    "approach": [
+      "Object.is(a, b) → true (handles NaN).",
+      "If either isn't an object (or is null) → false.",
+      "Different prototypes → false; Dates compare getTime().",
+      "Same number of keys, every key present in b and deeply equal."
+    ],
+    "pitfalls": [
+      "=== says NaN !== NaN and +0 === −0; Object.is gets both right.",
+      "Checking only a's keys misses extra keys in b: compare lengths too.",
+      "This is what tests (expect(...).toEqual) and React memo comparators rely on."
+    ],
+    "solution": "function deepEqual(a, b) {\n  if (Object.is(a, b)) return true; // same value (NaN equals NaN here)\n  if (typeof a !== \"object\" || typeof b !== \"object\" || a === null || b === null) return false;\n  if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false; // [] vs {}, Date vs object\n  if (a instanceof Date) return a.getTime() === b.getTime();\n  const keysA = Object.keys(a);\n  const keysB = Object.keys(b);\n  if (keysA.length !== keysB.length) return false;\n  return keysA.every((key) => Object.prototype.hasOwnProperty.call(b, key) && deepEqual(a[key], b[key]));\n}",
+    "tests": "assert.ok(deepEqual({ a: [1, { b: 2 }] }, { a: [1, { b: 2 }] }));\nassert.ok(!deepEqual({ a: 1 }, { a: 1, b: undefined }));\nassert.ok(!deepEqual([1, 2], { 0: 1, 1: 2 }));\nassert.ok(deepEqual(NaN, NaN));\nassert.ok(!deepEqual(null, {}));\nassert.ok(deepEqual(new Date(5), new Date(5)));\nassert.ok(!deepEqual(new Date(5), new Date(6)));\nassert.ok(!deepEqual({ a: 1 }, { b: 1 }));\nassert.ok(deepEqual([], []));"
+  },
+  {
+    "slug": "js-get-set-path",
+    "title": "Implement get and set by path (lodash style)",
+    "difficulty": "EASY",
+    "pattern": "Objects",
+    "language": "js",
+    "minutes": 20,
+    "statement": [
+      "Write get(obj, path, defaultValue), where path is a string like 'a.b[0].c' or an array of keys. Return defaultValue if any step is missing or the result is undefined.",
+      "Write set(obj, path, value) that creates missing objects along the way, or arrays when the next key is a number."
+    ],
+    "examples": [
+      {
+        "input": "get({ a: { b: [{ c: 3 }] } }, 'a.b[0].c')",
+        "output": "3"
+      },
+      {
+        "input": "get(obj, 'a.x.y', 'dflt')",
+        "output": "'dflt'"
+      },
+      {
+        "input": "set({}, 'a.b[0].c', 1)",
+        "output": "{ a: { b: [{ c: 1 }] } }"
+      }
+    ],
+    "constraints": [
+      "Falsy values like 0 and null are real values, not missing"
+    ],
+    "idea": "Normalise the path into a list of keys, then walk it one key at a time.",
+    "approach": [
+      "toPath: turn [0] into .0, split on dots, drop empty parts.",
+      "get: stop with the default as soon as the current value is null/undefined.",
+      "set: walk to the parent, creating {} or [] as needed, then assign the last key."
+    ],
+    "pitfalls": [
+      "Returning the default for 0 or '' is a common bug: only undefined means missing.",
+      "Optional chaining (a?.b?.[0]?.c ?? dflt) is the built-in answer when the path is fixed in code.",
+      "Watch out for __proto__ keys in set (prototype pollution) if the path comes from users."
+    ],
+    "solution": "const toPath = (path) => (Array.isArray(path) ? path : path.replace(/\\[(\\w+)\\]/g, \".$1\").split(\".\").filter(Boolean));\n\nfunction get(obj, path, defaultValue) {\n  let current = obj;\n  for (const key of toPath(path)) {\n    if (current == null) return defaultValue; // null or undefined along the way\n    current = current[key];\n  }\n  return current === undefined ? defaultValue : current;\n}\n\nfunction set(obj, path, value) {\n  const keys = toPath(path);\n  let current = obj;\n  keys.forEach((key, i) => {\n    if (i === keys.length - 1) {\n      current[key] = value;\n    } else {\n      if (current[key] == null || typeof current[key] !== \"object\") {\n        current[key] = /^\\d+$/.test(keys[i + 1]) ? [] : {}; // a numeric next key creates an array\n      }\n      current = current[key];\n    }\n  });\n  return obj;\n}",
+    "tests": "const o = { a: { b: [{ c: 3 }] }, z: 0, n: null };\nassert.equal(get(o, \"a.b[0].c\"), 3);\nassert.equal(get(o, [\"a\", \"b\", \"0\", \"c\"]), 3);\nassert.equal(get(o, \"a.x.y\", \"dflt\"), \"dflt\");\nassert.equal(get(o, \"z\", 5), 0);\nassert.equal(get(o, \"n\", 5), null);\nassert.equal(get(o, \"n.q\", 5), 5);\nconst t = {};\nset(t, \"a.b[0].c\", 1);\nassert.ok(Array.isArray(t.a.b)); assert.equal(t.a.b[0].c, 1);\nset(t, \"a.k\", 2); assert.equal(t.a.k, 2);"
+  },
+  {
+    "slug": "js-event-emitter",
+    "title": "Implement an EventEmitter",
+    "difficulty": "MEDIUM",
+    "pattern": "Design",
+    "language": "js",
+    "minutes": 25,
+    "statement": [
+      "Build an EventEmitter class with on(event, listener) (returns an unsubscribe function), off(event, listener), once(event, listener) and emit(event, ...args) (returns true if any listener ran)."
+    ],
+    "examples": [
+      {
+        "input": "e.on('msg', log); e.emit('msg', 1)",
+        "output": "log(1), returns true"
+      },
+      {
+        "input": "e.once('msg', log); e.emit('msg'); e.emit('msg')",
+        "output": "log runs once"
+      },
+      {
+        "input": "e.emit('unknown')",
+        "output": "false"
+      }
+    ],
+    "constraints": [
+      "Listeners run in the order they were added",
+      "A listener may unsubscribe itself while emit is running"
+    ],
+    "idea": "A Map from event name to an array of listeners. once wraps the listener in a function that removes itself first.",
+    "approach": [
+      "on: push into the event's array; return () => off(event, listener).",
+      "off: remove the first matching listener (match the wrapper's original too).",
+      "once: wrapper calls off then the listener; remember wrapper.original.",
+      "emit: iterate over a copy of the array."
+    ],
+    "pitfalls": [
+      "Iterating the live array while once-listeners remove themselves skips listeners: copy first.",
+      "off(event, fn) after once(event, fn) should still work: that's why the wrapper keeps original.",
+      "Node's EventEmitter, DOM events and pub/sub in system design all use this shape: mention memory leaks from never-removed listeners."
+    ],
+    "solution": "class EventEmitter {\n  #listeners = new Map(); // event → array of listeners\n\n  on(event, listener) {\n    if (!this.#listeners.has(event)) this.#listeners.set(event, []);\n    this.#listeners.get(event).push(listener);\n    return () => this.off(event, listener); // handy unsubscribe function\n  }\n\n  off(event, listener) {\n    const list = this.#listeners.get(event);\n    if (!list) return;\n    const i = list.findIndex((l) => l === listener || l.original === listener);\n    if (i >= 0) list.splice(i, 1);\n  }\n\n  once(event, listener) {\n    const wrapper = (...args) => {\n      this.off(event, wrapper);\n      listener(...args);\n    };\n    wrapper.original = listener; // so off(event, listener) can remove a once-listener too\n    return this.on(event, wrapper);\n  }\n\n  emit(event, ...args) {\n    const list = this.#listeners.get(event);\n    if (!list || list.length === 0) return false;\n    [...list].forEach((l) => l(...args)); // copy: listeners may remove themselves while we loop\n    return true;\n  }\n}",
+    "tests": "const e = new EventEmitter();\nconst got = [];\nconst unsub = e.on(\"msg\", (x) => got.push([\"a\", x]));\ne.once(\"msg\", (x) => got.push([\"once\", x]));\ne.on(\"msg\", (x) => got.push([\"b\", x]));\nassert.equal(e.emit(\"msg\", 1), true);\nassert.deepEqual(got, [[\"a\", 1], [\"once\", 1], [\"b\", 1]]);\nunsub();\ne.emit(\"msg\", 2);\nassert.deepEqual(got.slice(3), [[\"b\", 2]]);\nassert.equal(e.emit(\"nothing\"), false);\nconst l = () => got.push(\"x\");\ne.once(\"o\", l); e.off(\"o\", l);\nassert.equal(e.emit(\"o\"), false);"
+  },
+  {
+    "slug": "js-promisify",
+    "title": "Implement promisify, sleep and withTimeout",
+    "difficulty": "EASY",
+    "pattern": "Promises",
+    "language": "js",
+    "minutes": 20,
+    "statement": [
+      "Write promisify(fn) that turns a callback-style function (last argument is callback(err, result)) into one that returns a promise.",
+      "Write sleep(ms), and withTimeout(promise, ms) that rejects with 'Timed out' if the promise takes longer than ms."
+    ],
+    "examples": [
+      {
+        "input": "read = promisify(fs.readFile); await read('a.txt', 'utf8')",
+        "output": "the file contents"
+      },
+      {
+        "input": "await withTimeout(fetch(url), 5000)",
+        "output": "the response, or an error after 5 s"
+      }
+    ],
+    "constraints": [
+      "withTimeout must not leave its timer running after the promise settles"
+    ],
+    "idea": "Wrap the callback API in new Promise: the callback decides resolve or reject. A timeout is a race between the real promise and one that rejects later.",
+    "approach": [
+      "promisify: return (...args) => new Promise((res, rej) => fn(...args, (err, val) => err ? rej(err) : res(val))).",
+      "sleep: new Promise(r => setTimeout(r, ms)).",
+      "withTimeout: Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer))."
+    ],
+    "pitfalls": [
+      "withTimeout doesn't cancel the underlying work; for fetch, pass an AbortController signal (or AbortSignal.timeout(ms)) to actually stop it.",
+      "Node ships util.promisify and fs/promises; know they exist."
+    ],
+    "solution": "// Turns a Node-style function (last argument is callback(err, result)) into one that returns a promise\nfunction promisify(fn) {\n  return function (...args) {\n    return new Promise((resolve, reject) => {\n      fn.call(this, ...args, (err, result) => {\n        if (err) reject(err);\n        else resolve(result);\n      });\n    });\n  };\n}\n\nconst sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));\n\nfunction withTimeout(promise, ms, message = \"Timed out\") {\n  let timer;\n  const timeout = new Promise((_, reject) => {\n    timer = setTimeout(() => reject(new Error(message)), ms);\n  });\n  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer)); // don't leave the timer running\n}",
+    "tests": "const readLater = (name, cb) => setTimeout(() => (name === \"bad\" ? cb(new Error(\"nope\")) : cb(null, `<${name}>`)), 5);\nconst read = promisify(readLater);\nassert.equal(await read(\"a\"), \"<a>\");\nawait assert.rejects(read(\"bad\"), /nope/);\nconst t0 = Date.now(); await sleep(20); assert.ok(Date.now() - t0 >= 15);\nassert.equal(await withTimeout(sleep(5).then(() => \"ok\"), 50), \"ok\");\nawait assert.rejects(withTimeout(sleep(100), 10), /Timed out/);"
+  },
+  {
+    "slug": "js-promise-all",
+    "title": "Implement Promise.all",
+    "difficulty": "MEDIUM",
+    "pattern": "Promises",
+    "language": "js",
+    "minutes": 20,
+    "statement": [
+      "Write promiseAll(iterable) that behaves like Promise.all: it resolves with an array of results in the same order as the input once all have resolved, and rejects as soon as any one rejects.",
+      "Inputs may be plain values, not just promises. An empty input resolves to []."
+    ],
+    "examples": [
+      {
+        "input": "promiseAll([later('a', 20ms), later('b', 5ms), 3])",
+        "output": "['a', 'b', 3]",
+        "note": "Order follows the input, not finishing time."
+      },
+      {
+        "input": "promiseAll([ok, failsFast])",
+        "output": "rejects with failsFast's error"
+      }
+    ],
+    "constraints": [
+      "Accept any iterable",
+      "Don't use Promise.all"
+    ],
+    "idea": "Store each result at its index and count how many are left; resolve when the count reaches zero. Pass reject straight through so the first failure wins.",
+    "approach": [
+      "Copy the iterable into an array; resolve [] immediately if it's empty.",
+      "For each item, Promise.resolve(item).then(value => { results[i] = value; if (--remaining === 0) resolve(results) }, reject)."
+    ],
+    "pitfalls": [
+      "Pushing results instead of assigning by index returns them in finishing order: the most common bug.",
+      "Forgetting the empty-array case leaves the promise pending forever.",
+      "The other promises keep running after a rejection; Promise.all doesn't cancel them."
+    ],
+    "solution": "function promiseAll(iterable) {\n  return new Promise((resolve, reject) => {\n    const items = [...iterable];\n    const results = new Array(items.length);\n    let remaining = items.length;\n    if (remaining === 0) return resolve(results); // empty input resolves right away\n    items.forEach((item, i) => {\n      Promise.resolve(item).then((value) => { // plain values count as resolved promises\n        results[i] = value; // by index, so order matches the input, not finish time\n        if (--remaining === 0) resolve(results);\n      }, reject); // the first rejection rejects the whole thing\n    });\n  });\n}",
+    "tests": "const later = (v, ms, fail) => new Promise((res, rej) => setTimeout(() => (fail ? rej(new Error(v)) : res(v)), ms));\nassert.deepEqual(await promiseAll([later(\"a\", 20), later(\"b\", 5), 3]), [\"a\", \"b\", 3]);\nassert.deepEqual(await promiseAll([]), []);\nawait assert.rejects(promiseAll([later(\"a\", 20), later(\"boom\", 5, true)]), /boom/);\nassert.deepEqual(await promiseAll(new Set([1, 2])), [1, 2]);"
+  },
+  {
+    "slug": "js-promise-allsettled-any",
+    "title": "Implement Promise.allSettled, any and race",
+    "difficulty": "MEDIUM",
+    "pattern": "Promises",
+    "language": "js",
+    "minutes": 25,
+    "statement": [
+      "Write promiseAllSettled (resolve with { status, value | reason } for every input), promiseAny (resolve with the first success, reject with an AggregateError if all fail) and promiseRace (settle like the first input that settles)."
+    ],
+    "examples": [
+      {
+        "input": "allSettled([ok('a'), fail('x')])",
+        "output": "[{ status: 'fulfilled', value: 'a' }, { status: 'rejected', reason: Error('x') }]"
+      },
+      {
+        "input": "any([fail, slowOk('b'), slowerOk('c')])",
+        "output": "'b'"
+      },
+      {
+        "input": "race([slow, fast])",
+        "output": "fast's result"
+      }
+    ],
+    "constraints": [
+      "any([]) rejects with an AggregateError"
+    ],
+    "idea": "allSettled turns every rejection into a normal value and reuses Promise.all. any is Promise.all inverted (count failures instead of successes). race just wires every input to the same resolve/reject.",
+    "approach": [
+      "allSettled: map each item to .then(v => ({status:'fulfilled', value: v}), e => ({status:'rejected', reason: e})), then Promise.all.",
+      "any: resolve on the first success; store errors by index and reject with AggregateError when all failed.",
+      "race: for each item, Promise.resolve(item).then(resolve, reject)."
+    ],
+    "pitfalls": [
+      "race([]) stays pending forever: that's the spec.",
+      "Use allSettled for dashboards that should render what loaded; any for 'fastest mirror' requests; race for timeouts."
+    ],
+    "solution": "function promiseAllSettled(items) {\n  return Promise.all(\n    [...items].map((item) =>\n      Promise.resolve(item).then(\n        (value) => ({ status: \"fulfilled\", value }),\n        (reason) => ({ status: \"rejected\", reason }) // a rejection becomes a normal result\n      )\n    )\n  );\n}\n\nfunction promiseAny(iterable) {\n  return new Promise((resolve, reject) => {\n    const items = [...iterable];\n    const errors = new Array(items.length);\n    let remaining = items.length;\n    if (remaining === 0) return reject(new AggregateError([], \"All promises were rejected\"));\n    items.forEach((item, i) => {\n      Promise.resolve(item).then(resolve, (err) => { // the first success wins\n        errors[i] = err;\n        if (--remaining === 0) reject(new AggregateError(errors, \"All promises were rejected\"));\n      });\n    });\n  });\n}\n\nfunction promiseRace(iterable) {\n  return new Promise((resolve, reject) => {\n    for (const item of iterable) Promise.resolve(item).then(resolve, reject); // whoever settles first\n  });\n}",
+    "tests": "const later = (v, ms, fail) => new Promise((res, rej) => setTimeout(() => (fail ? rej(new Error(v)) : res(v)), ms));\nconst s = await promiseAllSettled([later(\"a\", 5), later(\"x\", 1, true)]);\nassert.equal(s[0].status, \"fulfilled\"); assert.equal(s[0].value, \"a\");\nassert.equal(s[1].status, \"rejected\"); assert.equal(s[1].reason.message, \"x\");\nassert.equal(await promiseAny([later(\"x\", 1, true), later(\"b\", 10), later(\"c\", 20)]), \"b\");\nawait assert.rejects(promiseAny([later(\"x\", 1, true), later(\"y\", 2, true)]), (e) => e instanceof AggregateError && e.errors.length === 2);\nawait assert.rejects(promiseAny([]), AggregateError);\nassert.equal(await promiseRace([later(\"slow\", 20), later(\"fast\", 5)]), \"fast\");\nawait assert.rejects(promiseRace([later(\"slow\", 20), later(\"err\", 5, true)]), /err/);"
+  },
+  {
+    "slug": "js-retry-backoff",
+    "title": "Retry with exponential backoff",
+    "difficulty": "MEDIUM",
+    "pattern": "Promises",
+    "language": "js",
+    "minutes": 25,
+    "statement": [
+      "Write retry(task, options) that calls an async task and, if it throws, retries up to retries more times, waiting baseMs · 2^attempt between tries (capped at maxMs, with random jitter).",
+      "shouldRetry(err) decides whether an error is worth retrying (e.g. network errors and 5xx, never 4xx)."
+    ],
+    "examples": [
+      {
+        "input": "retry(() => fetchJson(url), { retries: 3 })",
+        "output": "the data, or the last error after 4 attempts"
+      },
+      {
+        "input": "a 400 response with shouldRetry = e => e.status >= 500",
+        "output": "fails immediately, no retries"
+      }
+    ],
+    "constraints": [
+      "Rethrow the last error when giving up"
+    ],
+    "idea": "A loop with try/catch: return on success, sleep and try again on failure, until attempts run out or the error isn't retryable.",
+    "approach": [
+      "for (attempt = 0; ; attempt++): try { return await task(attempt) } catch (err) { … }.",
+      "Give up (throw) if attempt ≥ retries or !shouldRetry(err).",
+      "Wait min(maxMs, baseMs · 2^attempt), halved plus random jitter."
+    ],
+    "pitfalls": [
+      "Without jitter, thousands of clients retry at the same moment (thundering herd): mention it.",
+      "Only retry idempotent requests (GET, or POST with an idempotency key), or you may charge a card twice.",
+      "Respect Retry-After headers from 429/503 responses."
+    ],
+    "solution": "async function retry(task, { retries = 3, baseMs = 100, maxMs = 2000, shouldRetry = () => true } = {}) {\n  for (let attempt = 0; ; attempt++) {\n    try {\n      return await task(attempt);\n    } catch (err) {\n      if (attempt >= retries || !shouldRetry(err)) throw err; // out of tries, or not worth retrying (e.g. a 400)\n      const backoff = Math.min(maxMs, baseMs * 2 ** attempt); // 100, 200, 400 … capped\n      const jitter = Math.random() * backoff * 0.5;          // spread clients out so they don't retry in sync\n      await new Promise((r) => setTimeout(r, backoff / 2 + jitter));\n    }\n  }\n}\n\n// Typical use: retry a fetch on network errors and 5xx, never on 4xx\nconst fetchJson = (url) =>\n  retry(async () => {\n    const res = await fetch(url);\n    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });\n    return res.json();\n  }, { shouldRetry: (e) => !e.status || e.status >= 500 });",
+    "tests": "let tries = 0;\nassert.equal(await retry(async () => { if (++tries < 3) throw new Error(\"flaky\"); return \"ok\"; }, { baseMs: 2 }), \"ok\");\nassert.equal(tries, 3);\nlet n = 0;\nawait assert.rejects(retry(async () => { n++; throw new Error(\"down\"); }, { retries: 2, baseMs: 1 }), /down/);\nassert.equal(n, 3);\nlet m = 0;\nawait assert.rejects(retry(async () => { m++; throw Object.assign(new Error(\"bad\"), { status: 400 }); }, { baseMs: 1, shouldRetry: (e) => e.status >= 500 }), /bad/);\nassert.equal(m, 1);"
+  },
+  {
+    "slug": "js-promise-pool",
+    "title": "Run async tasks with a concurrency limit",
+    "difficulty": "MEDIUM",
+    "pattern": "Promises",
+    "language": "js",
+    "minutes": 25,
+    "statement": [
+      "Write mapLimit(items, limit, worker) that calls the async worker for every item, with at most limit calls in progress at once, and resolves with the results in input order. Reject on the first failure."
+    ],
+    "examples": [
+      {
+        "input": "mapLimit(urls, 3, fetchJson)",
+        "output": "all responses in order; never more than 3 requests at a time"
+      }
+    ],
+    "constraints": [
+      "Results keep the input order",
+      "Start the next task as soon as one finishes (no waiting for a whole batch)"
+    ],
+    "idea": "Start limit runners. Each runner loops: take the next unclaimed index, await its worker, store the result, repeat. JS is single-threaded between awaits, so next++ is safe.",
+    "approach": [
+      "results = new Array(n); next = 0.",
+      "runner(): while (next < n) { const i = next++; results[i] = await worker(items[i], i) }.",
+      "await Promise.all(limit runners); return results."
+    ],
+    "pitfalls": [
+      "Batching with Promise.all on chunks of 3 wastes time: the slowest task in a batch holds the others back.",
+      "Real use: uploading files, calling a rate-limited API, migrating rows.",
+      "Libraries: p-limit, p-map."
+    ],
+    "solution": "// Runs async tasks with at most `limit` in flight; results keep the input order\nasync function mapLimit(items, limit, worker) {\n  const results = new Array(items.length);\n  let next = 0; // shared cursor: each runner takes the next unclaimed index\n  async function runner() {\n    while (next < items.length) {\n      const i = next++; // safe: JS is single-threaded between awaits\n      results[i] = await worker(items[i], i);\n    }\n  }\n  const runners = Array.from({ length: Math.min(limit, items.length) }, runner);\n  await Promise.all(runners); // rejects on the first failure\n  return results;\n}",
+    "tests": "let active = 0, peak = 0;\nconst work = async (x) => { active++; peak = Math.max(peak, active); await sleep(5 + (x % 3) * 5); active--; return x * 2; };\nassert.deepEqual(await mapLimit([1, 2, 3, 4, 5, 6, 7], 3, work), [2, 4, 6, 8, 10, 12, 14]);\nassert.equal(peak, 3);\nassert.deepEqual(await mapLimit([], 3, work), []);\nawait assert.rejects(mapLimit([1, 2, 3], 2, async (x) => { if (x === 2) throw new Error(\"fail 2\"); return x; }), /fail 2/);"
+  },
+  {
+    "slug": "js-lru-cache",
+    "title": "Implement an LRU cache with a Map",
+    "difficulty": "EASY",
+    "pattern": "Design",
+    "language": "js",
+    "minutes": 20,
+    "statement": [
+      "Build an LRUCache(capacity) with get(key) and set(key, value). When the cache is full, set removes the least recently used entry. Reading a key with get counts as using it."
+    ],
+    "examples": [
+      {
+        "input": "c = new LRUCache(2); c.set('a', 1); c.set('b', 2); c.get('a'); c.set('c', 3); c.get('b')",
+        "output": "undefined",
+        "note": "'b' was the least recently used, so it was evicted."
+      }
+    ],
+    "constraints": [
+      "get and set in O(1)"
+    ],
+    "idea": "A JavaScript Map iterates in insertion order. Deleting and re-inserting a key moves it to the end, so the first key is always the least recently used.",
+    "approach": [
+      "get: if present, delete and set again, then return the value.",
+      "set: delete if present, set, and if size > capacity delete map.keys().next().value."
+    ],
+    "pitfalls": [
+      "In C++ or Java you need a hash map plus a doubly linked list (LeetCode 146); be ready to explain why the Map trick works.",
+      "Uses: memoization, API response caches, image caches."
+    ],
+    "solution": "// A Map remembers insertion order, so the first key is always the least recently used\nclass LRUCache {\n  constructor(capacity) {\n    this.capacity = capacity;\n    this.map = new Map();\n  }\n\n  get(key) {\n    if (!this.map.has(key)) return undefined;\n    const value = this.map.get(key);\n    this.map.delete(key); // re-insert to mark it as most recently used\n    this.map.set(key, value);\n    return value;\n  }\n\n  set(key, value) {\n    if (this.map.has(key)) this.map.delete(key);\n    this.map.set(key, value);\n    if (this.map.size > this.capacity) {\n      this.map.delete(this.map.keys().next().value); // evict the oldest\n    }\n  }\n}",
+    "tests": "const c = new LRUCache(2);\nc.set(\"a\", 1); c.set(\"b\", 2);\nassert.equal(c.get(\"a\"), 1);\nc.set(\"c\", 3);\nassert.equal(c.get(\"b\"), undefined);\nassert.equal(c.get(\"a\"), 1); assert.equal(c.get(\"c\"), 3);\nc.set(\"a\", 10); c.set(\"d\", 4);\nassert.equal(c.get(\"c\"), undefined); assert.equal(c.get(\"a\"), 10);"
+  },
+  {
+    "slug": "js-middleware-pipeline",
+    "title": "Build Express/Koa-style middleware",
+    "difficulty": "MEDIUM",
+    "pattern": "Node.js & backend",
+    "language": "js",
+    "minutes": 30,
+    "statement": [
+      "Build an App class with use(middleware) and handle(ctx). Each middleware is async (ctx, next) => …; calling await next() runs the rest of the chain and then returns to the current middleware (the 'onion' model). A middleware can stop the chain by not calling next.",
+      "Calling next() twice in one middleware should throw."
+    ],
+    "examples": [
+      {
+        "input": "timer → error handler → auth → route",
+        "output": "timer logs before and after; a thrown error becomes status 500; a missing user becomes 401 without reaching the route"
+      }
+    ],
+    "constraints": [
+      "Errors thrown later in the chain must reach earlier middleware's try/catch"
+    ],
+    "idea": "dispatch(i) runs middleware i and gives it next = () => dispatch(i + 1). Because everything is awaited, code after await next() runs on the way back out.",
+    "approach": [
+      "Keep an index of the last middleware called to detect next() being called twice.",
+      "dispatch(i): stop when there's no middleware i; otherwise await middleware(ctx, () => dispatch(i + 1)).",
+      "handle(ctx) calls dispatch(0) and returns ctx."
+    ],
+    "pitfalls": [
+      "In Express 4, errors in async handlers aren't caught unless you pass them to next(err) (Express 5 handles rejected promises).",
+      "Error middleware must be registered before (Koa) or after (Express, 4 arguments) the routes: know the difference.",
+      "This pattern is how auth, logging, rate limiting and CORS are layered in every backend."
+    ],
+    "solution": "// Express/Koa-style middleware: each one gets (ctx, next) and decides whether to call next()\nclass App {\n  #stack = [];\n\n  use(middleware) {\n    this.#stack.push(middleware);\n    return this;\n  }\n\n  async handle(ctx) {\n    let index = -1;\n    const dispatch = async (i) => {\n      if (i <= index) throw new Error(\"next() called twice\");\n      index = i;\n      const middleware = this.#stack[i];\n      if (!middleware) return; // end of the chain\n      await middleware(ctx, () => dispatch(i + 1));\n    };\n    await dispatch(0);\n    return ctx;\n  }\n}",
+    "tests": "const app = new App();\nconst log = [];\napp.use(async (ctx, next) => { log.push(\"timer start\"); await next(); log.push(\"timer end\"); });\napp.use(async (ctx, next) => {\n  try { await next(); } catch (e) { ctx.status = 500; ctx.body = e.message; } // error-handling middleware\n});\napp.use(async (ctx, next) => { if (!ctx.user) { ctx.status = 401; return; } await next(); }); // auth: stops the chain\napp.use(async (ctx) => { if (ctx.path === \"/boom\") throw new Error(\"kaboom\"); ctx.status = 200; ctx.body = \"hi \" + ctx.user; });\nassert.deepEqual(await app.handle({ path: \"/\", user: \"asha\" }), { path: \"/\", user: \"asha\", status: 200, body: \"hi asha\" });\nassert.equal(log.join(\",\"), \"timer start,timer end\");\nassert.equal((await app.handle({ path: \"/\" })).status, 401);\nconst boom = await app.handle({ path: \"/boom\", user: \"x\" });\nassert.equal(boom.status, 500); assert.equal(boom.body, \"kaboom\");\nconst twice = new App().use(async (c, next) => { await next(); await next(); });\nawait assert.rejects(twice.handle({}), /twice/);"
+  },
+  {
+    "slug": "js-rate-limiter",
+    "title": "Implement a token bucket rate limiter",
+    "difficulty": "MEDIUM",
+    "pattern": "Node.js & backend",
+    "language": "js",
+    "minutes": 25,
+    "statement": [
+      "Build a RateLimiter({ capacity, refillPerSec }) with allow(key): each key (a user id or IP) has a bucket of up to capacity tokens that refills at refillPerSec tokens per second. A request is allowed if it can take one token."
+    ],
+    "examples": [
+      {
+        "input": "capacity 3, refill 1/s: four requests at once",
+        "output": "true, true, true, false"
+      },
+      {
+        "input": "one second later",
+        "output": "one more request is allowed"
+      }
+    ],
+    "constraints": [
+      "No timers: refill lazily when a request arrives",
+      "Make the clock injectable for testing"
+    ],
+    "idea": "Store tokens and the last-seen time per key. On each request, add the tokens earned since last time (capped at capacity), then take one if available.",
+    "approach": [
+      "bucket = buckets.get(key) ?? { tokens: capacity, last: now }.",
+      "tokens = min(capacity, tokens + elapsedSec × refillPerSec); last = now.",
+      "If tokens ≥ 1: subtract one and allow; else reject (HTTP 429)."
+    ],
+    "pitfalls": [
+      "In-memory state only works on one server; across instances keep buckets in Redis (an atomic Lua script or INCR with expiry).",
+      "Compare with fixed window (bursty at window edges) and sliding window log (exact but memory-heavy).",
+      "This is also an HLD favourite: Design a Rate Limiter."
+    ],
+    "solution": "// Token bucket per key (user id or IP): allows bursts up to `capacity`, refills `refillPerSec` tokens per second\nclass RateLimiter {\n  constructor({ capacity, refillPerSec, now = () => Date.now() }) {\n    this.capacity = capacity;\n    this.refillPerSec = refillPerSec;\n    this.now = now; // injectable clock makes it testable\n    this.buckets = new Map(); // key → { tokens, last }\n  }\n\n  allow(key) {\n    const t = this.now();\n    const b = this.buckets.get(key) ?? { tokens: this.capacity, last: t };\n    // Refill lazily on each request instead of running a timer per key\n    b.tokens = Math.min(this.capacity, b.tokens + ((t - b.last) / 1000) * this.refillPerSec);\n    b.last = t;\n    const allowed = b.tokens >= 1;\n    if (allowed) b.tokens -= 1;\n    this.buckets.set(key, b);\n    return allowed;\n  }\n}",
+    "tests": "let clock = 0;\nconst rl = new RateLimiter({ capacity: 3, refillPerSec: 1, now: () => clock });\nassert.deepEqual([1, 2, 3, 4].map(() => rl.allow(\"ip1\")), [true, true, true, false]);\nassert.equal(rl.allow(\"ip2\"), true);\nclock = 1000; assert.equal(rl.allow(\"ip1\"), true); assert.equal(rl.allow(\"ip1\"), false);\nclock = 10000; assert.deepEqual([1, 2, 3, 4].map(() => rl.allow(\"ip1\")), [true, true, true, false]);"
+  },
+  {
+    "slug": "js-query-string",
+    "title": "Parse and build query strings",
+    "difficulty": "EASY",
+    "pattern": "Web",
+    "language": "js",
+    "minutes": 15,
+    "statement": [
+      "Write parseQuery(str) that turns '?q=hello+world&tag=a&tag=b&flag' into { q: 'hello world', tag: ['a', 'b'], flag: '' }, decoding %-escapes and '+' as a space.",
+      "Write stringifyQuery(obj) that does the reverse, skipping null/undefined and repeating keys for arrays."
+    ],
+    "examples": [
+      {
+        "input": "parseQuery('name=A%26B%3DC')",
+        "output": "{ name: 'A&B=C' }"
+      },
+      {
+        "input": "stringifyQuery({ q: 'a b&c', tag: ['x', 'y'] })",
+        "output": "'q=a%20b%26c&tag=x&tag=y'"
+      }
+    ],
+    "constraints": [
+      "Split on the first '=' only"
+    ],
+    "idea": "Split on '&', then each pair on its first '=', decode both sides, and turn repeated keys into arrays.",
+    "approach": [
+      "Drop a leading '?' and empty parts.",
+      "decode = decodeURIComponent(s.replace(/\\+/g, ' ')).",
+      "stringify: encodeURIComponent each key and value; arrays become repeated pairs."
+    ],
+    "pitfalls": [
+      "In real code use URLSearchParams (and getAll for repeated keys); the interview wants to see the edge cases you know.",
+      "encodeURI vs encodeURIComponent: the first leaves & and = alone, so it's wrong for values."
+    ],
+    "solution": "function parseQuery(query) {\n  const result = {};\n  for (const part of query.replace(/^\\?/, \"\").split(\"&\")) {\n    if (!part) continue;\n    const eq = part.indexOf(\"=\");\n    const rawKey = eq === -1 ? part : part.slice(0, eq);\n    const rawValue = eq === -1 ? \"\" : part.slice(eq + 1);\n    const decode = (s) => decodeURIComponent(s.replace(/\\+/g, \" \")); // '+' means space in form encoding\n    const key = decode(rawKey);\n    const value = decode(rawValue);\n    if (key in result) result[key] = [].concat(result[key], value); // repeated keys become arrays\n    else result[key] = value;\n  }\n  return result;\n}\n\nfunction stringifyQuery(params) {\n  return Object.entries(params)\n    .filter(([, v]) => v !== undefined && v !== null)\n    .flatMap(([k, v]) => (Array.isArray(v) ? v : [v]).map((x) => `${encodeURIComponent(k)}=${encodeURIComponent(x)}`))\n    .join(\"&\");\n}",
+    "tests": "assert.deepEqual(parseQuery(\"?q=hello+world&tag=a&tag=b&empty=&flag\"), { q: \"hello world\", tag: [\"a\", \"b\"], empty: \"\", flag: \"\" });\nassert.deepEqual(parseQuery(\"name=A%26B%3DC\"), { name: \"A&B=C\" });\nassert.deepEqual(parseQuery(\"\"), {});\nassert.equal(stringifyQuery({ q: \"a b&c\", tag: [\"x\", \"y\"], skip: undefined }), \"q=a%20b%26c&tag=x&tag=y\");\nassert.deepEqual(parseQuery(stringifyQuery({ k: \"1+1=2\" })), { k: \"1+1=2\" });"
+  },
+  {
+    "slug": "js-my-promise",
+    "title": "Implement a basic Promise",
+    "difficulty": "HARD",
+    "pattern": "Promises",
+    "language": "js",
+    "minutes": 30,
+    "statement": [
+      "Build MyPromise with a constructor taking executor(resolve, reject), then(onFulfilled, onRejected), catch, finally and MyPromise.resolve.",
+      "It settles only once; then returns a new promise for chaining; handlers always run asynchronously (as microtasks); returning a promise from a handler makes the chain wait for it; a throw inside a handler rejects the next promise."
+    ],
+    "examples": [
+      {
+        "input": "new MyPromise(r => r(1)).then(console.log); console.log('sync')",
+        "output": "'sync' then 1"
+      },
+      {
+        "input": "p.then(x => x * 10).then(x => new MyPromise(r => r(x + 1)))",
+        "output": "21 when p resolves to 2"
+      }
+    ],
+    "constraints": [
+      "No need for full Promises/A+ compliance"
+    ],
+    "idea": "A small state machine: pending → fulfilled or rejected, once. then() returns a new promise whose fate is decided by running the right handler on this promise's value.",
+    "approach": [
+      "Keep state, value and a list of pending handlers.",
+      "resolve adopts thenables (value.then(resolve, reject)); settle ignores calls after the first.",
+      "then: create a new MyPromise; schedule (queueMicrotask) the matching handler; resolve the new promise with its return value or reject on throw; if the handler is missing, pass the value or error through.",
+      "If still pending, queue the handler for when it settles."
+    ],
+    "pitfalls": [
+      "Running handlers synchronously breaks ordering guarantees: use queueMicrotask.",
+      "Forgetting pass-through: p.then(null, onErr) must forward the value to the next then.",
+      "The event loop question 'what prints first: setTimeout or then?' is answered by this: promise callbacks are microtasks, timers are macrotasks."
+    ],
+    "solution": "class MyPromise {\n  #state = \"pending\";\n  #value;\n  #handlers = [];\n\n  constructor(executor) {\n    const settle = (state, value) => {\n      if (this.#state !== \"pending\") return; // settle once only\n      this.#state = state;\n      this.#value = value;\n      this.#handlers.forEach((h) => h());\n    };\n    const resolve = (value) => {\n      if (value && typeof value.then === \"function\") return value.then(resolve, reject); // adopt a thenable\n      settle(\"fulfilled\", value);\n    };\n    const reject = (reason) => settle(\"rejected\", reason);\n    try {\n      executor(resolve, reject);\n    } catch (err) {\n      reject(err);\n    }\n  }\n\n  then(onFulfilled, onRejected) {\n    return new MyPromise((resolve, reject) => {\n      const run = () =>\n        queueMicrotask(() => { // callbacks always run async, after the current code\n          const handler = this.#state === \"fulfilled\" ? onFulfilled : onRejected;\n          if (typeof handler !== \"function\") {\n            return this.#state === \"fulfilled\" ? resolve(this.#value) : reject(this.#value); // pass through\n          }\n          try {\n            resolve(handler(this.#value)); // the return value feeds the next promise in the chain\n          } catch (err) {\n            reject(err);\n          }\n        });\n      if (this.#state === \"pending\") this.#handlers.push(run);\n      else run();\n    });\n  }\n\n  catch(onRejected) {\n    return this.then(undefined, onRejected);\n  }\n\n  finally(onFinally) {\n    return this.then(\n      (v) => MyPromise.resolve(onFinally()).then(() => v),\n      (e) => MyPromise.resolve(onFinally()).then(() => { throw e; })\n    );\n  }\n\n  static resolve(value) {\n    return value instanceof MyPromise ? value : new MyPromise((r) => r(value));\n  }\n}",
+    "tests": "const order = [];\nnew MyPromise((r) => r(1)).then((v) => order.push(v));\norder.push(\"sync\");\nawait sleep(1);\nassert.deepEqual(order, [\"sync\", 1]);\nconst v = await new MyPromise((r) => setTimeout(() => r(2), 5)).then((x) => x * 10).then((x) => new MyPromise((r) => r(x + 1)));\nassert.equal(v, 21);\nconst caught = await new MyPromise((_, rej) => rej(new Error(\"no\"))).then((x) => x).catch((e) => e.message);\nassert.equal(caught, \"no\");\nconst thrown = await new MyPromise((r) => r(1)).then(() => { throw new Error(\"t\"); }).catch((e) => e.message);\nassert.equal(thrown, \"t\");\nlet fin = false;\nassert.equal(await MyPromise.resolve(5).finally(() => { fin = true; }), 5); assert.ok(fin);\nconst once = await new MyPromise((r, j) => { r(\"first\"); r(\"second\"); j(new Error(\"x\")); });\nassert.equal(once, \"first\");"
+  },
+  {
+    "slug": "js-group-by",
+    "title": "Implement groupBy, chunk and uniqueBy",
+    "difficulty": "EASY",
+    "pattern": "Arrays",
+    "language": "js",
+    "minutes": 15,
+    "statement": [
+      "Write groupBy(items, keyOf) where keyOf is a function or a property name, returning { key: [items…] }. Also chunk(items, size) and uniqueBy(items, keyOf) (keep the first item for each key)."
+    ],
+    "examples": [
+      {
+        "input": "groupBy(transactions, 'type')",
+        "output": "{ income: [...], expense: [...] }"
+      },
+      {
+        "input": "chunk([1, 2, 3, 4, 5], 2)",
+        "output": "[[1, 2], [3, 4], [5]]"
+      }
+    ],
+    "constraints": [
+      "One pass for groupBy and uniqueBy"
+    ],
+    "idea": "Each is a single loop with an accumulator: an object of arrays, a list of slices, or a Set of seen keys.",
+    "approach": [
+      "groupBy: reduce into an object; (groups[key] ??= []).push(item).",
+      "chunk: slice(i, i + size) every size steps.",
+      "uniqueBy: filter with a Set of seen keys."
+    ],
+    "pitfalls": [
+      "Object.groupBy and Map.groupBy are built in since ES2024; mention them, then show the manual version.",
+      "Object keys are always strings: use Map.groupBy if keys are objects or numbers that must stay numbers.",
+      "These come up constantly in dashboard code: grouping transactions by category or month."
+    ],
+    "solution": "function groupBy(items, keyOf) {\n  const getKey = typeof keyOf === \"function\" ? keyOf : (item) => item[keyOf]; // a function or a property name\n  return items.reduce((groups, item) => {\n    const key = getKey(item);\n    (groups[key] ??= []).push(item);\n    return groups;\n  }, {});\n}\n\n// Built in since ES2024: Object.groupBy(items, fn) and Map.groupBy(items, fn)\n\nfunction chunk(items, size) {\n  const out = [];\n  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));\n  return out;\n}\n\nfunction uniqueBy(items, keyOf) {\n  const seen = new Set();\n  return items.filter((item) => {\n    const key = keyOf(item);\n    if (seen.has(key)) return false;\n    seen.add(key);\n    return true;\n  });\n}",
+    "tests": "const txns = [{ id: 1, type: \"income\", amt: 10 }, { id: 2, type: \"expense\", amt: 5 }, { id: 3, type: \"income\", amt: 7 }];\nassert.deepEqual(groupBy(txns, \"type\").income.map((t) => t.id), [1, 3]);\nassert.deepEqual(Object.keys(groupBy([1.2, 1.8, 2.1], Math.floor)), [\"1\", \"2\"]);\nassert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);\nassert.deepEqual(uniqueBy([{ e: \"a\" }, { e: \"b\" }, { e: \"a\" }], (x) => x.e).length, 2);"
+  },
+  {
+    "slug": "js-typeahead-search",
+    "title": "Race-free search-as-you-type",
+    "difficulty": "HARD",
+    "pattern": "Web",
+    "language": "js",
+    "minutes": 30,
+    "statement": [
+      "Write createSearch(fetchResults, { wait, onResults }) returning onInput(query) for a search box. It should debounce typing, cancel the previous in-flight request with AbortController, cache results per query, show [] for an empty query, and never let an older, slower response overwrite a newer one.",
+      "fetchResults(query, signal) returns a promise and rejects with an AbortError when the signal aborts."
+    ],
+    "examples": [
+      {
+        "input": "type 'r', 're' quickly, then 'rea'",
+        "output": "one request for 're' (aborted), one for 'rea'; only rea's results are shown"
+      },
+      {
+        "input": "type 'rea' again",
+        "output": "served from the cache, no request"
+      }
+    ],
+    "constraints": [
+      "Ignore AbortError; rethrow other errors"
+    ],
+    "idea": "Three separate defences: debounce reduces requests, abort cancels the stale one, and the 'is this still the latest query?' check guarantees order even if an abort comes too late.",
+    "approach": [
+      "Keep latest query, one timer, one AbortController and a Map cache.",
+      "onInput: update latest, restart the debounce timer.",
+      "In the timer: empty → onResults([]); cached → show it; else abort the previous controller, fetch with a new signal, cache, and show only if q === latest."
+    ],
+    "pitfalls": [
+      "This is the most common frontend machine-coding question (autocomplete); in React the same logic lives in a useEffect with a cleanup that aborts.",
+      "Cache keys should be normalised (trim, lower-case).",
+      "Mention accessibility (aria-activedescendant, keyboard navigation) and highlighting matches if asked to build the UI."
+    ],
+    "solution": "// Search-as-you-type without races: debounce the input, cancel the previous request,\n// cache results, and ignore any response that isn't for the latest query.\nfunction createSearch(fetchResults, { wait = 300, onResults }) {\n  const cache = new Map();\n  let timer = null;\n  let controller = null;\n  let latest = \"\";\n\n  return function onInput(query) {\n    latest = query.trim();\n    clearTimeout(timer);\n    timer = setTimeout(async () => {\n      const q = latest;\n      if (!q) return onResults([]);\n      if (cache.has(q)) return onResults(cache.get(q));\n      controller?.abort(); // cancel the request that's still in flight\n      controller = new AbortController();\n      try {\n        const results = await fetchResults(q, controller.signal);\n        cache.set(q, results);\n        if (q === latest) onResults(results); // a stale answer never overwrites a newer one\n      } catch (err) {\n        if (err.name !== \"AbortError\") throw err;\n      }\n    }, wait);\n  };\n}",
+    "tests": "const shown = [];\nlet requests = 0;\nconst fakeApi = (q, signal) => new Promise((resolve, reject) => {\n  requests++;\n  const t = setTimeout(() => resolve([`${q}-1`, `${q}-2`]), q === \"re\" ? 40 : 5);\n  signal.addEventListener(\"abort\", () => { clearTimeout(t); reject(Object.assign(new Error(\"aborted\"), { name: \"AbortError\" })); });\n});\nconst search = createSearch(fakeApi, { wait: 10, onResults: (r) => shown.push(r) });\nsearch(\"r\"); search(\"re\"); await sleep(25);   // only \"re\" is sent (debounced)\nsearch(\"rea\"); await sleep(60);               // \"re\" is aborted, \"rea\" wins\nassert.deepEqual(shown, [[\"rea-1\", \"rea-2\"]]);\nassert.equal(requests, 2);\nsearch(\"rea\"); await sleep(20);               // served from the cache\nassert.equal(requests, 2); assert.equal(shown.length, 2);\nsearch(\"  \"); await sleep(20);\nassert.deepEqual(shown.at(-1), []);"
+  }
+]
