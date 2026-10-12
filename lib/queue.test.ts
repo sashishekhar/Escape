@@ -337,6 +337,13 @@ describe("buildToday: commute", () => {
     expect(ids(tue, "watch", "commute")).toEqual([h.id, w.id, l.id, h2.id]); // day 1: HLD starts
   });
 
+  it("fills the commute with core items from every track before any bonus one", () => {
+    const bonus = item({ track: "LLD", kind: "CONCEPT", mode: "COMMUTE", estMinutes: 60, priority: "STRETCH" });
+    const core = [1, 2, 3].map(() => item({ track: "DSA", kind: "WATCH", mode: "COMMUTE", estMinutes: 40 }));
+    const t = buildToday({ date: "2026-10-16", startDate: START, items: [bonus, ...core], reviews: [] }); // LLD's day to start
+    expect(ids(t, "watch", "commute")).toEqual([...core.map((c) => c.id), bonus.id]); // even on LLD's day, its bonus waits for the core
+  });
+
   it("lets a long video hold back only its own track, and go first on its track's day", () => {
     const long = item({ track: "LLD", kind: "WATCH", mode: "COMMUTE", estMinutes: 162 });
     const reads = [1, 2, 3].map(() => item({ track: "DSA", kind: "STUDY", mode: "COMMUTE", estMinutes: 10 }));
