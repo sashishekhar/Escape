@@ -7,6 +7,21 @@ import { PROGRAM_START } from "../lib/program";
 const load = <T>(name: string): T[] => JSON.parse(readFileSync(join(process.cwd(), "seed", `${name}.json`), "utf8"));
 const leetcode = (slug: string) => `https://leetcode.com/problems/${slug}/`;
 const youtube = (query: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+
+/**
+ * Video links: a specific video or playlist when its ID was verified against YouTube when it was added
+ * (titles and channels checked, see seed/*.json `by`), otherwise a YouTube *search* so a link never breaks.
+ */
+interface VideoSource {
+  query: string;
+  video?: string;
+  playlist?: string;
+}
+const watchUrl = ({ query, video, playlist }: VideoSource) =>
+  video ? `https://www.youtube.com/watch?v=${video}` : playlist ? `https://www.youtube.com/playlist?list=${playlist}` : youtube(query);
+
+/** "Gaurav Sen · also: …" line shown on the card, so you know what you're opening. */
+const sourceHint = (by?: string, also?: string) => [by && `Video: ${by}`, also && `Also: ${also}`].filter(Boolean).join(". ") || null;
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export type Seed = Omit<Prisma.ItemUncheckedCreateInput, "afterId"> & { key: string; afterKey?: string };
@@ -35,39 +50,42 @@ function dsaItems(): Seed[] {
 }
 
 function hldItems(): Seed[] {
-  const rows = load<{ title: string; topic: string; query: string; priority: "CORE" | "STRETCH" }>("hld");
+  const rows = load<VideoSource & { title: string; topic: string; priority: "CORE" | "STRETCH"; by?: string; also?: string; read?: string; readTitle?: string }>("hld");
   return rows.flatMap((r, i) => {
     const key = `hld:${slugify(r.title)}`;
+    // Recall compares your one-page design against a written breakdown or a real engineering write-up when there is one
+    const compare = r.read ? ` Then compare with: ${r.readTitle ?? "the linked article"}.` : " Then rewatch only what you missed.";
     return [
-      { key, track: "HLD", kind: "WATCH", title: `Watch: ${r.title}`, url: youtube(r.query), pattern: r.topic, mode: "COMMUTE", estMinutes: 45, priority: r.priority, order: i * 10 },
+      { key, track: "HLD", kind: "WATCH", title: `Watch: ${r.title}`, url: watchUrl(r), pattern: r.topic, mode: "COMMUTE", estMinutes: 45, priority: r.priority, order: i * 10, hint: sourceHint(r.by, r.also) },
       {
         key: `${key}:recall`,
         afterKey: key,
         track: "HLD",
         kind: "RECALL",
         title: `Recall: ${r.title}`,
-        url: youtube(r.query),
+        url: r.read ?? watchUrl(r),
         pattern: r.topic,
         mode: "DESK",
         estMinutes: 30,
         priority: r.priority,
         order: i * 10 + 5,
-        hint: "From memory on one page: requirements → core components → bottleneck → 2 tradeoffs. Then rewatch only what you missed.",
+        hint: `From memory on one page: requirements → core components → bottleneck → 2 tradeoffs.${compare}`,
       },
     ] satisfies Seed[];
   });
 }
 
 function lldItems(): Seed[] {
-  const rows = load<{ title: string; kind: "CONCEPT" | "PROBLEM"; query: string; priority: "CORE" | "STRETCH" }>("lld");
+  const rows = load<VideoSource & { title: string; kind: "CONCEPT" | "PROBLEM"; priority: "CORE" | "STRETCH"; by?: string; note?: string }>("lld");
   return rows.flatMap((r, i): Seed[] => {
     const key = `lld:${slugify(r.title)}`;
-    const base = { track: "LLD" as const, url: youtube(r.query), priority: r.priority, pattern: r.kind === "CONCEPT" ? "Concepts" : "Machine coding" };
+    const base = { track: "LLD" as const, url: watchUrl(r), priority: r.priority, pattern: r.kind === "CONCEPT" ? "Concepts" : "Machine coding" };
+    const watchHint = [sourceHint(r.by), r.note].filter(Boolean).join(" ") || null;
     if (r.kind === "CONCEPT") {
-      return [{ ...base, key, kind: "CONCEPT", title: r.title, mode: "COMMUTE", estMinutes: 40, order: i * 10 }];
+      return [{ ...base, key, kind: "CONCEPT", title: r.title, mode: "COMMUTE", estMinutes: 40, order: i * 10, hint: watchHint }];
     }
     return [
-      { ...base, key, kind: "WATCH", title: `Watch: ${r.title}`, mode: "COMMUTE", estMinutes: 40, order: i * 10 },
+      { ...base, key, kind: "WATCH", title: `Watch: ${r.title}`, mode: "COMMUTE", estMinutes: 40, order: i * 10, hint: watchHint },
       {
         ...base,
         key: `${key}:implement`,
@@ -77,20 +95,20 @@ function lldItems(): Seed[] {
         mode: "DESK",
         estMinutes: 120,
         order: i * 10 + 5,
-        hint: "Interview conditions: clarify requirements → entities → class diagram → working C++ code in ~90 min. Push to GitHub and link it in the note.",
+        hint: `Interview conditions: clarify requirements → entities → class diagram → working C++ code in ~90 min. Push to GitHub and link it in the note.${r.note ? ` ${r.note}` : ""}`,
       },
     ];
   });
 }
 
 function webdevItems(): Seed[] {
-  const rows = load<{ title: string; kind: string; mode: "COMMUTE" | "DESK"; estMinutes?: number; query?: string; note?: string; priority: "CORE" | "STRETCH" }>("webdev");
+  const rows = load<Partial<VideoSource> & { title: string; kind: string; mode: "COMMUTE" | "DESK"; estMinutes?: number; note?: string; priority: "CORE" | "STRETCH" }>("webdev");
   return rows.map((r, i) => ({
     key: `webdev:${slugify(r.title)}`,
     track: "WEBDEV",
     kind: r.kind,
     title: r.title,
-    url: r.query ? youtube(r.query) : null,
+    url: r.query ? watchUrl({ ...r, query: r.query }) : null,
     pattern: r.kind === "CONCEPT" ? "Fundamentals" : r.kind === "WALKTHROUGH" ? "Projects" : r.kind === "MOCK_WATCH" ? "Mock interviews" : "Hands-on",
     mode: r.mode,
     estMinutes: r.estMinutes ?? (r.kind === "MOCK_WATCH" ? 45 : 40),
@@ -162,4 +180,16 @@ export function newItemOrders(seeds: Seed[], existing: { key: string; track: str
     last.set(s.track, prev + 10);
   }
   return orders;
+}
+
+/** Keys the seed owns: syllabus items. Custom items (custom:) and job applications (app:) are yours. */
+export const isSeedKey = (key: string) => /^(dsa|hld|lld|webdev|career):/.test(key);
+
+/**
+ * SEED_SYNC (only before anything is logged): syllabus items in the database that the seed files no
+ * longer list, so they can be removed and the backlogs match the curriculum exactly.
+ */
+export function staleSeedKeys(seeds: Pick<Seed, "key">[], existingKeys: string[]): string[] {
+  const current = new Set(seeds.map((s) => s.key));
+  return existingKeys.filter((k) => isSeedKey(k) && !current.has(k));
 }

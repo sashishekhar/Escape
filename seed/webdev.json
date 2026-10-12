@@ -3,7 +3,6 @@
   { "title": "Project walkthrough #2: Vault--AI-Finance-App", "kind": "WALKTHROUGH", "mode": "DESK", "estMinutes": 90, "priority": "CORE", "note": "Same template as #1." },
   { "title": "Project walkthrough #3: Network_SocialMedia", "kind": "WALKTHROUGH", "mode": "DESK", "estMinutes": 90, "priority": "STRETCH", "note": "Same template as #1." },
   { "title": "Escape app README + architecture write-up", "kind": "WALKTHROUGH", "mode": "DESK", "estMinutes": 60, "priority": "CORE", "note": "This app is a portfolio piece: explain the queue algorithm." },
-
   { "title": "JS: closures, scope, hoisting, this", "kind": "CONCEPT", "mode": "COMMUTE", "query": "namaste javascript closures scope hoisting", "priority": "CORE" },
   { "title": "JS: event loop, promises, async/await", "kind": "CONCEPT", "mode": "COMMUTE", "query": "javascript event loop promises async await explained", "priority": "CORE" },
   { "title": "JS: prototypes, debounce/throttle, polyfills", "kind": "CONCEPT", "mode": "COMMUTE", "query": "javascript interview polyfills debounce throttle", "priority": "CORE" },
@@ -14,11 +13,10 @@
   { "title": "Web: HTTP caching, CORS, cookies vs JWT auth", "kind": "CONCEPT", "mode": "COMMUTE", "query": "cors cookies vs jwt authentication explained", "priority": "CORE" },
   { "title": "Web: security (XSS, CSRF) & performance (Core Web Vitals)", "kind": "CONCEPT", "mode": "COMMUTE", "query": "web security xss csrf core web vitals", "priority": "CORE" },
   { "title": "Backend: REST design, SQL indexes, transactions, N+1", "kind": "CONCEPT", "mode": "COMMUTE", "query": "sql indexing transactions n+1 problem explained", "priority": "CORE" },
-
+  { "title": "AI engineering basics: LLMs, RAG, agents, evals", "kind": "CONCEPT", "mode": "COMMUTE", "estMinutes": 45, "video": "r37RoPQBXNU", "query": "gaurav sen ai interview questions rag agents", "priority": "CORE", "note": "2026 loops increasingly ask about LLM apps, and Amazon's newer OA uses AI agents. Then Gaurav Sen's 'AI Interview Questions' series (#1 LLMs vs agents … #5 RAG or agents?)." },
   { "title": "Frontend machine coding: autocomplete with debounce", "kind": "HANDS_ON", "mode": "DESK", "estMinutes": 60, "priority": "CORE" },
   { "title": "Frontend machine coding: infinite scroll + pagination", "kind": "HANDS_ON", "mode": "DESK", "estMinutes": 60, "priority": "STRETCH" },
   { "title": "Take-home practice: 3-hour full-stack app", "kind": "HANDS_ON", "mode": "DESK", "estMinutes": 180, "priority": "CORE" },
-
   { "title": "Watch a recorded mock interview (DSA)", "kind": "MOCK_WATCH", "mode": "COMMUTE", "query": "mock coding interview software engineer", "priority": "CORE" },
   { "title": "Watch a recorded mock interview (system design)", "kind": "MOCK_WATCH", "mode": "COMMUTE", "query": "mock system design interview", "priority": "CORE" }
 ]
