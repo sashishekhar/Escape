@@ -1,1 +1,1307 @@
-[]
+[
+  {
+    "slug": "dsa-arrays-hashing",
+    "title": "Revise: Arrays & hashing",
+    "kind": "REFRESHER",
+    "minutes": 14,
+    "deskMinutes": 25,
+    "intro": "Arrays and hashing is the base layer under almost every other pattern: trade memory for time by remembering what you have seen. Re-learn the prefix-sum-plus-map trick, canonical keys for grouping, and the left/right pass, then retype the templates.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "You would naturally write a nested loop asking 'have I seen a matching value before?' A hash map turns the inner loop into an O(1) lookup.",
+          "Subarray with a given sum, count, or divisibility, and values can be negative: prefix sums plus a hash map. (All positive values points to sliding window instead.)",
+          "Things that are 'the same up to reordering' or 'the same shape' must be grouped: compute a canonical key and use it in a map.",
+          "Most frequent / top k by count: count with unordered_map, then sort, bucket by frequency, or use a heap.",
+          "For each index you need information about everything except that index, often without division: build left and right passes.",
+          "O(n) required on unsorted data where sorting would be O(n log n): a set for membership lets you check neighbours like x - 1 or x + 1 in O(1).",
+          "Near-miss: the array is sorted, or you need pairs that close in from both ends. That is two pointers, not hashing.",
+          "Near-miss: rearrange to the next lexicographic order. That is an in-place array scan from the right, not hashing."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "Prefix sums: let pre[i] be the sum of the first i elements. The sum of a[j..i-1] is pre[i] - pre[j]. So 'a subarray ending here sums to k' becomes 'some earlier prefix equals pre[i] - k', which is a lookup in a map of prefix sums seen so far.",
+          "What you store in the map depends on the question: the earliest index (for longest length), a count (for number of subarrays), or a remainder mod k (for divisibility, normalised to be non-negative). Always seed the map with the empty prefix: sum 0 at index -1, or count 1.",
+          "Canonical key: two items belong together exactly when their keys are equal. Sorting the characters is one key; a 26-count signature turned into a string is another (O(L) instead of O(L log L)).",
+          "Left/right passes: answer[i] = combine(everything left of i, everything right of i). Compute left running values in one pass and right running values in another. You can fold the right pass into the output array to get O(1) extra space.",
+          "Serialization of a list of strings must be unambiguous for any content, including the delimiter itself: prefix each string with its length and a separator, then read exactly that many characters.",
+          "Next lexicographic arrangement: the suffix that is already in descending order cannot grow by itself, so the change must happen just before it. Think about which element to swap in and what to do with the suffix afterwards."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "paragraphs": [
+          "All templates assume #include <bits/stdc++.h> and using namespace std. Type each one from memory first, then compare line by line."
+        ],
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "// Longest subarray with sum exactly k (works with negatives).\nint longestSubarraySumK(const vector<int>& a, long long k) {\n    unordered_map<long long, int> firstIdx;  // prefix sum -> earliest index\n    firstIdx[0] = -1;                        // empty prefix before index 0\n    long long pre = 0;\n    int best = 0;\n    for (int i = 0; i < (int)a.size(); ++i) {\n        pre += a[i];\n        auto it = firstIdx.find(pre - k);    // need pre[j] = pre[i] - k\n        if (it != firstIdx.end()) best = max(best, i - it->second);\n        firstIdx.emplace(pre, i);            // emplace keeps the earliest\n    }\n    return best;\n}",
+            "caption": "Prefix sum + unordered_map: longest subarray with sum k (handles negatives)"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Group items that share a canonical key (key chosen per problem).\ntemplate <class KeyFn>\nvector<vector<string>> groupByKey(const vector<string>& items, KeyFn key) {\n    unordered_map<string, vector<string>> groups;\n    for (const string& s : items) groups[key(s)].push_back(s);\n    vector<vector<string>> out;\n    out.reserve(groups.size());\n    for (auto& [k, members] : groups) out.push_back(move(members));\n    return out;\n}\n// Frequency count with a fixed array when the alphabet is small.\narray<int, 26> letterCounts(const string& s) {\n    array<int, 26> cnt{};\n    for (char c : s) cnt[c - 'a']++;\n    return cnt;\n}",
+            "caption": "Group by canonical key; fixed-size frequency array"
+          },
+          {
+            "lang": "cpp",
+            "text": "// For each i, combine \"everything left of i\" with \"everything right of i\".\n// op must be associative; id is its identity (0 for +, INT_MIN for max...).\ntemplate <class Op>\nvector<long long> leftRightCombine(const vector<long long>& a, long long id, Op op) {\n    int n = a.size();\n    vector<long long> left(n, id), right(n, id), out(n);\n    for (int i = 1; i < n; ++i) left[i] = op(left[i - 1], a[i - 1]);\n    for (int i = n - 2; i >= 0; --i) right[i] = op(right[i + 1], a[i + 1]);\n    for (int i = 0; i < n; ++i) out[i] = op(left[i], right[i]);\n    return out;  // out[i] = op over all elements except a[i]\n}",
+            "caption": "Left/right passes: combine everything except index i"
+          },
+          {
+            "lang": "cpp",
+            "text": "// unordered_map has no std::hash for pair: supply one (or encode to long long).\nstruct PairHash {\n    size_t operator()(const pair<int, int>& p) const {\n        unsigned long long key = (unsigned long long)(unsigned)p.first << 32 | (unsigned)p.second;\n        return hash<unsigned long long>()(key);\n    }\n};\n// Usage: count how often each (x, y) point appears.\nint maxDuplicatePoint(const vector<pair<int, int>>& pts) {\n    unordered_map<pair<int, int>, int, PairHash> cnt;\n    int best = 0;\n    for (auto& p : pts) best = max(best, ++cnt[p]);\n    return best;\n}",
+            "caption": "Custom hash so pair<int,int> can be an unordered_map key"
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "Prefix sum + map: O(n) average time, O(n) space for the map. Worst case degrades with adversarial hashing; a map (tree) gives O(n log n) guaranteed.",
+          "Group by key: O(n * cost of key). Sorted-string key is O(L log L) per string; count signature is O(L + 26).",
+          "Frequency array of 26: O(L) time, O(1) space.",
+          "Left/right passes: O(n) time, O(n) extra space as written, O(1) extra if you reuse the output array for one side.",
+          "Pair-key map: O(1) average per operation, O(distinct keys) space."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Count subarrays with sum k → map stores how many times each prefix sum occurred; seed {0: 1}; look up before inserting the current prefix.",
+          "Subarray sum divisible by k → key is ((pre % k) + k) % k so negatives land in [0, k).",
+          "Equal number of 0s and 1s → map 0 to -1, then it becomes 'longest subarray with sum 0'.",
+          "Top k frequent with O(n) → bucket array indexed by frequency (frequency is at most n), then walk buckets from high to low.",
+          "Longest run of consecutive values in O(n) → put everything in an unordered_set and only start counting from values that have no predecessor in the set.",
+          "Encode strings safely → length + '#' + string; decode by parsing digits up to '#', then taking that many characters.",
+          "Next permutation → scan from the right for the first descent; the descending suffix and std::reverse are the key pieces. Know that std::next_permutation exists and what it returns."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "Why must the prefix-sum map be seeded before the loop, and with what?",
+            "a": [
+              "A subarray that starts at index 0 corresponds to subtracting the empty prefix, whose sum is 0. Without the seed you miss every subarray that starts at the beginning.",
+              "Seed firstIdx[0] = -1 when you want lengths (i - (-1) = i + 1), or count[0] = 1 when counting subarrays."
+            ]
+          },
+          {
+            "q": "In the longest-subarray template, why emplace instead of firstIdx[pre] = i?",
+            "a": [
+              "emplace does nothing if the key exists, so the map keeps the earliest index for each prefix sum. The earliest start gives the longest subarray.",
+              "If you were counting subarrays you would increment a count instead, and for shortest you would keep the latest index."
+            ]
+          },
+          {
+            "q": "Why does sliding window fail for 'count subarrays summing to k' when values can be negative?",
+            "a": [
+              "A window relies on monotonicity: adding an element only increases the sum and removing only decreases it. With negatives, shrinking can increase the sum, so you cannot decide which way to move.",
+              "Prefix sums do not need monotonicity; they just need exact lookups."
+            ]
+          },
+          {
+            "q": "Compare two canonical keys for grouping anagrams of lowercase words.",
+            "a": [
+              "Sorted string: simple, O(L log L) per word.",
+              "Count signature: 26 counts joined into a string (or an array<int,26> used with map), O(L) per word. Better for long words; the key is longer for short ones."
+            ]
+          },
+          {
+            "q": "Why can't you just hash a pair with (first << 32) ^ second using int types?",
+            "a": [
+              "Left-shifting a negative signed int is undefined behaviour in C++17, and shifting a 32-bit int by 32 is undefined for any value. Cast to an unsigned 64-bit type first, as in the template.",
+              "Sanitizers catch this; your solution may silently 'work' without them."
+            ]
+          },
+          {
+            "q": "When would you use map (tree) instead of unordered_map?",
+            "a": [
+              "When you need keys in order (smallest key, range queries, lower_bound), or guaranteed O(log n) instead of average O(1) with possible worst-case collisions.",
+              "For plain counting and lookup in interviews, unordered_map is the default; call reserve(n) if you know the size."
+            ]
+          },
+          {
+            "q": "How do you compute 'product of all others' style answers without division?",
+            "a": [
+              "Left pass: running product of everything before i. Right pass: running product of everything after i. Multiply the two at each index. This also handles zeros, which break division.",
+              "Same shape as leftRightCombine with op = multiply and identity 1."
+            ]
+          },
+          {
+            "q": "What is the trap with cnt[x] when you only meant to check existence?",
+            "a": [
+              "operator[] inserts a default value if x is missing. That grows the map, changes size(), and can invalidate iteration you are doing over it. Use count(x) or find(x) to check."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Prefix sums overflow int quickly: use long long for running sums and map keys.",
+          "operator[] on a map inserts silently; use find or count for lookups.",
+          "Iterating an unordered_map while inserting into it can rehash and invalidate iterators.",
+          "Negative modulo in C++ is negative: normalise with ((x % k) + k) % k.",
+          "Comparing int with v.size() mixes signed and unsigned; cast with (int)v.size(), and never compute v.size() - 1 on an empty vector.",
+          "Structured bindings over a map give const keys; move from the values only, as groupByKey does."
+        ]
+      }
+    ],
+    "pattern": "Arrays & Hashing"
+  },
+  {
+    "slug": "dsa-two-pointers",
+    "title": "Revise: Two pointers",
+    "kind": "REFRESHER",
+    "minutes": 12,
+    "deskMinutes": 22,
+    "intro": "Two pointers turns many O(n^2) pair searches into O(n) by moving indices with a reason. Re-learn the two shapes, opposite ends and read/write, plus the three-way partition, and the argument for why it is safe to discard what you skip.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "Sorted array (or you are allowed to sort) and you need pairs or triplets with a target sum: sort, then opposite pointers.",
+          "Modify an array or string in place with O(1) extra space: remove, dedupe, compress, move zeros. Read pointer and write pointer.",
+          "Answer depends on a left boundary and a right boundary, and the smaller side limits the result (water between bars): opposite pointers, move the limiting side.",
+          "Partition into groups by a small number of categories in one pass: three-way partition.",
+          "Palindrome checks or reversing: opposite pointers moving inward.",
+          "Near-miss: contiguous subarray with a constraint like 'at most k' or 'no repeats'. That is sliding window (same direction, but with a window state).",
+          "Near-miss: unsorted array, pair sum, and you must return original indices. A hash map is usually simpler than sorting with indices."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "Opposite pointers on a sorted array: if a[l] + a[r] is too small, then a[l] paired with anything left of r is also too small, so l can never be part of an answer and you discard it. Each step eliminates one candidate, so the whole scan is O(n).",
+          "Moving the limiting side: when a quantity is bounded by min(left height, right height), moving the taller side cannot improve the bound, because width shrinks and the minimum cannot rise above the shorter side. So move the shorter one.",
+          "For k-sum, fix one element with an outer loop and run two pointers on the rest. Skip equal values at both the outer level and inner level to avoid duplicate triplets.",
+          "Read/write pointers: a[0..w) is the finished answer. The read pointer r looks at each element once and decides whether to copy it to a[w]. The relative order of kept elements is preserved.",
+          "Three-way partition keeps four regions: less than pivot, equal, unknown, greater. Each step shrinks the unknown region by one. When you swap from the high end, the incoming value is unseen, so you do not advance mid.",
+          "Trapping water per index depends on the max to the left and max to the right. Two pointers can avoid storing both arrays because whichever side has the smaller running max already knows its answer."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "paragraphs": [
+          "All templates assume #include <bits/stdc++.h> and using namespace std. Type each one from memory first, then compare line by line."
+        ],
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "// Opposite ends on a SORTED array: all unique value pairs summing to target.\nvector<pair<int, int>> pairsWithSum(const vector<int>& a, long long target) {\n    vector<pair<int, int>> out;\n    int l = 0, r = (int)a.size() - 1;\n    while (l < r) {\n        long long s = (long long)a[l] + a[r];\n        if (s < target) ++l;            // need bigger: only l can grow it\n        else if (s > target) --r;       // need smaller: only r can shrink it\n        else {\n            out.push_back({a[l], a[r]});\n            ++l; --r;\n            while (l < r && a[l] == a[l - 1]) ++l;  // skip duplicate values\n            while (l < r && a[r] == a[r + 1]) --r;\n        }\n    }\n    return out;\n}",
+            "caption": "Opposite ends on sorted data, with duplicate skipping"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Same direction: read pointer scans, write pointer marks the kept prefix.\n// Keeps each value at most `atMost` times in a sorted array; returns new size.\nint compactSorted(vector<int>& a, int atMost) {\n    int w = 0;                                   // a[0..w) is the answer so far\n    for (int r = 0; r < (int)a.size(); ++r) {\n        if (w < atMost || a[r] != a[w - atMost])\n            a[w++] = a[r];\n    }\n    a.resize(w);\n    return w;\n}",
+            "caption": "Read/write pointers: compact in place"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Three-way partition around pivot p in one pass (Dutch national flag).\n// Invariant: [0,lo) < p, [lo,mid) == p, [mid,hi] unknown, (hi,n) > p.\nvoid threeWayPartition(vector<int>& a, int p) {\n    int lo = 0, mid = 0, hi = (int)a.size() - 1;\n    while (mid <= hi) {\n        if (a[mid] < p) swap(a[lo++], a[mid++]);\n        else if (a[mid] > p) swap(a[mid], a[hi--]);  // don't advance mid:\n        else ++mid;                                   // swapped-in value is unseen\n    }\n}",
+            "caption": "Three-way partition (Dutch national flag)"
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "Opposite pointers: O(n) after an O(n log n) sort; O(1) extra space (excluding output).",
+          "k-sum via outer loops + two pointers: O(n^(k-1)), e.g. O(n^2) for triplets.",
+          "Read/write compaction: O(n) time, O(1) space.",
+          "Three-way partition: O(n) time, one pass, O(1) space."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Triplets summing to zero → sort, loop i, skip a[i] == a[i-1], then pairsWithSum on the suffix with target -a[i]; you can break once a[i] > 0.",
+          "Max area between two lines → opposite pointers, compute area, move the shorter line inward.",
+          "Water trapped → per index, water = min(maxLeft, maxRight) - height. Either precompute both arrays (O(n) space) or use two pointers with running maxima.",
+          "In-place run-length compression → read pointer finds the end of a run, write pointer writes the char then the count digits (count may be multi-digit; to_string helps).",
+          "Move zeros to the end → read/write compaction of non-zeros, then fill the rest with zeros.",
+          "Sort an array of 0s, 1s and 2s → three-way partition with pivot 1.",
+          "Merge two sorted arrays in place when the first has spare room → fill from the back with pointers at both ends of the real data."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "Prove in one sentence why moving l forward is safe when a[l] + a[r] < target.",
+            "a": [
+              "Every other partner for a[l] is at most a[r] because the array is sorted, so no pair containing a[l] can reach target, and dropping l loses nothing."
+            ]
+          },
+          {
+            "q": "In the three-way partition, why does mid advance after swapping with lo but not after swapping with hi?",
+            "a": [
+              "The value coming from lo is from the 'equal' region (or mid itself), already classified. The value coming from hi is from the unknown region, so it still has to be inspected at mid."
+            ]
+          },
+          {
+            "q": "How do you avoid duplicate triplets without a set?",
+            "a": [
+              "Sort first. In the outer loop, skip i when a[i] == a[i-1]. After finding a pair inside, move both pointers and skip runs of equal values, as in the template."
+            ]
+          },
+          {
+            "q": "What does the read/write invariant look like for 'keep at most two of each'?",
+            "a": [
+              "a[0..w) is valid. Copy a[r] if w < 2 or a[r] != a[w-2]. Comparing with a[w-2] (the kept output), not a[r-2], is what makes it correct."
+            ]
+          },
+          {
+            "q": "When is the sum a[l] + a[r] dangerous?",
+            "a": [
+              "With values near INT_MAX the sum overflows int. Cast one side to long long before adding, as the template does."
+            ]
+          },
+          {
+            "q": "Two pointers or hash map for pair sum on an unsorted array returning indices?",
+            "a": [
+              "Hash map: one pass, O(n), keeps indices. Two pointers needs sorting, which loses original indices unless you sort pairs of (value, index). Use two pointers when the data is already sorted or you need O(1) space."
+            ]
+          },
+          {
+            "q": "Why does the water problem work with two pointers when it seems to need both maxima?",
+            "a": [
+              "If leftMax < rightMax, the water at l is decided by leftMax, because the real right max is at least rightMax. So you can settle l and move it. Symmetric for the right side."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "int r = a.size() - 1 on an empty vector: size() is unsigned, so compute (int)a.size() - 1.",
+          "Forgetting to sort before opposite pointers, or sorting when original indices are required.",
+          "Duplicate-skip loops must keep l < r or they can run off the array.",
+          "Using while (l <= r) for pairs makes an element pair with itself.",
+          "In-place writes: the write pointer must never overtake the read pointer, or you overwrite unread data.",
+          "Count digits in compression can be more than one character, e.g. 12."
+        ]
+      }
+    ],
+    "pattern": "Two Pointers"
+  },
+  {
+    "slug": "dsa-sliding-window",
+    "title": "Revise: Sliding window",
+    "kind": "REFRESHER",
+    "minutes": 13,
+    "deskMinutes": 28,
+    "intro": "Sliding window handles 'best contiguous subarray or substring' questions in O(n) by keeping a window [l, r] and a small summary of its contents. Re-learn when a window is valid, which of longest, shortest, count or fixed you are in, and the monotonic deque for window max.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "Contiguous subarray or substring, and the ask is longest, shortest, count, or 'does any window exist'.",
+          "Constraint is 'at most k' of something (distinct chars, replacements, zeros, sum), and validity only breaks as the window grows.",
+          "A fixed length is given or implied (k, or the length of a pattern string): fixed window.",
+          "Find the minimal window containing all required characters: variable window with a 'still missing' counter.",
+          "Max or min of every window of size k: monotonic deque.",
+          "Near-miss: values can be negative and you need an exact sum. Validity is not monotone, so use prefix sums + hash map.",
+          "Near-miss: subsequence (not contiguous). That is DP or two pointers on two strings, not a window."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "The window works when validity is monotone: if [l, r] is invalid, every bigger window [l', r] with l' < l is invalid too. Then each index enters once (r moves) and leaves once (l moves), so the total work is O(n) despite the nested while.",
+          "Longest: expand r, then shrink l while invalid, then record. Shortest: expand r, then while valid record and shrink. Count: when [l, r] is valid, every [l'..r] with l <= l' <= r is valid too, so add r - l + 1.",
+          "Keep window state small and updatable in O(1): a count map or array, a sum, a number of distinct keys, a 'how many requirements are satisfied' counter.",
+          "Replacement-style constraints: window length minus count of the most frequent char is the number of changes needed. The max frequency does not need to decrease when you shrink, because only a larger max can produce a better answer.",
+          "Exactly k is often atMost(k) - atMost(k - 1), since 'exactly' is not monotone but 'at most' is.",
+          "Monotonic deque for window max: store indices with decreasing values. Before pushing i, pop from the back every index whose value is <= a[i] (it can never be the max again). Pop from the front when it falls out of the window. The front is the max."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "paragraphs": [
+          "All templates assume #include <bits/stdc++.h> and using namespace std. Type each one from memory first, then compare line by line."
+        ],
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "// Variable window, LONGEST valid: grow right, shrink left while invalid.\n// Example condition: at most k distinct characters.\nint longestAtMostKDistinct(const string& s, int k) {\n    unordered_map<char, int> cnt;\n    int best = 0, l = 0;\n    for (int r = 0; r < (int)s.size(); ++r) {\n        cnt[s[r]]++;                          // 1. add s[r]\n        while ((int)cnt.size() > k) {         // 2. shrink until valid again\n            if (--cnt[s[l]] == 0) cnt.erase(s[l]);\n            ++l;\n        }\n        best = max(best, r - l + 1);          // 3. window [l, r] is valid\n    }\n    return best;\n}",
+            "caption": "Variable window, longest valid"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Variable window, SHORTEST valid: record answer while shrinking.\n// Example: shortest subarray with sum >= target (all values positive).\nint shortestSumAtLeast(const vector<int>& a, long long target) {\n    int best = INT_MAX, l = 0;\n    long long sum = 0;\n    for (int r = 0; r < (int)a.size(); ++r) {\n        sum += a[r];\n        while (sum >= target) {               // valid: try to shrink\n            best = min(best, r - l + 1);\n            sum -= a[l++];\n        }\n    }\n    return best == INT_MAX ? 0 : best;\n}",
+            "caption": "Variable window, shortest valid"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Fixed window of size k: add a[r], remove a[r-k], read the answer.\n// Example: number of distinct values in every window of size k.\nvector<int> distinctPerWindow(const vector<int>& a, int k) {\n    unordered_map<int, int> cnt;\n    vector<int> out;\n    for (int r = 0; r < (int)a.size(); ++r) {\n        cnt[a[r]]++;\n        if (r >= k) {                          // a[r-k] just left the window\n            if (--cnt[a[r - k]] == 0) cnt.erase(a[r - k]);\n        }\n        if (r >= k - 1) out.push_back(cnt.size());\n    }\n    return out;\n}",
+            "caption": "Fixed window of size k"
+          },
+          {
+            "lang": "cpp",
+            "text": "// COUNT valid subarrays: every window [l..r] valid => r-l+1 new subarrays end at r.\n// Example: subarrays with sum <= s (non-negative values).\nlong long countSumAtMost(const vector<int>& a, long long s) {\n    long long count = 0, sum = 0;\n    int l = 0;\n    for (int r = 0; r < (int)a.size(); ++r) {\n        sum += a[r];\n        while (l <= r && sum > s) sum -= a[l++];\n        count += r - l + 1;                    // 0 when the window is empty\n    }\n    return count;\n}\n// Exactly k (e.g. sum == s) = atMost(s) - atMost(s - 1), for integer sums.",
+            "caption": "Counting windows with r - l + 1"
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "All four templates: O(n) time, because l and r each move at most n times.",
+          "Space: O(distinct values in the window) for the count map, O(1) for sums; a fixed 26 or 128 array is O(1).",
+          "Monotonic deque window max: O(n) time, O(k) space; each index is pushed and popped once.",
+          "atMost(k) - atMost(k - 1): two O(n) passes."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Longest substring without repeats → longest-valid template, invalid when the new char's count exceeds 1; or store last index of each char and jump l.",
+          "Longest after at most k replacements → valid while (window length - max frequency) <= k.",
+          "Does a window of s match a permutation of p → fixed window of size p.size() with two count arrays; compare arrays or track a 'matches' counter.",
+          "Minimum window containing all of t → need[] counts and a 'missing' counter; shrink while missing == 0, record the best start and length.",
+          "Subarrays with product < k (positive values) → counting template with a running product; divide when shrinking; k <= 1 means zero.",
+          "Max of each window → monotonic deque of indices, front drops when index <= r - k.",
+          "Exactly k distinct → atMost(k) - atMost(k - 1)."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "Why is the nested while loop still O(n) overall?",
+            "a": [
+              "l only increases and never passes n, so across the entire run the inner loop executes at most n times in total. Amortised, each element is added once and removed once."
+            ]
+          },
+          {
+            "q": "When recording the answer for 'longest', where does the update go, and for 'shortest'?",
+            "a": [
+              "Longest: after the shrink loop, when the window is valid again. Shortest: inside the shrink loop, before removing a[l], while the window is still valid."
+            ]
+          },
+          {
+            "q": "Why can the max-frequency variable stay stale (not decrease) in the k-replacements trick?",
+            "a": [
+              "The answer only improves when a window has a larger max frequency than before. A stale, too-high value just keeps the window from shrinking past the best length already found, so the final answer is unchanged."
+            ]
+          },
+          {
+            "q": "What goes in the deque for window max, and why indices instead of values?",
+            "a": [
+              "Indices whose values are decreasing from front to back. Indices let you tell when the front has left the window (front <= r - k). Values alone cannot tell you that, especially with duplicates."
+            ]
+          },
+          {
+            "q": "Shortest subarray with sum >= target, but values may be negative. Does the template work?",
+            "a": [
+              "No. Shrinking can increase the sum, so validity is not monotone. The known fix uses prefix sums with a monotonic deque of increasing prefix values. Spot the negative values in the constraints."
+            ]
+          },
+          {
+            "q": "Why does the fixed-window template erase keys that reach zero?",
+            "a": [
+              "So cnt.size() equals the number of distinct values currently in the window. Leaving zero-count keys would overcount."
+            ]
+          },
+          {
+            "q": "How do you check 'window contains all chars of t' in O(1) per step?",
+            "a": [
+              "Keep need[c] for each char and a counter missing = t.size(). When adding c, if need[c] > 0, missing--; then need[c]--. When removing c, need[c]++, and if need[c] > 0, missing++. The window is valid when missing == 0."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Recording the answer before the window is valid again.",
+          "Fixed window: removing a[r - k] before the window is full (check r >= k).",
+          "unordered_map<char,int> is slow; prefer int cnt[128] or array<int,26> for characters.",
+          "Shortest-window answer initialised to INT_MAX must be converted to 0 or -1 when nothing was found.",
+          "Running product or sum overflow: use long long.",
+          "Using a window when the array has negative numbers."
+        ]
+      }
+    ],
+    "pattern": "Sliding Window"
+  },
+  {
+    "slug": "dsa-stack",
+    "title": "Revise: Stack & monotonic stack",
+    "kind": "REFRESHER",
+    "minutes": 13,
+    "deskMinutes": 28,
+    "intro": "Stacks solve 'most recent unmatched thing' problems: brackets, nested structure, expression evaluation, and, as a monotonic stack, next greater or smaller element in O(n). Re-learn what stays on the stack and what popping means.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "For each element, find the next or previous element that is greater or smaller (or how far away it is): monotonic stack.",
+          "Matching pairs with nesting: brackets, tags, k[...] repeat syntax. Push on open, pop on close.",
+          "Evaluate an expression with operator precedence but no full parser: stack of terms, apply * and / immediately, defer + and -.",
+          "Largest rectangle or 'span' questions: for each bar you need the nearest smaller bar on both sides.",
+          "A stack that must also report its minimum in O(1): store extra state per entry.",
+          "Circular array 'next greater': iterate 2n indices with i % n.",
+          "Near-miss: max of every window of size k. That is a monotonic deque (sliding window), because elements expire from the old end."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "Monotonic stack: keep indices whose answer is still unknown. When a new element arrives, it is the answer for every stacked element it beats, so pop them and record. What remains is sorted (monotone), which is why each pop is justified.",
+          "Pick the direction by the question: next greater uses a decreasing stack (pop smaller ones). Previous smaller uses an increasing stack, and after popping, the top is the answer for the current element.",
+          "Each index is pushed once and popped once, so total work is O(n), even though there is a while inside the for.",
+          "For rectangle problems, a bar's widest rectangle at its own height extends to just after the previous smaller bar and just before the next smaller bar. Both boundaries come from monotonic stacks; you can also compute the area at the moment a bar is popped.",
+          "Nested structure: on an opening token, push the current context (partial string, current number, current sign) and start fresh. On a closing token, pop the saved context and combine it with what you built inside.",
+          "Min stack idea: each entry remembers the minimum of everything at or below it, so popping restores the previous minimum automatically.",
+          "Invalid bracket removal: a stack of indices of unmatched openers, plus marking unmatched closers when the stack is empty, tells you exactly which characters to drop."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "paragraphs": [
+          "All templates assume #include <bits/stdc++.h> and using namespace std. Type each one from memory first, then compare line by line."
+        ],
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "// Next greater element to the RIGHT: index of first a[j] > a[i], or -1.\n// Stack holds indices whose answer is still unknown; their values are decreasing.\nvector<int> nextGreaterIndex(const vector<int>& a) {\n    int n = a.size();\n    vector<int> ans(n, -1);\n    vector<int> st;                            // vector as a stack: back() is top\n    for (int i = 0; i < n; ++i) {\n        while (!st.empty() && a[st.back()] < a[i]) {\n            ans[st.back()] = i;                // a[i] resolves everything smaller\n            st.pop_back();\n        }\n        st.push_back(i);\n    }\n    return ans;                                // leftovers have no greater element\n}",
+            "caption": "Next greater element to the right (decreasing stack)"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Previous smaller element to the LEFT: index of last a[j] < a[i], or -1.\n// Scan left to right; after popping, the top IS the answer for i.\nvector<int> prevSmallerIndex(const vector<int>& a) {\n    int n = a.size();\n    vector<int> ans(n, -1);\n    stack<int> st;                             // indices, values strictly increasing\n    for (int i = 0; i < n; ++i) {\n        while (!st.empty() && a[st.top()] >= a[i]) st.pop();\n        ans[i] = st.empty() ? -1 : st.top();\n        st.push(i);\n    }\n    return ans;\n}",
+            "caption": "Previous smaller element to the left (increasing stack)"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Matching brackets: push openers, each closer must match the top.\nbool isBalanced(const string& s) {\n    static const unordered_map<char, char> openerOf{{')', '('}, {']', '['}, {'}', '{'}};\n    vector<char> st;\n    for (char c : s) {\n        if (c == '(' || c == '[' || c == '{') st.push_back(c);\n        else if (openerOf.count(c)) {\n            if (st.empty() || st.back() != openerOf.at(c)) return false;\n            st.pop_back();\n        }                                      // other characters are ignored\n    }\n    return st.empty();                         // leftover openers = unbalanced\n}",
+            "caption": "Bracket matching"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Nested structure \"k[...]\": stack saves the outer context on '[', restores on ']'.\n// Example: maximum nesting depth and the text at depth 0 only.\npair<int, string> depthAndTopLevel(const string& s) {\n    vector<string> saved;                      // outer text waiting for us to return\n    string cur;\n    int maxDepth = 0;\n    for (char c : s) {\n        if (c == '[') { saved.push_back(cur); cur.clear(); }\n        else if (c == ']') { cur = saved.back(); saved.pop_back(); }\n        else cur += c;\n        maxDepth = max(maxDepth, (int)saved.size());\n    }\n    return {maxDepth, cur};                    // assumes brackets are balanced\n}",
+            "caption": "Save and restore context for nested [ ]"
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "Next greater / previous smaller: O(n) time amortised, O(n) space.",
+          "Bracket matching: O(n) time, O(n) space in the worst case (all openers).",
+          "Nested context stack: O(total output length) time, O(depth) saved contexts.",
+          "Circular next greater with 2n scan: O(n) time, O(n) space."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Days until a warmer day → next greater index, answer is j - i (0 when none).",
+          "Circular next greater → loop i from 0 to 2n - 1, use a[i % n], only push during the first pass.",
+          "Largest rectangle in histogram → width for bar i is next smaller index - previous smaller index - 1; or append a 0-height sentinel and compute area on pop.",
+          "Min stack → stack of pairs (value, min so far), or a second stack that tracks minima.",
+          "k[encoded] strings → stack saves (string so far, repeat count) on '[', builds on ']'; counts can be multi-digit.",
+          "Calculator with + - * / and no parentheses → keep the last operator; on a new number push for + or -, combine with top for * or /; sum the stack at the end.",
+          "Remove minimum invalid parentheses → stack of unmatched '(' indices; mark stray ')' as you go; rebuild without the marked indices."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "Why does the stack in next-greater stay decreasing?",
+            "a": [
+              "Before pushing i, you pop every index with a smaller value. So everything left on the stack is at least a[i], and values decrease from bottom to top (non-increasing with equal values)."
+            ]
+          },
+          {
+            "q": "Should the pop condition be < or <=? What changes?",
+            "a": [
+              "For next strictly greater, pop while a[top] < a[i]: equal values are not 'greater', so they stay. Using <= would treat an equal element as the answer.",
+              "For histogram-style problems with duplicates, mixing strict on one side and non-strict on the other avoids double counting."
+            ]
+          },
+          {
+            "q": "How do you get previous greater instead of next greater?",
+            "a": [
+              "Scan left to right, pop while a[top] <= a[i], then the top (if any) is the previous greater for i, then push i. Or scan right to left with the next-greater code."
+            ]
+          },
+          {
+            "q": "Why is the rectangle width next - prev - 1?",
+            "a": [
+              "prev and next are the nearest strictly smaller bars, which the rectangle cannot include. The usable bars are prev + 1 through next - 1, which is next - prev - 1 bars. With prev = -1 and next = n as defaults it works at the edges."
+            ]
+          },
+          {
+            "q": "Evaluate 3+2*2 with one pass and a stack, out loud.",
+            "a": [
+              "Read 3 with pending op '+': push 3. Read 2 with op '+': push 2. Read 2 with op '*': pop 2, push 4. End: sum is 7.",
+              "The pending operator is the one before the current number; apply it when the number ends."
+            ]
+          },
+          {
+            "q": "Why prefer vector as a stack in C++?",
+            "a": [
+              "vector with push_back, back, pop_back is the same interface, faster, and lets you index into the stack when you need to inspect deeper entries. stack<T> is fine and reads clearly."
+            ]
+          },
+          {
+            "q": "Why does a min stack need per-entry state rather than one min variable?",
+            "a": [
+              "After popping the current minimum you need the previous minimum in O(1). A single variable has forgotten it; storing min-so-far with each entry remembers it."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Calling top() or back() on an empty stack is undefined behaviour: always check empty() first.",
+          "Storing values instead of indices when you need distances or widths.",
+          "Multi-digit numbers in parsing: build with num = num * 10 + (c - '0'), and handle the last number after the loop.",
+          "Forgetting the leftover elements after the scan: they have no next greater (default -1) or need a final flush.",
+          "Strict versus non-strict comparison with duplicate values.",
+          "Spaces in expression strings: skip them without treating them as operators."
+        ]
+      }
+    ],
+    "pattern": "Stack & Monotonic Stack"
+  },
+  {
+    "slug": "dsa-binary-search",
+    "title": "Revise: Binary search (incl. on the answer)",
+    "kind": "REFRESHER",
+    "minutes": 14,
+    "deskMinutes": 30,
+    "intro": "Binary search is not just finding x in a sorted array: it finds the boundary of any monotone true/false predicate, including over a range of possible answers. Re-learn one loop shape you trust, then practise turning problems into a feasible(x) check.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "Sorted (or rotated sorted) input and an O(log n) requirement.",
+          "'Minimum speed / capacity / time such that ... is possible' or 'maximum minimum': binary search on the answer with a feasible() check.",
+          "You can check a candidate answer greedily in O(n), but computing it directly is hard.",
+          "A predicate that flips once over indices, like 'a[i] >= x' or 'a[i] <= a.back()' in a rotated array.",
+          "Peak or local extremum with neighbours compared: move toward the higher neighbour.",
+          "Near-miss: unsorted data and you need an exact match. Use hashing.",
+          "Near-miss: 'k-th smallest' in an unsorted array is usually a heap or nth_element, not binary search."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "Think in predicates. Define pred(i) that is false...false then true...true. The answer is the first true. Every binary search problem reduces to defining that predicate and its range.",
+          "Half-open template: lo = first candidate, hi = one past the last (or the last candidate if it is known to be true). Loop while lo < hi; mid = lo + (hi - lo) / 2; if pred(mid), hi = mid, else lo = mid + 1. It ends with lo == hi = the first true.",
+          "For the last true (true...true then false...false), round mid up: mid = lo + (hi - lo + 1) / 2, else you get stuck at lo when hi = lo + 1.",
+          "Binary search on the answer: the search space is values, not indices. feasible(x) must be monotone: if speed x works, any faster speed works. The lo and hi bounds come from the problem: often max(element) and sum(elements).",
+          "Rotated sorted array: at any mid, at least one half [lo, mid] or [mid, hi] is sorted. Compare with an endpoint to decide which, then check whether the target lies in the sorted half.",
+          "Minimum of a rotated array is the first index with a[i] <= a.back(): a clean predicate (without duplicates).",
+          "Peak: if a[mid] < a[mid + 1], a peak exists to the right (the sequence must eventually come down or end), so lo = mid + 1; otherwise hi = mid."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "paragraphs": [
+          "All templates assume #include <bits/stdc++.h> and using namespace std. Type each one from memory first, then compare line by line."
+        ],
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "// First index in [0, n) where pred is true; n if none.\n// Requires pred monotone: false false ... false true true ... true.\ntemplate <class Pred>\nint firstTrue(int n, Pred pred) {\n    int lo = 0, hi = n;                    // answer lives in [lo, hi]\n    while (lo < hi) {\n        int mid = lo + (hi - lo) / 2;      // never overflows, mid < hi\n        if (pred(mid)) hi = mid;           // mid might be the answer: keep it\n        else lo = mid + 1;                 // mid is false: discard it\n    }\n    return lo;\n}\n// lower_bound by hand: firstTrue(n, [&](int i) { return a[i] >= x; })",
+            "caption": "First true over indices (hand-written lower_bound)"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Binary search on the ANSWER: smallest x in [lo, hi] with feasible(x) true.\n// feasible must be monotone in x; hi must be feasible.\ntemplate <class Feasible>\nlong long minFeasible(long long lo, long long hi, Feasible feasible) {\n    while (lo < hi) {\n        long long mid = lo + (hi - lo) / 2;\n        if (feasible(mid)) hi = mid;\n        else lo = mid + 1;\n    }\n    return lo;\n}\n// Example feasible: can we cut ropes into >= need pieces of length len?\nbool enoughPieces(const vector<int>& ropes, long long len, long long need) {\n    long long pieces = 0;\n    for (int r : ropes) pieces += r / len;\n    return pieces >= need;\n}",
+            "caption": "Binary search on the answer: minimum feasible x"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Largest x in [lo, hi] with ok(x) true (true ... true false ... false).\n// Assumes ok(lo) is true. Upper mid avoids an infinite loop when hi = lo + 1.\ntemplate <class Ok>\nlong long maxFeasible(long long lo, long long hi, Ok ok) {\n    while (lo < hi) {\n        long long mid = lo + (hi - lo + 1) / 2;   // round UP\n        if (ok(mid)) lo = mid;\n        else hi = mid - 1;\n    }\n    return lo;\n}",
+            "caption": "Last true: maximum feasible x (round mid up)"
+          },
+          {
+            "lang": "cpp",
+            "text": "// STL on a sorted vector.\nint countInRange(const vector<int>& a, int lo, int hi) {   // values in [lo, hi]\n    auto L = lower_bound(a.begin(), a.end(), lo);          // first >= lo\n    auto R = upper_bound(a.begin(), a.end(), hi);          // first >  hi\n    return max(0, (int)(R - L));\n}\nbool contains(const vector<int>& a, int x) {\n    auto it = lower_bound(a.begin(), a.end(), x);\n    return it != a.end() && *it == x;                      // check end() first\n}",
+            "caption": "STL lower_bound / upper_bound"
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "Index search: O(log n) predicate calls; O(1) space.",
+          "Answer search: O(log(hi - lo)) feasible() calls, each typically O(n), so O(n log range).",
+          "lower_bound / upper_bound on a vector: O(log n). On a std::set use the member set.lower_bound(x), not std::lower_bound, which is O(n) on non-random-access iterators.",
+          "Counting in a range with two bounds: O(log n)."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Eating speed / shipping capacity / days → minFeasible over [1 or max element, sum or max element], feasible simulates greedily; use ceil division (p + k - 1) / k.",
+          "Find minimum in rotated sorted array → firstTrue with pred a[i] <= a.back().",
+          "Search target in rotated array → find which half is sorted by comparing a[mid] with a[lo] (or find the pivot first, then do a normal search in the right part).",
+          "Peak element → compare a[mid] with a[mid + 1] and move toward the bigger side.",
+          "First and last position of x → lower_bound(x) and upper_bound(x) - 1.",
+          "Maximise the minimum distance or split into k parts minimising the largest sum → binary search on the answer with a greedy count check.",
+          "Real-valued answers → loop a fixed number of times (like 100) instead of lo < hi."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "Why mid = lo + (hi - lo) / 2 instead of (lo + hi) / 2?",
+            "a": [
+              "lo + hi can overflow int when both are large. The difference form stays within range. With long long bounds it matters less, but it is a good habit."
+            ]
+          },
+          {
+            "q": "In firstTrue, why hi = mid and not hi = mid - 1?",
+            "a": [
+              "pred(mid) true means mid could be the answer, so it must stay in [lo, hi]. Since mid < hi whenever lo < hi, hi still shrinks, and the loop terminates."
+            ]
+          },
+          {
+            "q": "When must you round mid up?",
+            "a": [
+              "When the true branch sets lo = mid (searching for the last true). With rounding down and hi = lo + 1, mid = lo, the true branch makes no progress and the loop never ends."
+            ]
+          },
+          {
+            "q": "How do you choose lo and hi for binary search on the answer?",
+            "a": [
+              "lo is the smallest value that could possibly work (often 1, or the largest single item, because each item must fit). hi is a value that surely works (often the total sum, or the max element for rate problems). Make sure hi is feasible, or handle 'no answer'."
+            ]
+          },
+          {
+            "q": "How do you verify feasible() is monotone?",
+            "a": [
+              "Ask: if x works, does x + 1 also work? A bigger capacity, faster speed, or longer time never makes things worse in these problems. If increasing x can break it, binary search on the answer is wrong."
+            ]
+          },
+          {
+            "q": "What breaks the rotated-array tricks?",
+            "a": [
+              "Duplicates. With a[lo] == a[mid] == a[hi] you cannot tell which half is sorted; the usual fix is to shrink the ends by one, which degrades to O(n) worst case."
+            ]
+          },
+          {
+            "q": "Write the predicate for 'last index with a[i] <= x' using firstTrue.",
+            "a": [
+              "firstTrue(n, [&](int i) { return a[i] > x; }) - 1. That is upper_bound(x) - 1; the result is -1 when every element is greater than x."
+            ]
+          },
+          {
+            "q": "Hours to eat a pile of p bananas at speed k: write it without floating point.",
+            "a": [
+              "(p + k - 1) / k, using long long for the running total of hours, since the sum over many piles can exceed int."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Infinite loop: lo = mid with mid rounded down.",
+          "Overflow in feasible(): sums of hours, pieces or loads should be long long.",
+          "Wrong bounds for the answer space, e.g. lo = 0 leading to division by zero in feasible().",
+          "Dereferencing lower_bound's result without checking it is not end().",
+          "Using std::lower_bound on a set or list instead of the member function.",
+          "Mixing closed [lo, hi] and half-open [lo, hi) conventions within one loop."
+        ]
+      }
+    ],
+    "pattern": "Binary Search"
+  },
+  {
+    "slug": "dsa-linked-list",
+    "title": "Revise: Linked lists",
+    "kind": "REFRESHER",
+    "minutes": 12,
+    "deskMinutes": 25,
+    "intro": "Linked list problems are mostly careful pointer surgery built from a few moves: a dummy head, fast/slow pointers, in-place reversal and merging. Re-learn those moves until you can type them without drawing, then combine them.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "The head might change (deleting, inserting at front, merging): use a dummy node.",
+          "Middle of the list, cycle detection, or 'n-th from the end' in one pass: fast/slow or a fixed gap between two pointers.",
+          "Reverse all or part of the list, or compare a list with its reverse: in-place reversal.",
+          "Combine sorted lists: merge with a dummy tail; many lists means a heap or divide and conquer.",
+          "Copy a list with extra pointers (random, child): a map from old node to new node, or interleave copies.",
+          "O(1) get and put with eviction by recency: hash map plus doubly linked list.",
+          "Near-miss: you need random access by index. Convert to a vector if allowed; linked lists are O(n) per index."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "Dummy node: a fake node before the head means every real node has a predecessor, so deletion and insertion have no special case. Return dummy.next at the end.",
+          "Fast/slow: fast moves 2, slow moves 1. When fast reaches the end, slow is at the middle. If there is a cycle, fast gains one step per iteration on slow inside the loop, so they must meet.",
+          "Cycle entry: after the meeting, the distance from the head to the entry equals the distance from the meeting point to the entry (modulo the cycle length). Moving one pointer to the head and stepping both by one makes them meet at the entry.",
+          "Gap pointers: move one pointer n steps ahead, then move both until the leader hits the end. The trailer is then just before the n-th node from the end, especially if both start at a dummy.",
+          "Reversal: three pointers prev, cur, nxt. Save nxt before you overwrite cur->next. Many problems are 'split at the middle, reverse the second half, then weave or compare'.",
+          "Recency cache: the hash map gives O(1) access to a node; the doubly linked list gives O(1) unlink and move-to-front. In C++, std::list plus unordered_map<key, list::iterator> with splice() is the idiomatic version, since list iterators stay valid when elements move.",
+          "Copying with random pointers: first create every new node (map old to new), then wire next and random through the map. The O(1)-space trick interleaves copies between originals."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "paragraphs": [
+          "All templates assume #include <bits/stdc++.h> and using namespace std. Type each one from memory first, then compare line by line."
+        ],
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "struct ListNode {\n    int val;\n    ListNode* next;\n    ListNode(int v, ListNode* n = nullptr) : val(v), next(n) {}\n};\n// Dummy node: no special case for \"which node becomes the head?\"\nListNode* mergeSorted(ListNode* a, ListNode* b) {\n    ListNode dummy(0);                       // lives on the stack, never returned\n    ListNode* tail = &dummy;\n    while (a && b) {\n        ListNode*& smaller = (a->val <= b->val) ? a : b;  // <= keeps it stable\n        tail->next = smaller;\n        tail = tail->next;\n        smaller = smaller->next;             // advances a or b via the reference\n    }\n    tail->next = a ? a : b;                  // attach the leftover run\n    return dummy.next;\n}",
+            "caption": "Node type and dummy-node merge of two sorted lists"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Fast/slow pointers. Middle: for even length returns the SECOND middle.\nListNode* middle(ListNode* head) {\n    ListNode *slow = head, *fast = head;\n    while (fast && fast->next) {\n        slow = slow->next;\n        fast = fast->next->next;\n    }\n    return slow;\n}\n// Floyd: if there is a cycle, fast laps slow and they meet inside it.\nbool hasCycle(ListNode* head) {\n    ListNode *slow = head, *fast = head;\n    while (fast && fast->next) {\n        slow = slow->next;\n        fast = fast->next->next;\n        if (slow == fast) return true;\n    }\n    return false;\n}",
+            "caption": "Fast/slow: middle and cycle detection"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Reverse in place: three pointers, save next BEFORE rewiring.\nListNode* reverseList(ListNode* head) {\n    ListNode* prev = nullptr;\n    ListNode* cur = head;\n    while (cur) {\n        ListNode* nxt = cur->next;\n        cur->next = prev;\n        prev = cur;\n        cur = nxt;\n    }\n    return prev;                             // new head\n}",
+            "caption": "Reverse in place"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Practice helpers: build from a vector, read back, free.\nListNode* build(const vector<int>& v) {\n    ListNode dummy(0);\n    ListNode* tail = &dummy;\n    for (int x : v) tail = tail->next = new ListNode(x);\n    return dummy.next;\n}\nvector<int> toVector(ListNode* head) {\n    vector<int> out;\n    for (ListNode* p = head; p; p = p->next) out.push_back(p->val);\n    return out;\n}\nvoid freeList(ListNode* head) {\n    while (head) { ListNode* nxt = head->next; delete head; head = nxt; }\n}",
+            "caption": "Practice helpers: build, read back, free"
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "Merge two sorted lists: O(n + m) time, O(1) extra space (it relinks existing nodes).",
+          "Middle and cycle detection: O(n) time, O(1) space.",
+          "Reverse: O(n) time, O(1) space; the recursive version uses O(n) stack.",
+          "Merging k lists: O(N log k) with a heap or pairwise divide and conquer; O(N k) if you merge one by one.",
+          "Map-based copy: O(n) time and O(n) space."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Reorder as first, last, second, second-last → find middle, reverse second half, merge alternately; cut the first half's tail to avoid a cycle.",
+          "Cycle start → Floyd meeting, then reset one pointer to head and step both by one.",
+          "Remove n-th from end → dummy, leader goes n + 1 steps ahead of the trailer, then advance together.",
+          "Palindrome list → reverse the second half and compare with the first.",
+          "Merge k sorted lists → min-heap of (value, node) or pairwise merging in rounds.",
+          "Recency cache → list<pair<key,value>> plus unordered_map<key, list iterator>; splice to front on access; evict from back.",
+          "Reverse in groups of k → reverse a segment, reconnect the previous group's tail to the new head; check that k nodes remain first."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "Why is the dummy in mergeSorted a local object rather than new ListNode?",
+            "a": [
+              "It is only a temporary anchor; we return dummy.next. A stack object cleans itself up, so there is no leak and no delete to remember."
+            ]
+          },
+          {
+            "q": "For an even-length list, which middle does the template return, and how do you get the first one?",
+            "a": [
+              "The second middle. To get the first, loop while fast->next && fast->next->next, starting both at head. The first middle is what you want when you need to cut the list into two halves."
+            ]
+          },
+          {
+            "q": "Why must fast and slow meet if there is a cycle?",
+            "a": [
+              "Once both are in the cycle, the gap between them shrinks by exactly one each step. A gap that shrinks by one cannot jump over zero, so it reaches zero."
+            ]
+          },
+          {
+            "q": "Say the reversal loop body in four lines without looking.",
+            "a": [
+              "nxt = cur->next; cur->next = prev; prev = cur; cur = nxt. Return prev."
+            ]
+          },
+          {
+            "q": "Why does a recency cache use a doubly linked list rather than singly?",
+            "a": [
+              "To unlink a node in O(1) you need its predecessor. With a singly linked list you would have to search for it. std::list is doubly linked, and splice moves a node without invalidating iterators."
+            ]
+          },
+          {
+            "q": "What goes wrong if you forget to set the tail of the first half to nullptr after splitting?",
+            "a": [
+              "The first half still points into the second half. After reversing and weaving, you create a cycle or lose nodes, and traversal never ends."
+            ]
+          },
+          {
+            "q": "How do you remove the n-th node from the end and free it in C++?",
+            "a": [
+              "Find the predecessor prev with the gap trick from a dummy, then ListNode* del = prev->next; prev->next = del->next; delete del. On LeetCode deleting is optional but in real C++ it avoids a leak."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Dereferencing nullptr: check fast && fast->next before fast->next->next.",
+          "Losing the rest of the list by overwriting next before saving it.",
+          "Off-by-one in gap pointers: start both at the dummy and move the leader n + 1 steps to land just before the target.",
+          "Creating cycles when splitting and re-linking; always terminate the new tails.",
+          "Returning a pointer to a local dummy instead of dummy.next.",
+          "Erasing from std::list invalidates only that element's iterator, but the map must also drop it, or you keep a dangling iterator."
+        ]
+      }
+    ],
+    "pattern": "Linked List"
+  },
+  {
+    "slug": "dsa-trees",
+    "title": "Revise: Trees & BST",
+    "kind": "REFRESHER",
+    "minutes": 16,
+    "deskMinutes": 35,
+    "intro": "Trees are recursion with a shape. Most problems are one of: a DFS that returns something up and updates a global, a BFS by levels, or using the BST order. Re-learn which values flow down as parameters and which flow up as return values.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "Anything 'per level', 'leftmost/rightmost per level', 'nearest' in a tree: BFS with a queue and level size.",
+          "Heights, diameters, path sums, balanced checks, 'best path anywhere': post-order DFS returning a value up and updating a global answer.",
+          "Constraints that come from ancestors (allowed value range, depth, path so far): pass them down as parameters in pre-order.",
+          "BST with sorted-order questions (k-th smallest, validate, successor): inorder traversal, or walk using the ordering.",
+          "Rebuild a tree from traversals: the preorder start is the root; the inorder position of the root splits left and right.",
+          "Distance from an arbitrary node, not only downward: add parent pointers (a map), then BFS as on a graph.",
+          "Vertical or column ordering: BFS while tracking a column index, collect in map<int, vector<int>>.",
+          "Near-miss: a general graph with cycles. Trees have no cycles; graphs need a visited set."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "Recursive DFS has three slots: pre-order (before children, use info from above), in-order (between, the BST sorted position), post-order (after children, combine their results). Decide which slot your work belongs in.",
+          "Return up vs answer globally: a path that bends at a node can use both children, but a path continuing to the parent can use only one. So return the one-sided best and update the global with the two-sided value. Clamp negative contributions to 0 when sums can be negative.",
+          "Lowest common ancestor in a general binary tree: let each call report whether it found a target in its subtree. The answer is the deepest node where the two targets are reported from different places (left, right, or the node itself).",
+          "BFS level order: snapshot q.size() at the start of each level and pop exactly that many nodes. The last node popped in a level is the rightmost visible one.",
+          "BST validity is a range constraint from all ancestors, not only the parent. Pass down (low, high) bounds as long long or pointers so INT_MIN and INT_MAX values work.",
+          "Rebuilding from preorder and inorder: put inorder value-to-index in a hash map so each split is O(1), and keep a moving index into preorder.",
+          "Serialization: any traversal plus explicit null markers is enough to rebuild uniquely, preorder with '#' being the simplest to parse back recursively."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "paragraphs": [
+          "All templates assume #include <bits/stdc++.h> and using namespace std. Type each one from memory first, then compare line by line."
+        ],
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "struct TreeNode {\n    int val;\n    TreeNode *left = nullptr, *right = nullptr;\n    TreeNode(int v) : val(v) {}\n};\n// Post-order DFS: return one thing UP (height), update a global answer\n// that needs both children at once (diameter = longest path in edges).\nint heightAndDiameter(TreeNode* node, int& diameter) {\n    if (!node) return 0;\n    int lh = heightAndDiameter(node->left, diameter);\n    int rh = heightAndDiameter(node->right, diameter);\n    diameter = max(diameter, lh + rh);       // path that bends at this node\n    return 1 + max(lh, rh);                  // path that continues upward\n}",
+            "caption": "Node type and post-order DFS: return height, update diameter"
+          },
+          {
+            "lang": "cpp",
+            "text": "// BFS level by level: snapshot the queue size, that many nodes = one level.\nvector<vector<int>> levels(TreeNode* root) {\n    vector<vector<int>> out;\n    if (!root) return out;\n    queue<TreeNode*> q;\n    q.push(root);\n    while (!q.empty()) {\n        int sz = q.size();                   // fixed BEFORE pushing children\n        out.emplace_back();\n        for (int i = 0; i < sz; ++i) {\n            TreeNode* node = q.front(); q.pop();\n            out.back().push_back(node->val);\n            if (node->left) q.push(node->left);\n            if (node->right) q.push(node->right);\n        }\n    }\n    return out;\n}",
+            "caption": "BFS level order"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Iterative inorder (left, node, right). On a BST this visits values in sorted order,\n// and you can stop early (e.g. after k nodes) without touching the rest.\nvector<int> inorder(TreeNode* root) {\n    vector<int> out;\n    stack<TreeNode*> st;\n    TreeNode* cur = root;\n    while (cur || !st.empty()) {\n        while (cur) { st.push(cur); cur = cur->left; }   // dive left\n        cur = st.top(); st.pop();\n        out.push_back(cur->val);                          // visit\n        cur = cur->right;                                 // then right subtree\n    }\n    return out;\n}",
+            "caption": "Iterative inorder (sorted order on a BST)"
+          },
+          {
+            "lang": "cpp",
+            "text": "// BST: left subtree < node < right subtree, so each step discards one side.\nTreeNode* bstInsert(TreeNode* root, int v) {\n    if (!root) return new TreeNode(v);\n    if (v < root->val) root->left = bstInsert(root->left, v);\n    else if (v > root->val) root->right = bstInsert(root->right, v);\n    return root;                             // duplicates ignored\n}\nTreeNode* bstFind(TreeNode* root, int v) {\n    while (root && root->val != v) root = v < root->val ? root->left : root->right;\n    return root;\n}\nvoid freeTree(TreeNode* root) {\n    if (!root) return;\n    freeTree(root->left); freeTree(root->right); delete root;\n}",
+            "caption": "BST insert and search"
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "DFS: O(n) time, O(h) recursion stack where h is the height: O(log n) balanced, O(n) for a skewed tree.",
+          "BFS: O(n) time, O(w) queue where w is the max width, up to about n / 2.",
+          "Iterative inorder: O(n) time, O(h) stack; stopping after k nodes is O(h + k).",
+          "BST insert or search: O(h), which is O(n) worst case for an unbalanced tree.",
+          "Building from preorder and inorder with an index map: O(n) time and space."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Right side view → BFS, take the last node of each level (or DFS right child first, record the first node at each new depth).",
+          "Max path sum anywhere → post-order: gain = node + max(0, left) + max(0, right) updates the global; return node + max(0, max(left, right)).",
+          "Validate BST → DFS with (low, high) bounds, or inorder must be strictly increasing.",
+          "K-th smallest in BST → iterative inorder, stop at the k-th visit.",
+          "Nodes at distance k from a target → build a parent map, then BFS from the target over left, right and parent with a visited set.",
+          "Vertical order → BFS with (node, column), map<int, vector<int>> keyed by column; BFS keeps top-to-bottom order.",
+          "Serialize → preorder with '#' for null and ',' separators; deserialize with a stringstream and recursion."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "In heightAndDiameter, why is the global updated with lh + rh but the return is 1 + max(lh, rh)?",
+            "a": [
+              "A path through this node can use both sides, so the global sees lh + rh edges. But the parent can only extend one side, because a path cannot branch, so we return the deeper side plus this node."
+            ]
+          },
+          {
+            "q": "Why does checking node->left->val < node->val < node->right->val fail to validate a BST?",
+            "a": [
+              "The rule applies to entire subtrees: every node in the left subtree must be less than every ancestor it is on the left of. A grandchild can violate the root while satisfying its parent. Pass bounds down instead."
+            ]
+          },
+          {
+            "q": "Why snapshot q.size() before the inner loop in BFS?",
+            "a": [
+              "Children are pushed during the loop, so the size keeps changing. The snapshot is the count of nodes in the current level only."
+            ]
+          },
+          {
+            "q": "What does each call of the general-tree LCA recursion report to its parent?",
+            "a": [
+              "Conceptually: null if neither target is in this subtree, otherwise a node that is either a target or already the answer.",
+              "Then ask yourself what it means when the left and right children both report something non-null. That one observation is the whole algorithm."
+            ]
+          },
+          {
+            "q": "When would you prefer iterative traversal over recursion in C++?",
+            "a": [
+              "When the tree can be very deep (skewed, 10^5 nodes), recursion can overflow the call stack. Iterative versions use the heap-allocated stack container. They also make early exit easy, as in k-th smallest."
+            ]
+          },
+          {
+            "q": "How do you rebuild a tree from preorder and inorder in O(n) rather than O(n^2)?",
+            "a": [
+              "The next unused preorder value is the root of the current subtree, and its position in inorder says how many nodes belong on the left.",
+              "Make the position lookup O(1) with an unordered_map from value to inorder index, and pass index ranges instead of copying subarrays. Build the left subtree before the right because preorder lists left first."
+            ]
+          },
+          {
+            "q": "Why is preorder with null markers enough to rebuild a tree?",
+            "a": [
+              "The markers say exactly where each subtree ends, so recursion can read the root, then the whole left subtree, then the whole right subtree with no ambiguity. Without markers you need two traversals."
+            ]
+          },
+          {
+            "q": "Iterative inorder: what are the two loops doing?",
+            "a": [
+              "The inner loop pushes the leftmost path from cur. Then pop, visit, and go to the right child, which starts a new leftmost descent. The outer loop runs while there is a current node or anything on the stack."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Bounds with int when node values can be INT_MIN or INT_MAX: use long long or nullable bounds.",
+          "Forgetting the null base case or checking a child before it exists.",
+          "Deep recursion on skewed trees overflowing the stack.",
+          "Max path sum: not clamping negative child gains to 0, or initialising the global to 0 when all values are negative (use INT_MIN or the root value).",
+          "Using a global accumulator without resetting it between test cases.",
+          "Serialize without separators: multi-digit and negative values become ambiguous."
+        ]
+      }
+    ],
+    "pattern": "Trees"
+  },
+  {
+    "slug": "dsa-heap",
+    "title": "Revise: Heaps / priority queue",
+    "kind": "REFRESHER",
+    "minutes": 12,
+    "deskMinutes": 25,
+    "intro": "A heap gives you the current best item in O(log n) while items keep arriving. Re-learn the C++ priority_queue comparator rules (the part everyone forgets), the size-k heap for top k, two heaps for a running middle, and k-way merge.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "Top k, k-th largest or k closest, especially when n is large or streaming: heap of size k.",
+          "Repeatedly take the most (or least) urgent item, change it, and put it back: greedy with a max-heap.",
+          "Running median or 'balance two halves' as numbers arrive: two heaps.",
+          "Merge k sorted sources, or always expand the smallest frontier: min-heap of current heads.",
+          "Scheduling with cooldowns or 'no two adjacent equal': take the most frequent available item each step, park used items until they are allowed again.",
+          "Near-miss: you need the k-th element once from a static array. nth_element is O(n) average and simpler.",
+          "Near-miss: max of a sliding window. A monotonic deque is O(n); a heap works but needs lazy deletion."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "std::priority_queue<T, Container, Compare> keeps the element that is 'largest' by Compare at top(). The default less<T> makes a max-heap. greater<T> makes a min-heap. A custom comparator returns true when a should be BELOW b, which feels backwards: 'return a > b' means smaller on top.",
+          "Size-k min-heap for the k largest: the top is the smallest of the best k seen so far. A new element only matters if it beats the top. After the scan, the top is the k-th largest. Cost is O(n log k) instead of O(n log n) for sorting.",
+          "Two heaps: a max-heap for the lower half and a min-heap for the upper half. Invariants: all of lo <= all of hi, and sizes differ by at most one. Then the middle is at one or both tops.",
+          "K-way merge: the next smallest overall must be one of the k current heads. Keep those in a min-heap, pop the smallest, push its successor.",
+          "Greedy with frequencies: always use the item with the most remaining copies first, because it is the hardest to place. Items that just ran cannot be used for a while, so hold them in a queue or a temporary list and push them back when allowed.",
+          "priority_queue has no decrease-key or arbitrary erase. Push a new entry and skip stale ones when popped (lazy deletion)."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "paragraphs": [
+          "All templates assume #include <bits/stdc++.h> and using namespace std. Type each one from memory first, then compare line by line."
+        ],
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "// priority_queue is a MAX-heap by default. Comparator answers \"a has LOWER\n// priority than b?\", so greater<> or \"a > b\" gives a min-heap.\npriority_queue<int> maxHeap;\npriority_queue<int, vector<int>, greater<int>> minHeap;\n// Pairs compare lexicographically: (dist, node) min-heap for Dijkstra-style use.\nusing PII = pair<int, int>;\npriority_queue<PII, vector<PII>, greater<PII>> byDist;\n// Custom rule with a lambda: highest count first, ties -> smaller char first.\nauto cmp = [](const pair<int, char>& a, const pair<int, char>& b) {\n    if (a.first != b.first) return a.first < b.first;  // smaller count = lower priority\n    return a.second > b.second;                        // larger char = lower priority\n};\npriority_queue<pair<int, char>, vector<pair<int, char>>, decltype(cmp)> tasks(cmp);",
+            "caption": "priority_queue declarations and a custom lambda comparator"
+          },
+          {
+            "lang": "cpp",
+            "text": "// k largest with a MIN-heap of size k: the top is the weakest of the best k,\n// i.e. the k-th largest. Anything not beating it is irrelevant.\nint kthLargest(const vector<int>& a, int k) {   // requires 1 <= k <= a.size()\n    priority_queue<int, vector<int>, greater<int>> pq;\n    for (int x : a) {\n        pq.push(x);\n        if ((int)pq.size() > k) pq.pop();          // evict the smallest\n    }\n    return pq.top();\n}\n// One-liner alternative, average O(n): nth_element(a.begin(), a.begin() + k - 1,\n//     a.end(), greater<int>()); then a[k - 1] is the k-th largest.",
+            "caption": "K-th largest with a min-heap of size k"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Two heaps: lo = max-heap of the smaller half, hi = min-heap of the larger half.\n// Invariants: every lo <= every hi; lo.size() == hi.size() or one more.\nstruct TwoHeaps {\n    priority_queue<int> lo;\n    priority_queue<int, vector<int>, greater<int>> hi;\n    void add(int x) {\n        lo.push(x);\n        hi.push(lo.top()); lo.pop();             // route through lo to keep order\n        if (hi.size() > lo.size()) { lo.push(hi.top()); hi.pop(); }  // rebalance\n    }\n    double middle() const {                      // call only when non-empty\n        if (lo.size() > hi.size()) return lo.top();\n        return ((double)lo.top() + hi.top()) / 2.0;\n    }\n};",
+            "caption": "Two heaps around the middle"
+          },
+          {
+            "lang": "cpp",
+            "text": "// K-way merge: heap holds the current head of each list as (value, list, index).\nvector<int> mergeK(const vector<vector<int>>& lists) {\n    using T = tuple<int, int, int>;\n    priority_queue<T, vector<T>, greater<T>> pq;\n    for (int i = 0; i < (int)lists.size(); ++i)\n        if (!lists[i].empty()) pq.emplace(lists[i][0], i, 0);\n    vector<int> out;\n    while (!pq.empty()) {\n        auto [v, li, idx] = pq.top(); pq.pop();\n        out.push_back(v);\n        if (idx + 1 < (int)lists[li].size()) pq.emplace(lists[li][idx + 1], li, idx + 1);\n    }\n    return out;\n}",
+            "caption": "K-way merge of sorted vectors"
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "push and pop: O(log n); top: O(1); building from a range with the constructor: O(n).",
+          "Size-k heap over n items: O(n log k) time, O(k) space.",
+          "Two heaps: O(log n) per add, O(1) to read the middle, O(n) space.",
+          "K-way merge of N total items: O(N log k) time, O(k) heap space.",
+          "nth_element: O(n) average, modifies the array."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "K-th largest in array → size-k min-heap, or nth_element with greater<int>().",
+          "K closest points → size-k MAX-heap by distance; evict the farthest; compare squared distances in long long.",
+          "Running median → two heaps; read lo.top() for odd counts, average the tops for even counts.",
+          "Merge k sorted linked lists → heap of (value, node pointer) or (value, list index).",
+          "Cooldown scheduling → count frequencies; max-heap of counts; process in rounds of n + 1 slots, or simulate time with a waiting queue.",
+          "Rearrange so no two equal adjacent → max-heap of (count, char); place the top, hold it back one step, then push it again; impossible if max count > (n + 1) / 2.",
+          "Top k frequent → count map, then a size-k min-heap of (count, value)."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "What does this declare: priority_queue<int, vector<int>, greater<int>> pq;",
+            "a": [
+              "A min-heap of int: pq.top() is the smallest element. You must spell out the container type to give the third parameter."
+            ]
+          },
+          {
+            "q": "You want the pair with the LARGEST count on top, ties broken by the SMALLEST char. Write the comparator rule in words.",
+            "a": [
+              "Return true when a has lower priority than b: a.count < b.count, or equal counts and a.char > b.char. That is the cmp in the first template."
+            ]
+          },
+          {
+            "q": "Why a MIN-heap for the k largest elements?",
+            "a": [
+              "You need fast access to the weakest member of the current top k so you can evict it when something better arrives. The min-heap puts that weakest member at the top."
+            ]
+          },
+          {
+            "q": "In TwoHeaps::add, why push into lo and immediately move lo's top to hi?",
+            "a": [
+              "It guarantees ordering: whatever moves to hi is the largest of lo plus the new value, so every element in lo stays <= every element in hi. The rebalance step then fixes only the sizes."
+            ]
+          },
+          {
+            "q": "How do you build a heap from an existing vector in O(n)?",
+            "a": [
+              "Use the range constructor: priority_queue<int> pq(v.begin(), v.end()); or std::make_heap on the vector. Pushing one by one is O(n log n)."
+            ]
+          },
+          {
+            "q": "How do you 'remove an arbitrary element' from a priority_queue?",
+            "a": [
+              "You cannot directly. Either use lazy deletion (record it as deleted, skip it when it reaches the top) or use std::multiset, which supports erase(find(x)) and gives min and max via begin() and prev(end())."
+            ]
+          },
+          {
+            "q": "Why is the impossibility check for no-two-adjacent rearrangement max count > (n + 1) / 2?",
+            "a": [
+              "The most frequent item needs a different item between each pair of its copies. In n slots, the best you can do is place it at every other position, which fits ceil(n / 2) = (n + 1) / 2 copies."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Comparator direction is inverted relative to sort: for sort, cmp(a, b) true puts a first; for priority_queue, it puts a lower.",
+          "Calling top() or pop() on an empty heap is undefined behaviour.",
+          "A lambda comparator must be passed to the constructor and its type given with decltype.",
+          "Averaging two ints for the median can overflow: convert to double or long long before adding.",
+          "Distances or products in comparators overflowing int.",
+          "Expecting priority_queue iteration order to be sorted: you can only see top()."
+        ]
+      }
+    ],
+    "pattern": "Heap / Priority Queue"
+  },
+  {
+    "slug": "dsa-backtracking",
+    "title": "Revise: Recursion & backtracking",
+    "kind": "REFRESHER",
+    "minutes": 13,
+    "deskMinutes": 30,
+    "intro": "Backtracking explores a decision tree: choose, explore, un-choose. Re-learn how to define the state, the start-index trick that prevents duplicate combinations, how to skip duplicate values, and pruning that cuts the tree early.",
+    "sections": [
+      {
+        "heading": "Recognise it",
+        "bullets": [
+          "'Return all' subsets, permutations, combinations, partitions, or valid strings: the output itself is exponential, so exhaustive search is expected.",
+          "Small constraints (n up to about 10 to 20, a short word on a small grid).",
+          "Each step makes a choice from a small set (digit to letter, open or close bracket, 4 grid directions).",
+          "Constraint satisfaction: placing items so that rules hold (queens, sudoku, word in a grid).",
+          "Combinations that hit a target sum with optional reuse of elements.",
+          "Near-miss: 'count the ways' or 'min or max' rather than 'list them' usually means DP; overlapping subproblems make backtracking too slow.",
+          "Near-miss: shortest path in an unweighted grid. Use BFS, not DFS."
+        ]
+      },
+      {
+        "heading": "Core ideas",
+        "paragraphs": [
+          "Template: if the state is complete, record it and return. Otherwise for each choice: apply it, recurse, undo it. The undo must reverse exactly what the apply did, so the state is clean for the next choice.",
+          "Order does not matter (subsets, combinations): loop from a start index and recurse with i + 1 (or i if elements can be reused). This builds each set in one canonical increasing order, so no duplicates.",
+          "Order matters (permutations): loop over all indices and skip used ones with a used[] array, or swap elements into position.",
+          "Duplicate values in input: sort, then skip a[i] when i > start and a[i] == a[i-1]. It means 'at this depth, do not start a branch with a value we already tried'. For permutations, the analogous rule is skip if a[i] == a[i-1] and !used[i-1].",
+          "Pruning: stop a branch as soon as it cannot succeed. On sorted input, if a[i] exceeds the remaining target, every later value does too, so break rather than continue. For bracket generation, only add a closer when closers used < openers used.",
+          "Grid search: mark the cell as visited when you enter it and restore it when you leave, so other paths can use it. Check bounds before reading the cell.",
+          "Pass large state by reference and mutate it; copy only when recording a result."
+        ]
+      },
+      {
+        "heading": "Templates",
+        "paragraphs": [
+          "All templates assume #include <bits/stdc++.h> and using namespace std. Type each one from memory first, then compare line by line."
+        ],
+        "code": [
+          {
+            "lang": "cpp",
+            "text": "// Subsets via \"pick the next element from index start onward\".\n// Every node of the recursion tree is a valid subset, so record on entry.\nvoid subsetsDfs(const vector<int>& a, int start, vector<int>& cur,\n                vector<vector<int>>& out) {\n    out.push_back(cur);\n    for (int i = start; i < (int)a.size(); ++i) {\n        cur.push_back(a[i]);                  // choose\n        subsetsDfs(a, i + 1, cur, out);       // explore (i + 1: no reuse)\n        cur.pop_back();                       // un-choose\n    }\n}\nvector<vector<int>> subsets(const vector<int>& a) {\n    vector<vector<int>> out;\n    vector<int> cur;\n    subsetsDfs(a, 0, cur, out);\n    return out;\n}",
+            "caption": "Subsets with a start index"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Permutations: at each depth try every unused element.\nvoid permDfs(const vector<int>& a, vector<bool>& used, vector<int>& cur,\n             vector<vector<int>>& out) {\n    if (cur.size() == a.size()) { out.push_back(cur); return; }\n    for (int i = 0; i < (int)a.size(); ++i) {\n        if (used[i]) continue;\n        used[i] = true;  cur.push_back(a[i]);\n        permDfs(a, used, cur, out);\n        used[i] = false; cur.pop_back();      // undo exactly what you did\n    }\n}\nvector<vector<int>> permutations(const vector<int>& a) {\n    vector<vector<int>> out;\n    vector<int> cur;\n    vector<bool> used(a.size(), false);\n    permDfs(a, used, cur, out);\n    return out;\n}",
+            "caption": "Permutations with a used[] array"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Combinations hitting a target; a is SORTED, each element used at most once,\n// a may contain duplicates but output combos must be unique.\nvoid comboDfs(const vector<int>& a, int start, int remain, vector<int>& cur,\n              vector<vector<int>>& out) {\n    if (remain == 0) { out.push_back(cur); return; }\n    for (int i = start; i < (int)a.size(); ++i) {\n        if (i > start && a[i] == a[i - 1]) continue;  // same value, same depth: skip\n        if (a[i] > remain) break;                     // sorted: the rest are bigger too\n        cur.push_back(a[i]);\n        comboDfs(a, i + 1, remain - a[i], cur, out);  // i + 1: each used once\n        cur.pop_back();\n    }\n}\nvector<vector<int>> combos(vector<int> a, int target) {   // positive values\n    sort(a.begin(), a.end());\n    vector<vector<int>> out;\n    vector<int> cur;\n    comboDfs(a, 0, target, cur, out);\n    return out;\n}",
+            "caption": "Combinations to a target: duplicate skip and pruning"
+          },
+          {
+            "lang": "cpp",
+            "text": "// Grid backtracking: mark a cell on entry, unmark on exit, so other paths can use it.\n// Example: count simple paths from (0,0) to bottom-right avoiding '#'.\nint countPaths(vector<string>& g, int r, int c) {\n    int R = g.size(), C = g[0].size();\n    if (r < 0 || c < 0 || r >= R || c >= C || g[r][c] != '.') return 0;  // bounds first\n    if (r == R - 1 && c == C - 1) return 1;\n    g[r][c] = '#';                                   // mark: on the current path\n    static const int dr[] = {1, -1, 0, 0}, dc[] = {0, 0, 1, -1};\n    int total = 0;\n    for (int d = 0; d < 4; ++d) total += countPaths(g, r + dr[d], c + dc[d]);\n    g[r][c] = '.';                                   // unmark: restore the grid\n    return total;\n}",
+            "caption": "Grid backtracking: mark and unmark"
+          }
+        ]
+      },
+      {
+        "heading": "Complexity",
+        "bullets": [
+          "Subsets: O(n * 2^n) time including copying each subset; O(n) recursion depth.",
+          "Permutations: O(n * n!) time; O(n) depth plus the used array.",
+          "Combination sum: exponential, bounded by the number of nodes in the pruned tree; sorting and early break help a lot in practice.",
+          "Grid path search: up to O(4^L) for path length L (3^L after the first step since you cannot go back); O(L) depth.",
+          "Output size usually dominates, so these are optimal up to constant factors."
+        ]
+      },
+      {
+        "heading": "Variants to know",
+        "bullets": [
+          "Subsets with duplicates → sort and skip a[i] == a[i-1] when i > start.",
+          "Combination sum with unlimited reuse → recurse with i instead of i + 1; still break when a[i] > remain.",
+          "Permutations with duplicates → sort, skip a[i] == a[i-1] && !used[i-1].",
+          "Phone keypad letter combinations → depth is the digit index, choices are that digit's letters; handle empty input as no combinations.",
+          "Balanced bracket strings → state is (open used, close used); add '(' if open < n, add ')' if close < open.",
+          "Word in a grid → DFS from each matching start cell, match index k against the word, mark visited by overwriting the cell temporarily.",
+          "Palindrome partitioning or N-Queens → same choose/explore/undo shape with a validity check before recursing."
+        ]
+      },
+      {
+        "heading": "Self-test",
+        "qa": [
+          {
+            "q": "Why does recursing with i + 1 (not start + 1) prevent duplicate combinations?",
+            "a": [
+              "Each combination is built in increasing index order. After choosing a[i], later picks come only from indices after i, so {1,2} and {2,1} cannot both appear. start + 1 would allow reusing indices between start and i."
+            ]
+          },
+          {
+            "q": "In comboDfs, why i > start in the duplicate check and not i > 0?",
+            "a": [
+              "i > start means 'not the first option at this depth'. The first option may equal the previous element legitimately (using two equal values in one combination, like {1,1,6}). i > 0 would wrongly forbid that."
+            ]
+          },
+          {
+            "q": "Why break rather than continue when a[i] > remain?",
+            "a": [
+              "The array is sorted, so every later a[j] is also larger than remain. continue would just check and reject them one by one; break cuts the whole rest of the loop."
+            ]
+          },
+          {
+            "q": "How do you compute the subsets of n distinct items without recursion?",
+            "a": [
+              "Iterate mask from 0 to (1 << n) - 1; bit i set means include a[i]. Works for n up to about 20. Use 1LL << n if n can reach 31 or more."
+            ]
+          },
+          {
+            "q": "What is the bug if a grid search forgets to unmark?",
+            "a": [
+              "Cells used by a failed path stay blocked, so later paths that need them are wrongly rejected. Results are missing, not extra, which is easy to miss in testing."
+            ]
+          },
+          {
+            "q": "How would you change the subsets template to only output subsets of size k?",
+            "a": [
+              "Record only when cur.size() == k and return. Also prune: if cur.size() + (n - i) < k, there are not enough elements left, so stop."
+            ]
+          },
+          {
+            "q": "Why pass cur by reference and copy only when recording?",
+            "a": [
+              "Copying at every call costs O(n) per node for nothing. Mutating a shared vector with push_back and pop_back is O(1) per step; the O(n) copy happens only at leaves you keep."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Forgetting to undo (pop_back, used[i] = false, restore the grid cell) on every path, including early returns.",
+          "Duplicate skip without sorting first.",
+          "Checking grid bounds after indexing instead of before.",
+          "Recording a reference to cur instead of a copy (out.push_back(cur) copies; storing pointers does not).",
+          "Using 1 << n with n >= 31 overflows int.",
+          "Missing the empty-input case: subsets of {} is {{}}, but letter combinations of an empty string is usually an empty list."
+        ]
+      }
+    ],
+    "pattern": "Backtracking"
+  }
+]

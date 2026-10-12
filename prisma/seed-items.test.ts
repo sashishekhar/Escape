@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays, fromDbDate, type ISODate } from "../lib/dates";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
-import { CHEATSHEETS, GUIDES, WALKTHROUGHS, walkthroughProject } from "../lib/guides";
+import { CHEATSHEETS, GUIDES, REFRESHERS, WALKTHROUGHS, walkthroughProject } from "../lib/guides";
 import { JS_WRITEUPS, PREMIUM_WRITEUPS, STUDY_WRITEUPS, WRITEUPS } from "../lib/problems";
 import { PROGRAM_START, PROGRAM_WEEKS } from "../lib/program";
 import { buildToday, type QueueItem, type QueueReview } from "../lib/queue";
@@ -26,11 +26,26 @@ describe("seed data", () => {
     }
   });
 
-  it("starts the DSA backlog with one diagnostic problem per pattern", () => {
-    const dsa = seeds.filter((s) => s.track === "DSA").sort((a, b) => a.order - b.order);
+  it("starts the DSA backlog with each pattern's revision, then its one diagnostic problem", () => {
+    const dsa = seeds.filter((s) => s.track === "DSA" && s.mode === "DESK").sort((a, b) => a.order - b.order);
     const diagnostics = dsa.filter((s) => s.diagnostic);
-    expect(dsa.slice(0, diagnostics.length).every((s) => s.diagnostic)).toBe(true);
+    const early = dsa.slice(0, diagnostics.length + REFRESHERS.length);
+    expect(early.every((s) => s.diagnostic || s.kind === "REVISE")).toBe(true);
     expect(new Set(diagnostics.map((s) => s.pattern)).size).toBe(diagnostics.length);
+    for (const r of early.filter((s) => s.kind === "REVISE")) {
+      const diag = early.find((s) => s.diagnostic && s.pattern === r.pattern);
+      expect(diag && diag.order > r.order, r.key).toBe(true);
+    }
+  });
+
+  it("never makes a problem Striver solves in a revision video a diagnostic", () => {
+    const solved = new Set((JSON.parse(readFileSync("seed/striver.json", "utf8")) as { videos: { solves?: string[] }[] }[]).flatMap((p) => p.videos.flatMap((v) => v.solves ?? [])));
+    const dsaPatterns = new Set(seeds.filter((s) => s.track === "DSA" && s.kind === "PROBLEM").map((s) => s.pattern));
+    for (const d of seeds.filter((s) => s.diagnostic)) {
+      // Trie's only core problem is the one in its video, so it stays (re-implemented from memory)
+      if (d.pattern !== "Trie") expect(solved.has(d.key.replace(/^dsa:/, "")), d.key).toBe(false);
+    }
+    expect(dsaPatterns.size).toBeGreaterThan(0);
   });
 });
 
