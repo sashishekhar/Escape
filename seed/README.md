@@ -8,6 +8,15 @@ How the syllabus in this folder was chosen (last refreshed 12 Oct 2026), and how
 - **Result:** most of the old list was already high-signal. 12 low-signal problems were swapped for frequently asked ones (Next Permutation, String Compression, Subarray Product Less Than K, Minimum Remove to Make Valid Parentheses, Basic Calculator II, Capacity To Ship Packages, Split Array Largest Sum, Reorganize String, Letter Combinations, Generate Parentheses, Longest Palindromic Subsequence, First Missing Positive). The 4 weakest bonus problems were dropped so the plan still fits 8 weeks.
 - **Premium, written up in the app:** every slug was checked against LeetCode's API. Six often-asked Premium-only problems (Meeting Rooms II, Alien Dictionary, Binary Tree Vertical Order Traversal, Encode and Decode Strings, Design Hit Counter, Graph Valid Tree) link to `/problems/<slug>` instead, a page that shows the problem from `premium.json`: statement in our own words, examples, constraints and a C++ signature. To add one, put its row in `dsa.json` and its write-up in `premium.json` (same slug and title).
 - **Order:** diagnostics first, then every core problem, then bonus ones, each in file order.
+
+## DSA study write-ups (`study.json`, 24 problems)
+
+Important problems with no desk time in the 8 weeks (many were cut from `dsa.json` to make the plan fit): Decode Ways, House Robber II, Target Sum, Stock with Cooldown, K Closest Points, Hand of Straights, Redundant Connection, Min Cost to Connect All Points, Swim in Rising Water, Path With Minimum Effort, Design Twitter, Add and Search Words, Continuous Subarray Sum, Minimum Interval to Include Each Query, Distinct Subsequences, Interleaving String, Surrounded Regions, Longest Valid Parentheses, Maximal Square, Minimum Arrows to Burst Balloons, Kth Smallest in a Sorted Matrix, Find the Duplicate Number, Bus Routes, Maximum Frequency Stack.
+
+- Each is a 10-minute commute item (15 for Hard), `Study: <title>`, opening `/problems/<slug>`: the statement, then (behind *Show the solution*) the key idea, steps, complexity, pitfalls and a C++ solution.
+- Every solution was compiled and run against the examples plus edge cases (with address/UB sanitizers) before it was added.
+- Logging one schedules phone flashcards (7 and 21 days, or 3 and 10 when it didn't click), never a desk re-solve. Study items don't count toward pattern strength, mocks or the interview warm-up.
+- To add one, append to `study.json` with the same fields; its slug must not also be in `dsa.json`.
 - **Recent interview reports** (LeetCode Discuss, Glassdoor, 2026) match this mix: sliding window, monotonic stack, DP and graphs in Amazon SDE-2 loops, and string/array mediums at Google.
 
 ## System design (`hld.json`) and LLD (`lld.json`)
