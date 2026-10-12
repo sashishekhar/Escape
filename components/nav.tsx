@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarCheckIcon, ChartNoAxesColumnIcon, LayersIcon, ListOrderedIcon, NotebookPenIcon } from "lucide-react";
+import { SyncBadge } from "@/components/sync/outbox-sync";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
@@ -37,9 +38,13 @@ export function Nav() {
               {label}
             </Link>
           ))}
+          <SyncBadge className="ml-auto border-rematch text-rematch" />
         </div>
       </nav>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-black bg-panel pb-[env(safe-area-inset-bottom)] md:hidden">
+        <div className="flex justify-end px-2 pt-1 empty:hidden">
+          <SyncBadge />
+        </div>
         <div className="grid grid-cols-5">
           {LINKS.map(({ href, label, icon: Icon, match }) => (
             <Link

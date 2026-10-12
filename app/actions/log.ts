@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action";
 import { addDays, fromDbDate, toDbDate, todayIST } from "@/lib/dates";
+import { replayDate } from "@/lib/outbox";
 import { prisma } from "@/lib/prisma";
 import { isReviewSuccess, nextReview, planReviews } from "@/lib/review";
 import { hasSession } from "@/lib/session";
@@ -16,19 +17,23 @@ const logSchema = z
     minutes: z.number().int().min(1).max(600),
     confidence: z.number().int().min(1).max(5),
     note: z.string().max(4000).optional(),
+    /** IST date the card was cleared on the device; only differs from today for offline replays */
+    doneOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   })
   .refine((v) => !!v.itemId !== !!v.reviewId, { message: "Provide exactly one of itemId or reviewId" });
 
 export type LogInput = z.infer<typeof logSchema>;
 
+const SESSION_EXPIRED = { success: false, error: "Session expired. Log in again.", code: "AUTH" } as const;
+
 /** Logs an attempt on an item or a review and schedules the next spaced review. */
 export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDueOn: string | null }>> {
-  if (!(await hasSession())) return { success: false, error: "Session expired. Log in again." };
+  if (!(await hasSession())) return SESSION_EXPIRED;
   const parsed = logSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
   const { itemId, reviewId, result, minutes, confidence } = parsed.data;
   const note = parsed.data.note?.trim() || null;
-  const today = todayIST();
+  const today = replayDate(parsed.data.doneOn, todayIST());
   const doneOn = toDbDate(today);
 
   try {
@@ -81,7 +86,7 @@ export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDu
 
 /** Reverts a mis-tapped completion from today: removes today's attempt and the review it scheduled. */
 export async function undoItem(itemId: string): Promise<ActionResult> {
-  if (!(await hasSession())) return { success: false, error: "Session expired. Log in again." };
+  if (!(await hasSession())) return SESSION_EXPIRED;
   const today = toDbDate(todayIST());
   try {
     await prisma.$transaction(async (tx) => {
@@ -93,6 +98,34 @@ export async function undoItem(itemId: string): Promise<ActionResult> {
       // Finished today, so any pending review was scheduled by today's completion
       await tx.review.deleteMany({ where: { itemId, status: "PENDING" } });
       await tx.item.update({ where: { id: itemId }, data: { status: "TODO", completedOn: null } });
+    });
+    revalidatePath("/", "layout");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "Could not undo" };
+  }
+}
+
+/**
+ * Reverts a review logged today (a mis-swipe on a flashcard, a mis-logged rematch): removes the
+ * attempt, the follow-up review it scheduled, and makes the review due again.
+ */
+export async function undoReview(reviewId: string): Promise<ActionResult> {
+  if (!(await hasSession())) return SESSION_EXPIRED;
+  const today = toDbDate(todayIST());
+  try {
+    await prisma.$transaction(async (tx) => {
+      const review = await tx.review.findUnique({ where: { id: reviewId } });
+      if (!review || review.status !== "DONE" || fromDbDate(review.completedOn) !== todayIST()) {
+        throw new Error("Only reviews finished today can be undone");
+      }
+      const attempt = await tx.attempt.findFirst({ where: { reviewId, doneOn: today }, orderBy: { createdAt: "desc" } });
+      if (attempt) {
+        // The next review in the plan was created in the same transaction as this attempt
+        await tx.review.deleteMany({ where: { itemId: review.itemId, status: "PENDING", createdAt: { gte: attempt.createdAt } } });
+        await tx.attempt.delete({ where: { id: attempt.id } });
+      }
+      await tx.review.update({ where: { id: reviewId }, data: { status: "PENDING", completedOn: null } });
     });
     revalidatePath("/", "layout");
     return { success: true };

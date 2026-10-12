@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { ListSkeleton, MissingDb, PageShell } from "@/components/page-shell";
 import { CutButton } from "@/components/progress/cut-button";
-import { HudLabel, PixelBar, PixelTitle } from "@/components/retro";
+import { DownloadIcon } from "lucide-react";
+import { HudLabel, PX_BTN, PixelBar, PixelTitle } from "@/components/retro";
+import { buttonVariants } from "@/components/ui/button";
 import { getProgress, type PatternStat, type TrackProgress } from "@/lib/data";
 import { todayIST } from "@/lib/dates";
 import { MIN_ACTIVE_DAYS } from "@/lib/projection";
@@ -53,6 +55,17 @@ async function ProgressView() {
       </section>
 
       <PatternTable patterns={patterns} />
+
+      <section className="space-y-2">
+        <PixelTitle as="h2">▸ Save file</PixelTitle>
+        <p className="text-sm text-dim">
+          Everything you&apos;ve logged, as one JSON file. A copy is also emailed every Sunday with the morning brief.
+        </p>
+        {/* A plain link (not next/link): it's a file download, not a page */}
+        <a href="/api/export" download className={cn(buttonVariants(), PX_BTN.secondary)}>
+          <DownloadIcon /> Download backup
+        </a>
+      </section>
     </div>
   );
 }
