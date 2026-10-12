@@ -107,7 +107,7 @@ If a Sunday item doesn't fit in its block, it slips to the next free Sunday. **I
 **Why:** sick days, travel and real interviews will happen. Today has to stay zero-decision on those days, and the projections have to stay honest.
 - **Off day:** budget 0, except due flashcards (optional). Days marked off are excluded from the 7-day pace average, so one sick day doesn't push every projection back.
 - **Interview day:** Today shows only a 30-min warm-up (2 easy CLEAN re-solves from your strongest patterns, plus that company's pipeline notes), and everything else waits.
-- Stored like `lowEnergyDates` on `Setting` (for example `dayModes: Json`), and set from the same HUD switch, which becomes a three-way choice: Normal / Easy / Off / Interview.
+- Stored like `lowEnergyDates` on `Setting` (for example `dayModes: Json`), and set from the same HUD switch, which becomes a four-way choice: Normal / Easy / Off / Interview.
 - **Recalibration:** compare actual against estimated minutes per track and kind over the last 14 days, and scale `estMinutes` of unstarted items with a clamped factor (0.6×–1.6×). Projections and daily fill then match your real pace.
 - Fix: `lib/data.ts` computes the program end from `PROGRAM_START`. It should read `Setting.startDate`, like `lib/today.ts` does.
 
