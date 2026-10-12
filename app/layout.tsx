@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Press_Start_2P, VT323 } from "next/font/google";
-import { Nav } from "@/components/nav";
+import { Suspense } from "react";
+import { Nav, NavFallback } from "@/components/nav";
 import { SwRegister } from "@/components/sw-register";
 import { OutboxSync } from "@/components/sync/outbox-sync";
 import { Toaster } from "@/components/ui/sonner";
@@ -33,7 +34,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`dark ${vt323.variable} ${pressStart.variable} h-full`}>
       <body className="flex min-h-full flex-col bg-ink text-foreground">
-        <Nav />
+        {/* usePathname() needs a Suspense boundary on routes with params unknown at build time (/tracks/[track]) */}
+        <Suspense fallback={<NavFallback />}>
+          <Nav />
+        </Suspense>
         <div className="flex-1 pb-28 md:pb-0">{children}</div>
         <Toaster
           theme="dark"
@@ -46,7 +50,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
         <SwRegister />
-        <OutboxSync />
+        <Suspense fallback={null}>
+          <OutboxSync />
+        </Suspense>
       </body>
     </html>
   );
