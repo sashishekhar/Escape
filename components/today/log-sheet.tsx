@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { logAttempt } from "@/app/actions/log";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Card } from "@/lib/today";
 import type { Result } from "@/lib/types";
 import { HudLabel, PX_BTN, PX_TOGGLE } from "@/components/retro";
+import { submitLog } from "@/components/sync/outbox";
 import { reviewLabel } from "./item-card";
 
 export interface LogTarget {
@@ -78,20 +78,20 @@ function LogForm({ target, onClose }: { target: LogTarget; onClose: () => void }
 
   const submit = () =>
     startTransition(async () => {
-      const res = await logAttempt({
+      const res = await submitLog({
         ...(card.review ? { reviewId: card.review.id } : { itemId: card.item.id }),
         result,
         confidence,
         minutes: Math.max(1, Math.round(Number(minutes) || card.entry.estMinutes)),
         note,
       });
-      if (!res.success) {
+      if (res.status === "error") {
         toast.error(res.error);
         return;
       }
       target.clearTimer();
-      const next = res.data?.nextDueOn;
-      toast.success(next ? `Quest cleared! Rematch on ${next}` : "Quest cleared!");
+      if (res.status === "queued") toast(`Quest cleared! ${res.message}`);
+      else toast.success(res.nextDueOn ? `Quest cleared! Rematch on ${res.nextDueOn}` : "Quest cleared!");
       onClose();
     });
 

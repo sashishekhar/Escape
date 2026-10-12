@@ -1,12 +1,14 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { ExternalLinkIcon } from "lucide-react";
 import { toast } from "sonner";
-import { logFlashcard } from "@/app/actions/backlog";
+import { undoReview } from "@/app/actions/log";
 import { HudLabel, PX_BTN, PixelBar, PixelTag } from "@/components/retro";
+import { discardQueued, submitLog } from "@/components/sync/outbox";
 import { Button } from "@/components/ui/button";
 import type { Flashcard } from "@/lib/data";
+import { flashcardLog, pendingIds, readOutbox } from "@/lib/outbox";
 import { TRACK_STYLE } from "@/lib/track-style";
 import { TRACK_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -16,13 +18,24 @@ const SWIPE_PX = 80;
 /** One card at a time: recall out loud, reveal, then Got it (swipe right) or Shaky (swipe left). */
 export function FlashcardDeck({ cards: initial }: { cards: Flashcard[] }) {
   // Snapshot: answered cards drop out of the server list on refresh, which would shift the index
-  const [cards] = useState(initial);
+  const [cards, setCards] = useState(initial);
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [dx, setDx] = useState(0);
   const startX = useRef<number | null>(null);
   const [pending, startTransition] = useTransition();
   const card = cards[index];
+
+  // A cached page opened offline still lists cards answered earlier on this device; hide those
+  useEffect(() => {
+    let local: Storage | null = null;
+    try {
+      local = window.localStorage;
+    } catch {}
+    const pending = pendingIds(readOutbox(local));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- outbox lives in localStorage, read after hydration
+    if (pending.size) setCards((cs) => cs.filter((c) => !pending.has(c.reviewId)));
+  }, []);
 
   if (!card) {
     return (
@@ -35,12 +48,26 @@ export function FlashcardDeck({ cards: initial }: { cards: Flashcard[] }) {
 
   const answer = (gotIt: boolean) =>
     startTransition(async () => {
-      const res = await logFlashcard(card.reviewId, gotIt);
-      if (!res.success) {
+      const at = index;
+      const res = await submitLog(flashcardLog(card.reviewId, gotIt));
+      if (res.status === "error") {
         toast.error(res.error);
+        setDx(0);
         return;
       }
-      toast.success(res.data?.nextDueOn ? `Next on ${res.data.nextDueOn}` : "Mastered: card retired");
+      // A mis-swipe would restart (or skip ahead in) this card's whole plan, so every answer can be undone
+      const undo = async () => {
+        if (res.status === "queued") discardQueued(card.reviewId);
+        else {
+          const u = await undoReview(card.reviewId);
+          if (!u.success) return void toast.error(u.error);
+        }
+        setIndex(at);
+        setRevealed(false);
+      };
+      const message =
+        res.status === "queued" ? res.message : res.nextDueOn ? `Next on ${res.nextDueOn}` : "Mastered: card retired";
+      toast(message, { action: { label: "Undo", onClick: () => void undo() } });
       setRevealed(false);
       setDx(0);
       setIndex((i) => i + 1);

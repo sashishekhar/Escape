@@ -120,3 +120,46 @@ function careerItems(): Seed[] {
 export function buildSeedItems(): Seed[] {
   return [...dsaItems(), ...hldItems(), ...lldItems(), ...webdevItems(), ...careerItems()];
 }
+
+/**
+ * Fields a re-seed may refresh on an item that already exists: content only.
+ * Backlog position, bonus/core and progress are your decisions, so `order`, `priority`,
+ * `status` and `completedOn` are never touched once an item is in the database.
+ */
+export function seedUpdate(seed: Seed) {
+  return {
+    title: seed.title,
+    url: seed.url ?? null,
+    pattern: seed.pattern ?? null,
+    difficulty: seed.difficulty ?? null,
+    hint: seed.hint ?? null,
+    estMinutes: seed.estMinutes,
+    mode: seed.mode,
+    diagnostic: seed.diagnostic ?? false,
+    availableOn: seed.availableOn ?? null,
+  };
+}
+
+/**
+ * Backlog position for each seed that isn't in the database yet. On a fresh database seeds keep
+ * their file order; in a track that already has items, new seeds are appended after the last one,
+ * so a re-seed never drops them into the middle of an order you've rearranged.
+ */
+export function newItemOrders(seeds: Seed[], existing: { key: string; track: string; order: number }[]): Map<string, number> {
+  const existingKeys = new Set(existing.map((i) => i.key));
+  const last = new Map<string, number>();
+  for (const i of existing) last.set(i.track, Math.max(last.get(i.track) ?? -Infinity, i.order));
+
+  const orders = new Map<string, number>();
+  for (const s of seeds) {
+    if (existingKeys.has(s.key)) continue;
+    const prev = last.get(s.track);
+    if (prev === undefined) {
+      orders.set(s.key, s.order);
+      continue;
+    }
+    orders.set(s.key, prev + 10);
+    last.set(s.track, prev + 10);
+  }
+  return orders;
+}
