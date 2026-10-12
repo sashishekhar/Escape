@@ -4,7 +4,7 @@ import { prisma } from "./prisma";
 import { CALIBRATION_DAYS, calibrated, calibrationFactors } from "./calibration";
 import { restDays } from "./day-mode";
 import { buildRevisionSheet } from "./revision";
-import { isMockNote, mockStats, type MockCandidate } from "./mock";
+import { REAL_NOTE, isMockNote, isRealNote, mockStats, type MockCandidate } from "./mock";
 import { PROGRAM_START, PROGRAM_WEEKS } from "./program";
 import { projectTrack, type Projection } from "./projection";
 import { patternKey, patternStrength } from "./strength";
@@ -129,7 +129,7 @@ export async function getReviewDeck(today: ISODate) {
             track: true,
             pattern: true,
             url: true,
-            attempts: { where: { note: { not: null } }, orderBy: { createdAt: "desc" }, take: 1, select: { note: true } },
+            attempts: { where: REAL_NOTE, orderBy: { createdAt: "desc" }, take: 1, select: { note: true } },
           },
         },
       },
@@ -179,7 +179,7 @@ export interface NoteEntry {
 
 export async function getNotes(): Promise<NoteEntry[]> {
   const attempts = await prisma.attempt.findMany({
-    where: { note: { not: null } },
+    where: REAL_NOTE,
     orderBy: { createdAt: "desc" },
     include: { item: { select: { title: true, track: true, pattern: true, url: true } } },
   });
@@ -210,7 +210,7 @@ export async function getRevisionSheet() {
       pattern: i.pattern,
       url: i.url,
       result: i.attempts[0].result,
-      note: i.attempts.find((a) => a.note)?.note ?? null,
+      note: i.attempts.find((a) => isRealNote(a.note))?.note ?? null,
     }))
   );
 }

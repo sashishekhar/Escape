@@ -5,6 +5,7 @@ import { pickWarmup, resolveDayMode, type WarmupCandidate } from "./day-mode";
 import { dueSteps, hasInterviewOn, isApplication, type DueStep } from "./pipeline";
 import { prisma } from "./prisma";
 import { PROGRAM_START } from "./program";
+import { isRealNote } from "./mock";
 import { buildToday, type Entry, type Section, type Today } from "./queue";
 import type { Mode, Track } from "./types";
 
@@ -46,7 +47,8 @@ export interface ViewSection extends Omit<Section, "entries"> {
 export async function getTodayView(date: ISODate): Promise<TodayView> {
   const [allItems, reviews, setting, dsaStrength, calibration] = await Promise.all([
     prisma.item.findMany({
-      include: { attempts: { orderBy: { createdAt: "desc" }, take: 1, select: { note: true, result: true } } },
+      // Latest few: [0] gives the latest result; the note is the latest real one (a bare [Mock] tag isn't)
+      include: { attempts: { orderBy: { createdAt: "desc" }, take: 5, select: { note: true, result: true } } },
     }),
     prisma.review.findMany({
       // All pending reviews: buildToday decides what's due (the week-8 sweep pulls weak ones forward)
@@ -128,7 +130,7 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
         estMinutes: i.estMinutes,
         hint: i.hint,
         diagnostic: i.diagnostic,
-        lastNote: i.attempts[0]?.note ?? null,
+        lastNote: i.attempts.find((a) => isRealNote(a.note))?.note ?? null,
       },
       review: review ? { id: review.id, mode: review.mode, step: review.step, total: review.gaps.length } : null,
     };
