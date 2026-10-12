@@ -4,7 +4,7 @@ import { PROGRAM_START, PROGRAM_WEEKS } from "../lib/program";
 import { buildToday, type QueueItem, type QueueReview } from "../lib/queue";
 import { nextReview, planReviews, isReviewSuccess } from "../lib/review";
 import type { Result, Track } from "../lib/types";
-import { buildSeedItems, newItemOrders, seedUpdate } from "./seed-items";
+import { buildSeedItems, isSeedKey, newItemOrders, seedUpdate, staleSeedKeys } from "./seed-items";
 
 const seeds = buildSeedItems();
 
@@ -26,6 +26,28 @@ describe("seed data", () => {
     const diagnostics = dsa.filter((s) => s.diagnostic);
     expect(dsa.slice(0, diagnostics.length).every((s) => s.diagnostic)).toBe(true);
     expect(new Set(diagnostics.map((s) => s.pattern)).size).toBe(diagnostics.length);
+  });
+});
+
+describe("SEED_SYNC", () => {
+  it("finds dropped syllabus items, never custom items or applications", () => {
+    const stale = staleSeedKeys(seeds, [seeds[0].key, "dsa:hand-of-straights", "hld:old-topic:recall", "custom:abc", "app:xyz"]);
+    expect(stale).toEqual(["dsa:hand-of-straights", "hld:old-topic:recall"]);
+    expect(isSeedKey("custom:abc")).toBe(false);
+  });
+});
+
+describe("curriculum sources", () => {
+  it("links specific videos or playlists only by ID, and everything else by search", () => {
+    for (const s of seeds.filter((x) => x.url?.includes("youtube.com"))) {
+      expect(s.url, s.key).toMatch(/^https:\/\/www\.youtube\.com\/(watch\?v=[\w-]{11}|playlist\?list=[\w-]+|results\?search_query=.+)$/);
+    }
+  });
+
+  it("points each recall at a written breakdown or real write-up when there is one", () => {
+    const recall = seeds.find((s) => s.key === "hld:design-a-url-shortener:recall")!;
+    expect(recall.url).toContain("hellointerview.com");
+    expect(recall.hint).toContain("compare with");
   });
 });
 

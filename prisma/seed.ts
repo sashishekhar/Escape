@@ -3,15 +3,32 @@ import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaClient } from "../generated/prisma/client";
 import { toDbDate } from "../lib/dates";
 import { PROGRAM_START } from "../lib/program";
-import { buildSeedItems, newItemOrders, seedUpdate } from "./seed-items";
+import { buildSeedItems, newItemOrders, seedUpdate, staleSeedKeys } from "./seed-items";
 
 const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL! }) });
 
+/**
+ * `npx prisma db seed`: safe at any time. Existing items get content updates only; new ones are appended.
+ * `SEED_SYNC=1 npx prisma db seed`: before you've logged anything, make the backlogs match the seed files
+ * exactly: remove syllabus items that were dropped, and reset order and core/bonus to the files.
+ * Custom items and job applications are never touched. Refuses once any attempt exists.
+ */
 async function main() {
+  const sync = process.env.SEED_SYNC === "1";
   const seeds = buildSeedItems();
   const ids = new Map<string, string>();
+
+  if (sync) {
+    const attempts = await prisma.attempt.count();
+    if (attempts > 0) throw new Error(`SEED_SYNC refused: ${attempts} attempts are logged. Run without SEED_SYNC to add new items safely.`);
+    const stale = staleSeedKeys(seeds, (await prisma.item.findMany({ select: { key: true } })).map((i) => i.key));
+    // Follow-ups first, then parents (afterId is SET NULL on delete anyway); reviews cascade
+    const { count } = await prisma.item.deleteMany({ where: { key: { in: stale } } });
+    console.log(`SEED_SYNC: removed ${count} dropped syllabus items`, stale);
+  }
+
   const existing = await prisma.item.findMany({ select: { key: true, track: true, order: true } });
-  const orders = newItemOrders(seeds, existing);
+  const orders = sync ? new Map<string, number>() : newItemOrders(seeds, existing);
 
   // Parents come before their follow-ups in each list, so afterKey always resolves.
   // Re-running is safe: existing items only get content updates (seedUpdate), never order/priority/progress.
@@ -21,7 +38,8 @@ async function main() {
     const row = await prisma.item.upsert({
       where: { key: data.key },
       create: { ...data, order, afterId },
-      update: { ...seedUpdate(data), afterId },
+      // Sync (nothing logged yet) also resets backlog order and core/bonus to the files
+      update: sync ? { ...seedUpdate(data), order: data.order, priority: data.priority, afterId } : { ...seedUpdate(data), afterId },
       select: { id: true },
     });
     ids.set(data.key, row.id);
