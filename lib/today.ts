@@ -1,5 +1,6 @@
 import { fromDbDate, type ISODate } from "./dates";
-import { getDsaStrength, toApplication } from "./data";
+import { calibrated } from "./calibration";
+import { getCalibration, getDsaStrength, toApplication } from "./data";
 import { pickWarmup, resolveDayMode, type WarmupCandidate } from "./day-mode";
 import { dueSteps, hasInterviewOn, isApplication, type DueStep } from "./pipeline";
 import { prisma } from "./prisma";
@@ -43,7 +44,7 @@ export interface ViewSection extends Omit<Section, "entries"> {
 }
 
 export async function getTodayView(date: ISODate): Promise<TodayView> {
-  const [allItems, reviews, setting, dsaStrength] = await Promise.all([
+  const [allItems, reviews, setting, dsaStrength, calibration] = await Promise.all([
     prisma.item.findMany({
       include: { attempts: { orderBy: { createdAt: "desc" }, take: 1, select: { note: true, result: true } } },
     }),
@@ -54,6 +55,7 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
     prisma.setting.findUnique({ where: { id: 1 } }),
     // Solves before today only, so the list doesn't reshuffle while you work through it
     getDsaStrength(date),
+    getCalibration(date),
   ]);
   // Applications live in the Item table but are never study quests
   const items = allItems.filter((i) => !isApplication(i));
@@ -80,7 +82,8 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
       track: i.track,
       kind: i.kind,
       mode: i.mode,
-      estMinutes: i.estMinutes,
+      // Unstarted items take as long as that kind of work really takes you (lib/calibration.ts)
+      estMinutes: i.status === "TODO" ? calibrated(i.estMinutes, i.track, i.kind, calibration) : i.estMinutes,
       order: i.order,
       status: i.status,
       completedOn: fromDbDate(i.completedOn),
