@@ -1,0 +1,492 @@
+[
+  {
+    "pattern": "Arrays & Hashing",
+    "videos": [
+      {
+        "video": "oO5uLE7EUlM",
+        "seconds": 1391,
+        "title": "Longest Consecutive Sequence",
+        "covers": "HashSet trick: only start counting from sequence starts; O(n)",
+        "solves": [
+          "longest-consecutive-sequence"
+        ]
+      },
+      {
+        "video": "xvNwoz-ufXA",
+        "seconds": 1449,
+        "title": "Count Subarray Sum Equals K",
+        "covers": "Prefix sum + hashmap of counts template (map[0]=1)",
+        "solves": [
+          "subarray-sum-equals-k"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "Two Pointers",
+    "videos": [
+      {
+        "video": "DhFh8Kw7ymk",
+        "seconds": 2305,
+        "title": "3Sum",
+        "covers": "Sort + fix one + two pointers, skipping duplicates",
+        "solves": [
+          "3sum"
+        ]
+      },
+      {
+        "video": "m18Hntz4go8",
+        "seconds": 1403,
+        "title": "Trapping Rainwater",
+        "covers": "Prefix/suffix max idea, then the O(1)-space two-pointer version",
+        "solves": [
+          "trapping-rain-water"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "Sliding Window",
+    "videos": [
+      {
+        "video": "9kdHxplyl5I",
+        "seconds": 2215,
+        "title": "L1 Sliding Window & 2 Pointers intro",
+        "covers": "The 4 window patterns and the expand/shrink template (while vs if)",
+        "solves": []
+      },
+      {
+        "video": "WJaij9ffOIY",
+        "seconds": 1626,
+        "title": "L12 Minimum Window Substring",
+        "covers": "Frequency-count window with 'matched' counter for the hardest variant",
+        "solves": [
+          "minimum-window-substring"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "Stack & Monotonic Stack",
+    "videos": [
+      {
+        "video": "e7XQLtOQM3I",
+        "seconds": 1105,
+        "title": "L5 Next Greater Element",
+        "covers": "Monotonic stack template (traverse from right, pop smaller)",
+        "solves": []
+      },
+      {
+        "video": "NdDIaH91P0g",
+        "seconds": 1255,
+        "title": "L4 Min Stack",
+        "covers": "Pair-stack and O(1)-extra-space encoded-min tricks",
+        "solves": [
+          "min-stack"
+        ]
+      },
+      {
+        "video": "jC_cWLy7jSI",
+        "seconds": 1158,
+        "title": "Largest Rectangle in Histogram (single pass)",
+        "covers": "Previous/next smaller via one stack pass; area on pop",
+        "solves": [
+          "largest-rectangle-in-histogram"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "Binary Search",
+    "videos": [
+      {
+        "video": "5qGrJbHhqFs",
+        "seconds": 998,
+        "title": "BS-4 Search in Rotated Sorted Array",
+        "covers": "Identify the sorted half, then decide which side to discard",
+        "solves": [
+          "search-in-rotated-sorted-array"
+        ]
+      },
+      {
+        "video": "nhEMDKMB44g",
+        "seconds": 1028,
+        "title": "BS-6 Minimum in Rotated Sorted Array",
+        "covers": "Same sorted-half idea to track the minimum",
+        "solves": [
+          "find-minimum-in-rotated-sorted-array"
+        ]
+      },
+      {
+        "video": "qyfekrNni90",
+        "seconds": 1264,
+        "title": "BS-12 Koko Eating Bananas",
+        "covers": "Binary search on answer template (also covers Ship Packages in D Days)",
+        "solves": [
+          "koko-eating-bananas"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "Linked List",
+    "videos": [
+      {
+        "video": "2Kd0KKmmHFc",
+        "seconds": 1362,
+        "title": "L17 Start of Cycle in Linked List",
+        "covers": "Floyd's tortoise-hare + reset-to-head proof",
+        "solves": [
+          "linked-list-cycle-ii"
+        ]
+      },
+      {
+        "video": "3kMKYQ2wNIU",
+        "seconds": 983,
+        "title": "L8 Remove Nth Node from End",
+        "covers": "Fast pointer n ahead, dummy-node edge cases",
+        "solves": [
+          "remove-nth-node-from-end-of-list"
+        ]
+      },
+      {
+        "video": "z9bJUPxzFOw",
+        "seconds": 1496,
+        "title": "L18 LRU Cache",
+        "covers": "Hashmap + doubly linked list with head/tail sentinels",
+        "solves": [
+          "lru-cache"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "Trees",
+    "videos": [
+      {
+        "video": "EoAsWbO7sqg",
+        "seconds": 537,
+        "title": "L8 Level Order Traversal",
+        "covers": "Queue BFS with level-size loop (basis for right side view, vertical order)",
+        "solves": [
+          "binary-tree-level-order-traversal"
+        ]
+      },
+      {
+        "video": "_-QHfMDde90",
+        "seconds": 849,
+        "title": "L27 LCA in Binary Tree",
+        "covers": "Return-null/return-node recursion for LCA",
+        "solves": [
+          "lowest-common-ancestor-of-a-binary-tree"
+        ]
+      },
+      {
+        "video": "WszrfSwMz58",
+        "seconds": 1070,
+        "title": "L17 Maximum Path Sum",
+        "covers": "Postorder: return one-branch gain, update global with both branches",
+        "solves": [
+          "binary-tree-maximum-path-sum"
+        ]
+      },
+      {
+        "video": "aZNaLrVebKQ",
+        "seconds": 1132,
+        "title": "L34 Build Tree from Preorder + Inorder",
+        "covers": "Inorder index map + recursive range splitting",
+        "solves": [
+          "construct-binary-tree-from-preorder-and-inorder-traversal"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "Heap / Priority Queue",
+    "videos": [
+      {
+        "video": "itmhHWaHupI",
+        "seconds": 1415,
+        "title": "Find Median from Data Stream (NeetCode)",
+        "covers": "Min-heap/max-heap basics and the two-heap balancing pattern; take U forward has no heap series",
+        "solves": [
+          "find-median-from-data-stream"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "Backtracking",
+    "videos": [
+      {
+        "video": "OyZFFqQtu98",
+        "seconds": 1620,
+        "title": "L8 Combination Sum",
+        "covers": "Pick / not-pick recursion with backtracking (also the Subsets template)",
+        "solves": [
+          "combination-sum"
+        ]
+      },
+      {
+        "video": "YK78FU5Ffjw",
+        "seconds": 1147,
+        "title": "L12 Print all Permutations",
+        "covers": "Used-array permutation backtracking",
+        "solves": [
+          "permutations"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "Trie",
+    "videos": [
+      {
+        "video": "dBGUmUQhjaM",
+        "seconds": 1885,
+        "title": "L1 Implement Trie",
+        "covers": "Node with children[26] + end flag; insert, search, startsWith",
+        "solves": [
+          "implement-trie-prefix-tree"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "Graphs",
+    "videos": [
+      {
+        "video": "muncqlKJrH0",
+        "seconds": 1504,
+        "title": "G-8 Number of Islands",
+        "covers": "Grid traversal with visited + direction arrays, counting components",
+        "solves": [
+          "number-of-islands"
+        ]
+      },
+      {
+        "video": "yf3oUhkvqA0",
+        "seconds": 1350,
+        "title": "G-10 Rotten Oranges",
+        "covers": "Multi-source BFS with time levels on a grid",
+        "solves": [
+          "rotting-oranges"
+        ]
+      },
+      {
+        "video": "73sneFXuTEg",
+        "seconds": 830,
+        "title": "G-22 Kahn's Algorithm",
+        "covers": "Indegree BFS topological sort + cycle detection (Course Schedule, Alien Dictionary)",
+        "solves": []
+      },
+      {
+        "video": "aBxjDBC4M1U",
+        "seconds": 2535,
+        "title": "G-46 Disjoint Set (DSU)",
+        "covers": "Union by rank/size + path compression template (Accounts Merge)",
+        "solves": []
+      }
+    ]
+  },
+  {
+    "pattern": "Shortest Path & MST",
+    "videos": [
+      {
+        "video": "V6H1qAeB-l4",
+        "seconds": 1362,
+        "title": "G-32 Dijkstra with Priority Queue",
+        "covers": "Min-heap Dijkstra template (Network Delay Time)",
+        "solves": []
+      },
+      {
+        "video": "9XybHVqTHcQ",
+        "seconds": 1436,
+        "title": "G-38 Cheapest Flights Within K Stops",
+        "covers": "BFS by stops with dist array instead of Dijkstra-by-cost",
+        "solves": [
+          "cheapest-flights-within-k-stops"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "1D DP",
+    "videos": [
+      {
+        "video": "tyB0ztf0DNY",
+        "seconds": 2031,
+        "title": "DP 1 Intro to DP",
+        "covers": "Recursion -> memoization -> tabulation -> space optimisation",
+        "solves": []
+      },
+      {
+        "video": "myPeWb3Y68A",
+        "seconds": 2055,
+        "title": "DP 20 Minimum Coins",
+        "covers": "Coin Change: infinite-supply take/not-take DP",
+        "solves": [
+          "coin-change"
+        ]
+      },
+      {
+        "video": "7win3dcgo3k",
+        "seconds": 583,
+        "title": "DP 15 Partition Equal Subset Sum",
+        "covers": "Reduce to subset-sum-to-target boolean DP",
+        "solves": [
+          "partition-equal-subset-sum"
+        ]
+      },
+      {
+        "video": "ekcwMsSIzVc",
+        "seconds": 1475,
+        "title": "DP 41 Longest Increasing Subsequence",
+        "covers": "LIS with (index, prevIndex) state and O(n^2) DP",
+        "solves": [
+          "longest-increasing-subsequence"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "2D DP",
+    "videos": [
+      {
+        "video": "NPZn9jBrX8U",
+        "seconds": 2829,
+        "title": "DP 25 Longest Common Subsequence",
+        "covers": "Two-index string DP: match/skip, 1-based shift for tabulation",
+        "solves": [
+          "longest-common-subsequence"
+        ]
+      },
+      {
+        "video": "6i_T5kkfv4A",
+        "seconds": 578,
+        "title": "DP 28 Longest Palindromic Subsequence",
+        "covers": "LPS = LCS(s, reverse(s))",
+        "solves": [
+          "longest-palindromic-subsequence"
+        ]
+      },
+      {
+        "video": "fJaKO8FbDdo",
+        "seconds": 2259,
+        "title": "DP 33 Edit Distance",
+        "covers": "Insert/delete/replace transitions on the same 2D grid",
+        "solves": [
+          "edit-distance"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "Greedy",
+    "videos": [
+      {
+        "video": "AHZpyENo7k4",
+        "seconds": 1209,
+        "title": "Kadane's Algorithm",
+        "covers": "Maximum Subarray: running sum reset when negative",
+        "solves": [
+          "maximum-subarray"
+        ]
+      },
+      {
+        "video": "tZAa_jJ3SwQ",
+        "seconds": 653,
+        "title": "L4 Jump Game I",
+        "covers": "Track max reachable index",
+        "solves": [
+          "jump-game"
+        ]
+      },
+      {
+        "video": "7SBVnw7GSTk",
+        "seconds": 1005,
+        "title": "L5 Jump Game II",
+        "covers": "Range/level BFS-style greedy for minimum jumps",
+        "solves": [
+          "jump-game-ii"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "Intervals",
+    "videos": [
+      {
+        "video": "IexN60k62jo",
+        "seconds": 1355,
+        "title": "Merge Overlapping Intervals",
+        "covers": "Sort by start, extend last merged interval",
+        "solves": [
+          "merge-intervals"
+        ]
+      },
+      {
+        "video": "xxRE-46OCC8",
+        "seconds": 796,
+        "title": "L9 Insert Interval",
+        "covers": "Three-phase scan: before, overlapping, after",
+        "solves": [
+          "insert-interval"
+        ]
+      },
+      {
+        "video": "HDHQ8lAWakY",
+        "seconds": 526,
+        "title": "L8 Non-overlapping Intervals",
+        "covers": "Sort by end, greedy keep earliest-ending",
+        "solves": [
+          "non-overlapping-intervals"
+        ]
+      },
+      {
+        "video": "AsGzwR_FWok",
+        "seconds": 1090,
+        "title": "L10 Minimum Platforms",
+        "covers": "Sorted starts/ends sweep = Meeting Rooms II",
+        "solves": []
+      }
+    ]
+  },
+  {
+    "pattern": "Design",
+    "videos": [
+      {
+        "video": "j4KwhBziOpg",
+        "seconds": 807,
+        "title": "Insert Delete GetRandom O(1) (NeetCode)",
+        "covers": "Array + value->index map, swap-with-last delete; take U forward has no design-problem video",
+        "solves": [
+          "insert-delete-getrandom-o1"
+        ]
+      }
+    ]
+  },
+  {
+    "pattern": "Matrix & Math",
+    "videos": [
+      {
+        "video": "Z0R2u6gd3GU",
+        "seconds": 1067,
+        "title": "Rotate Matrix 90 Degrees",
+        "covers": "Transpose + reverse each row in place",
+        "solves": [
+          "rotate-image"
+        ]
+      },
+      {
+        "video": "3Zv-s9UUrFM",
+        "seconds": 993,
+        "title": "Spiral Matrix",
+        "covers": "top/bottom/left/right boundary loop and its edge checks",
+        "solves": [
+          "spiral-matrix"
+        ]
+      }
+    ]
+  }
+]

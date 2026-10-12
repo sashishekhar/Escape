@@ -23,6 +23,13 @@ describe("planReviews", () => {
     expect(planReviews({ ...study, result: "FAILED", confidence: 1 })).toEqual({ mode: "COMMUTE", gaps: [3, 10], estMinutes: 3 });
   });
 
+  it("revises a DSA pattern block with flashcards through the program; a revision video has no review", () => {
+    const revise = { ...dsa, kind: "REVISE", estMinutes: 25 };
+    expect(planReviews({ ...revise, result: "CLEAN", confidence: 4 })).toEqual({ mode: "COMMUTE", gaps: [7, 21, 45], estMinutes: 3 });
+    expect(planReviews({ ...revise, result: "HINTED", confidence: 2 })?.gaps).toEqual([3, 10, 25]);
+    expect(planReviews({ ...dsa, kind: "WATCH", result: "CLEAN", confidence: 4 })).toBeNull();
+  });
+
   it("gives HLD recalls flashcards, tighter when confidence is low", () => {
     const base = { track: "HLD" as const, kind: "RECALL", result: "CLEAN" as const, estMinutes: 30 };
     expect(planReviews({ ...base, confidence: 4 })?.gaps).toEqual([7, 14]);
