@@ -267,7 +267,7 @@ export function buildToday(args: {
   const flashcards = fill(0, [], reviewCandidates((r) => r.mode === "COMMUTE"), Math.min(FLASHCARD_CAP, commuteBudget));
   const flashMinutes = sum(flashcards);
   const watchable = roundRobin(
-    (["HLD", "WEBDEV", "LLD"] as Track[]).map((t) =>
+    (["HLD", "DSA", "WEBDEV", "LLD"] as Track[]).map((t) =>
       candidates(
         (i) => i.track === t && i.mode === "COMMUTE" && (doneToday(i) || i.kind !== "WATCH" || !watchBlocked(t))
       )

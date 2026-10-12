@@ -29,7 +29,7 @@ const RESULT_LABELS: Record<string, [string, string, string]> = {
 function resultLabels(card: Card) {
   if (card.review) return card.review.mode === "DESK" ? RESULT_LABELS.solve : RESULT_LABELS.learn;
   if (["PROBLEM", "IMPLEMENT", "RECALL"].includes(card.item.kind)) return RESULT_LABELS.solve;
-  if (["WATCH", "CONCEPT", "MOCK_WATCH"].includes(card.item.kind)) return RESULT_LABELS.learn;
+  if (["WATCH", "CONCEPT", "MOCK_WATCH", "STUDY"].includes(card.item.kind)) return RESULT_LABELS.learn;
   return RESULT_LABELS.task;
 }
 

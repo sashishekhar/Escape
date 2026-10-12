@@ -1,0 +1,960 @@
+[
+  {
+    "slug": "decode-ways",
+    "number": 91,
+    "title": "Decode Ways",
+    "difficulty": "MEDIUM",
+    "pattern": "1D DP",
+    "statement": [
+      "Letters are encoded as numbers: A → 1, B → 2, …, Z → 26. Given a string of digits, return how many different ways it can be decoded back into letters.",
+      "A digit group can't have a leading zero: \"06\" is not a valid code for F."
+    ],
+    "examples": [
+      {
+        "input": "s = \"12\"",
+        "output": "2",
+        "note": "AB (1 2) or L (12)."
+      },
+      {
+        "input": "s = \"226\"",
+        "output": "3",
+        "note": "BZ (2 26), VF (22 6), BBF (2 2 6)."
+      },
+      {
+        "input": "s = \"06\"",
+        "output": "0"
+      }
+    ],
+    "constraints": [
+      "1 ≤ s.length ≤ 100",
+      "s has digits only, possibly with leading zeros"
+    ],
+    "idea": "Climbing Stairs with conditions: from position i you can step one digit (if it isn't 0) or two digits (if they form 10–26). Ways from i = ways from i+1 + ways from i+2.",
+    "approach": [
+      "Let ways(i) be the number of decodings of the suffix starting at i, with ways(n) = 1.",
+      "If s[i] is '0', ways(i) = 0: nothing starts with 0.",
+      "Otherwise ways(i) = ways(i+1), plus ways(i+2) when s[i..i+1] is between 10 and 26.",
+      "Only the last two values are needed, so keep two variables and walk from the end."
+    ],
+    "complexity": "O(n) time, O(1) space.",
+    "pitfalls": [
+      "'0' can only appear as the second digit of 10 or 20: \"30\" and \"100\" have 0 ways.",
+      "Check the pair with characters (s[i] == '1', or '2' with s[i+1] ≤ '6'), not by parsing a substring."
+    ],
+    "solution": "int numDecodings(string s) {\n    int n = s.size();\n    // ways(i) = number of decodings of s[i..]; ways(n) = 1\n    int next1 = 1, next2 = 0;  // ways(i+1), ways(i+2)\n    for (int i = n - 1; i >= 0; --i) {\n        int cur = 0;\n        if (s[i] != '0') {\n            cur = next1;  // take s[i] alone\n            if (i + 1 < n && (s[i] == '1' || (s[i] == '2' && s[i + 1] <= '6')))\n                cur += next2;  // take s[i..i+1] as 10..26\n        }\n        next2 = next1;\n        next1 = cur;\n    }\n    return next1;\n}"
+  },
+  {
+    "slug": "house-robber-ii",
+    "number": 213,
+    "title": "House Robber II",
+    "difficulty": "MEDIUM",
+    "pattern": "1D DP",
+    "statement": [
+      "Houses are arranged in a circle, so the first and the last house are neighbours. nums[i] is the money in house i.",
+      "You can't rob two adjacent houses. Return the most money you can rob."
+    ],
+    "examples": [
+      {
+        "input": "nums = [2,3,2]",
+        "output": "3",
+        "note": "Houses 0 and 2 are adjacent in the circle."
+      },
+      {
+        "input": "nums = [1,2,3,1]",
+        "output": "4",
+        "note": "Rob houses 0 and 2."
+      },
+      {
+        "input": "nums = [1,2,3]",
+        "output": "3"
+      }
+    ],
+    "constraints": [
+      "1 ≤ nums.length ≤ 100",
+      "0 ≤ nums[i] ≤ 1000"
+    ],
+    "idea": "The circle only forbids taking both the first and the last house. So solve the straight-line problem twice, once without the last house and once without the first, and take the better answer.",
+    "approach": [
+      "Write House Robber I for a range: take = skip + nums[i], skip = max(take, skip) of the previous step.",
+      "Answer = max(range 0..n−2, range 1..n−1).",
+      "Handle n = 1 separately: both ranges would be empty."
+    ],
+    "complexity": "O(n) time, O(1) space.",
+    "pitfalls": [
+      "n = 1 is the classic bug: the single house is the answer.",
+      "Don't try to track 'was the first house taken' in one pass; two passes is simpler and is what interviewers expect."
+    ],
+    "solution": "// House Robber I on nums[lo..hi]\nint robLine(const vector<int>& nums, int lo, int hi) {\n    int take = 0, skip = 0;  // best ending with / without robbing the previous house\n    for (int i = lo; i <= hi; ++i) {\n        int t = skip + nums[i];\n        skip = max(skip, take);\n        take = t;\n    }\n    return max(take, skip);\n}\n\nint rob(vector<int>& nums) {\n    int n = nums.size();\n    if (n == 1) return nums[0];\n    // First and last are neighbours: skip one of them\n    return max(robLine(nums, 0, n - 2), robLine(nums, 1, n - 1));\n}"
+  },
+  {
+    "slug": "target-sum",
+    "number": 494,
+    "title": "Target Sum",
+    "difficulty": "MEDIUM",
+    "pattern": "1D DP",
+    "statement": [
+      "Given an array of non-negative integers and a target, put a + or − in front of every number. Return how many sign choices make the expression equal the target."
+    ],
+    "examples": [
+      {
+        "input": "nums = [1,1,1,1,1], target = 3",
+        "output": "5",
+        "note": "Exactly one 1 gets a minus, and it can be any of the five."
+      },
+      {
+        "input": "nums = [1], target = 1",
+        "output": "1"
+      }
+    ],
+    "constraints": [
+      "1 ≤ nums.length ≤ 20",
+      "0 ≤ nums[i] ≤ 1000",
+      "sum(nums) ≤ 1000",
+      "−1000 ≤ target ≤ 1000"
+    ],
+    "idea": "Split the numbers into a plus group P and a minus group N. P − N = target and P + N = total, so P = (total + target) / 2. The question becomes: how many subsets sum to that value? That's 0/1 knapsack counting.",
+    "approach": [
+      "If |target| > total or total + target is odd, the answer is 0.",
+      "ways[s] = number of subsets with sum s, starting with ways[0] = 1.",
+      "For each number x, for s from want down to x: ways[s] += ways[s − x]. Going down keeps each number used once."
+    ],
+    "complexity": "O(n · total) time, O(total) space.",
+    "pitfalls": [
+      "Zeros double the count (+0 and −0 are different choices). The backwards loop handles it because s ≥ 0 includes s = x = 0.",
+      "Brute force over 2^20 sign choices also passes, so say it first, then improve."
+    ],
+    "solution": "int findTargetSumWays(vector<int>& nums, int target) {\n    // P − N = target and P + N = total  →  P = (total + target) / 2\n    int total = accumulate(nums.begin(), nums.end(), 0);\n    if (abs(target) > total || (total + target) % 2 != 0) return 0;\n    int want = (total + target) / 2;\n    vector<int> ways(want + 1, 0);  // ways[s] = subsets summing to s\n    ways[0] = 1;\n    for (int x : nums)\n        for (int s = want; s >= x; --s)  // backwards: each number used once\n            ways[s] += ways[s - x];\n    return ways[want];\n}"
+  },
+  {
+    "slug": "best-time-to-buy-and-sell-stock-with-cooldown",
+    "number": 309,
+    "title": "Best Time to Buy and Sell Stock with Cooldown",
+    "difficulty": "MEDIUM",
+    "pattern": "1D DP",
+    "statement": [
+      "prices[i] is a stock's price on day i. You may complete as many transactions as you like (buy one share, then sell it), but you can hold at most one share at a time.",
+      "After you sell, you must wait one day (cooldown) before buying again. Return the maximum profit."
+    ],
+    "examples": [
+      {
+        "input": "prices = [1,2,3,0,2]",
+        "output": "3",
+        "note": "buy, sell, cooldown, buy, sell."
+      },
+      {
+        "input": "prices = [1]",
+        "output": "0"
+      }
+    ],
+    "constraints": [
+      "1 ≤ prices.length ≤ 5000",
+      "0 ≤ prices[i] ≤ 1000"
+    ],
+    "idea": "A state machine with three states each day: holding a share, just sold (cooling down tomorrow), and resting (free to buy). Each state's best profit comes from yesterday's states.",
+    "approach": [
+      "hold = max(hold, rest − price): keep holding, or buy today from rest.",
+      "sold = hold + price: sell what you held yesterday.",
+      "rest = max(rest, sold yesterday): stay idle, or come out of cooldown.",
+      "Update all three from yesterday's values (save the old sold first). Answer: max(sold, rest)."
+    ],
+    "complexity": "O(n) time, O(1) space.",
+    "pitfalls": [
+      "Buying must come from rest, not from sold: that is the cooldown.",
+      "Start hold at a very negative number, since you can't hold anything before buying."
+    ],
+    "solution": "int maxProfit(vector<int>& prices) {\n    int hold = INT_MIN / 2;  // best profit while holding a share\n    int sold = 0;            // just sold today: tomorrow is cooldown\n    int rest = 0;            // not holding, free to buy\n    for (int p : prices) {\n        int prevSold = sold;\n        sold = hold + p;\n        hold = max(hold, rest - p);  // buy only from rest, never right after selling\n        rest = max(rest, prevSold);\n    }\n    return max(sold, rest);\n}"
+  },
+  {
+    "slug": "k-closest-points-to-origin",
+    "number": 973,
+    "title": "K Closest Points to Origin",
+    "difficulty": "MEDIUM",
+    "pattern": "Heap / Priority Queue",
+    "statement": [
+      "Given points on a plane and an integer k, return the k points closest to the origin (0, 0), by Euclidean distance. Any order is fine, and the answer is unique."
+    ],
+    "examples": [
+      {
+        "input": "points = [[1,3],[-2,2]], k = 1",
+        "output": "[[-2,2]]",
+        "note": "Distances² are 10 and 8."
+      },
+      {
+        "input": "points = [[3,3],[5,-1],[-2,4]], k = 2",
+        "output": "[[3,3],[-2,4]]"
+      }
+    ],
+    "constraints": [
+      "1 ≤ k ≤ points.length ≤ 10^4",
+      "−10^4 ≤ x, y ≤ 10^4"
+    ],
+    "idea": "Keep a max-heap of size k. Every new point goes in; if the heap grows past k, drop the farthest. What's left are the k closest.",
+    "approach": [
+      "Compare squared distances x² + y²: no sqrt, no floating point.",
+      "Push (distance, index); pop when size > k.",
+      "Mention the alternative: quickselect (nth_element) gives O(n) average time."
+    ],
+    "complexity": "O(n log k) time, O(k) space. Quickselect: O(n) average.",
+    "pitfalls": [
+      "A max-heap, not a min-heap: you evict the farthest of the current best k.",
+      "x² + y² fits in int here (≤ 2·10^8), but say you checked."
+    ],
+    "solution": "vector<vector<int>> kClosest(vector<vector<int>>& points, int k) {\n    auto dist = [](const vector<int>& p) { return p[0] * p[0] + p[1] * p[1]; };  // no sqrt needed\n    priority_queue<pair<int, int>> heap;  // (distance, index): the farthest of the k kept is on top\n    for (int i = 0; i < (int)points.size(); ++i) {\n        heap.push({dist(points[i]), i});\n        if ((int)heap.size() > k) heap.pop();\n    }\n    vector<vector<int>> out;\n    while (!heap.empty()) {\n        out.push_back(points[heap.top().second]);\n        heap.pop();\n    }\n    return out;\n}"
+  },
+  {
+    "slug": "hand-of-straights",
+    "number": 846,
+    "title": "Hand of Straights",
+    "difficulty": "MEDIUM",
+    "pattern": "Greedy",
+    "statement": [
+      "Alice has cards with numbers on them. She wants to split them into groups of groupSize cards, where each group is groupSize consecutive numbers.",
+      "Return true if she can do it with every card used exactly once."
+    ],
+    "examples": [
+      {
+        "input": "hand = [1,2,3,6,2,3,4,7,8], groupSize = 3",
+        "output": "true",
+        "note": "[1,2,3], [2,3,4], [6,7,8]."
+      },
+      {
+        "input": "hand = [1,2,3,4,5], groupSize = 4",
+        "output": "false"
+      }
+    ],
+    "constraints": [
+      "1 ≤ hand.length ≤ 10^4",
+      "0 ≤ hand[i] ≤ 10^9",
+      "1 ≤ groupSize ≤ hand.length"
+    ],
+    "idea": "The smallest card left can only be the start of a group: nothing smaller exists to come before it. So greedily build groups from the smallest card up.",
+    "approach": [
+      "If the card count isn't divisible by groupSize, return false.",
+      "Count cards in an ordered map.",
+      "For each value in increasing order with count c > 0: the next groupSize values must each have at least c copies. Subtract c from each, or return false."
+    ],
+    "complexity": "O(n log n) time, O(n) space.",
+    "pitfalls": [
+      "Take all c groups starting at the smallest value at once, instead of one at a time.",
+      "Copy the count before the inner loop, because the loop changes it (the first value it decrements is the start itself)."
+    ],
+    "solution": "bool isNStraightHand(vector<int>& hand, int groupSize) {\n    if (hand.size() % groupSize != 0) return false;\n    map<int, int> count;  // sorted, so the smallest card always starts a group\n    for (int x : hand) count[x]++;\n    for (auto& [start, need] : count) {\n        if (need == 0) continue;\n        int groups = need;  // every copy of the smallest card starts its own group\n        for (int v = start; v < start + groupSize; ++v) {\n            auto it = count.find(v);\n            if (it == count.end() || it->second < groups) return false;\n            it->second -= groups;\n        }\n    }\n    return true;\n}"
+  },
+  {
+    "slug": "redundant-connection",
+    "number": 684,
+    "title": "Redundant Connection",
+    "difficulty": "MEDIUM",
+    "pattern": "Graphs",
+    "statement": [
+      "A tree with n nodes (labelled 1 to n) had one extra edge added, so the graph now has exactly one cycle. The edges are given in order.",
+      "Return an edge you can remove so that the result is a tree again. If there are several, return the one that appears last in the input."
+    ],
+    "examples": [
+      {
+        "input": "edges = [[1,2],[1,3],[2,3]]",
+        "output": "[2,3]"
+      },
+      {
+        "input": "edges = [[1,2],[2,3],[3,4],[1,4],[1,5]]",
+        "output": "[1,4]"
+      }
+    ],
+    "constraints": [
+      "n == edges.length",
+      "3 ≤ n ≤ 1000",
+      "No repeated edges; the graph is connected"
+    ],
+    "idea": "Add edges one by one with union-find. The first edge whose two ends are already connected is the one that closes the cycle, and it is also the last cycle edge in the input.",
+    "approach": [
+      "parent[i] = i for every node.",
+      "For each edge: find both roots. Same root → return this edge. Otherwise merge the roots."
+    ],
+    "complexity": "O(n · α(n)) time (practically O(n)), O(n) space.",
+    "pitfalls": [
+      "Use path compression (or halving) in find.",
+      "Why the first failing edge is the right answer: every earlier edge joined two separate components, so it can't be on the cycle without this one."
+    ],
+    "solution": "vector<int> findRedundantConnection(vector<vector<int>>& edges) {\n    int n = edges.size();\n    vector<int> parent(n + 1);\n    iota(parent.begin(), parent.end(), 0);\n    auto find = [&](int x) {\n        while (parent[x] != x) x = parent[x] = parent[parent[x]];  // path halving\n        return x;\n    };\n    for (auto& e : edges) {\n        int a = find(e[0]), b = find(e[1]);\n        if (a == b) return e;  // already connected: this edge closes the cycle\n        parent[a] = b;\n    }\n    return {};\n}"
+  },
+  {
+    "slug": "min-cost-to-connect-all-points",
+    "number": 1584,
+    "title": "Min Cost to Connect All Points",
+    "difficulty": "MEDIUM",
+    "pattern": "Shortest Path & MST",
+    "statement": [
+      "Given points on a plane, connecting two points costs their Manhattan distance |x1 − x2| + |y1 − y2|.",
+      "Return the minimum total cost to connect all points, so that there is exactly one path between any two of them."
+    ],
+    "examples": [
+      {
+        "input": "points = [[0,0],[2,2],[3,10],[5,2],[7,0]]",
+        "output": "20"
+      },
+      {
+        "input": "points = [[3,12],[-2,5],[-4,1]]",
+        "output": "18"
+      }
+    ],
+    "constraints": [
+      "1 ≤ points.length ≤ 1000",
+      "−10^6 ≤ x, y ≤ 10^6",
+      "All points are distinct"
+    ],
+    "idea": "This is a minimum spanning tree on a complete graph. Prim's with a plain array is O(n²), better than Kruskal, which first has to sort all n² edges.",
+    "approach": [
+      "best[v] = cheapest edge from the tree so far to point v; start with best[0] = 0.",
+      "n times: pick the point not in the tree with the smallest best[], add its cost, and relax best[] for all other points using it."
+    ],
+    "complexity": "O(n²) time, O(n) space.",
+    "pitfalls": [
+      "A heap-based Prim's or Kruskal also passes (O(n² log n)), but explain why the array version suits a dense graph.",
+      "Don't build all n² edges in memory when you don't need to."
+    ],
+    "solution": "int minCostConnectPoints(vector<vector<int>>& points) {\n    // Prim's on the complete graph: O(n²) beats sorting all n² edges for Kruskal\n    int n = points.size();\n    vector<int> best(n, INT_MAX);  // cheapest edge from the tree to each point\n    vector<bool> inTree(n, false);\n    best[0] = 0;\n    int total = 0;\n    for (int step = 0; step < n; ++step) {\n        int u = -1;\n        for (int v = 0; v < n; ++v)\n            if (!inTree[v] && (u == -1 || best[v] < best[u])) u = v;\n        inTree[u] = true;\n        total += best[u];\n        for (int v = 0; v < n; ++v) {\n            if (inTree[v]) continue;\n            int d = abs(points[u][0] - points[v][0]) + abs(points[u][1] - points[v][1]);\n            best[v] = min(best[v], d);\n        }\n    }\n    return total;\n}"
+  },
+  {
+    "slug": "swim-in-rising-water",
+    "number": 778,
+    "title": "Swim in Rising Water",
+    "difficulty": "HARD",
+    "pattern": "Shortest Path & MST",
+    "statement": [
+      "You are given an n × n grid where grid[r][c] is the elevation of that cell. At time t the water level everywhere is t.",
+      "You can swim from a cell to a 4-directionally adjacent cell if both have elevation ≤ t, and swimming takes no time. Starting at the top-left, return the earliest time you can reach the bottom-right."
+    ],
+    "examples": [
+      {
+        "input": "grid = [[0,2],[1,3]]",
+        "output": "3",
+        "note": "You need t ≥ 3 just to stand on the destination."
+      },
+      {
+        "input": "grid = [[0,1,2,3,4],[24,23,22,21,5],[12,13,14,15,16],[11,17,18,19,20],[10,9,8,7,6]]",
+        "output": "16"
+      }
+    ],
+    "constraints": [
+      "1 ≤ n ≤ 50",
+      "The values are a permutation of 0 … n² − 1"
+    ],
+    "idea": "A path's cost is its highest cell, and you want the path with the lowest such maximum. Dijkstra works with 'max' instead of '+': always expand the reachable cell with the lowest elevation.",
+    "approach": [
+      "Min-heap of (time, r, c), starting with (grid[0][0], 0, 0).",
+      "Pop the smallest. If it's the destination, return its time.",
+      "Push each unseen neighbour with max(time, its elevation)."
+    ],
+    "complexity": "O(n² log n) time, O(n²) space. Alternative: binary search on t plus a BFS/DFS, O(n² log n).",
+    "pitfalls": [
+      "Marking cells as seen when pushed is safe here, because the cost of entering a cell doesn't depend on which neighbour you came from. In Path With Minimum Effort it does, so there you need a dist array.",
+      "Union-find also works: add cells in increasing elevation until the corners connect."
+    ],
+    "solution": "int swimInWater(vector<vector<int>>& grid) {\n    // Dijkstra where a path costs its highest cell, not the sum\n    int n = grid.size();\n    vector<vector<bool>> seen(n, vector<bool>(n, false));\n    priority_queue<tuple<int, int, int>, vector<tuple<int, int, int>>, greater<>> heap;  // (time, r, c)\n    heap.push({grid[0][0], 0, 0});\n    seen[0][0] = true;\n    int dr[] = {1, -1, 0, 0}, dc[] = {0, 0, 1, -1};\n    while (!heap.empty()) {\n        auto [t, r, c] = heap.top();\n        heap.pop();\n        if (r == n - 1 && c == n - 1) return t;\n        for (int d = 0; d < 4; ++d) {\n            int nr = r + dr[d], nc = c + dc[d];\n            if (nr < 0 || nc < 0 || nr >= n || nc >= n || seen[nr][nc]) continue;\n            seen[nr][nc] = true;  // safe at push: cells pop in non-decreasing time\n            heap.push({max(t, grid[nr][nc]), nr, nc});\n        }\n    }\n    return -1;\n}"
+  },
+  {
+    "slug": "path-with-minimum-effort",
+    "number": 1631,
+    "title": "Path With Minimum Effort",
+    "difficulty": "MEDIUM",
+    "pattern": "Shortest Path & MST",
+    "statement": [
+      "heights is a rows × cols grid. You start at the top-left and want to reach the bottom-right, moving up, down, left or right.",
+      "A route's effort is the largest absolute height difference between two consecutive cells on it. Return the minimum effort over all routes."
+    ],
+    "examples": [
+      {
+        "input": "heights = [[1,2,2],[3,8,2],[5,3,5]]",
+        "output": "2",
+        "note": "1 → 3 → 5 → 3 → 5 never steps more than 2."
+      },
+      {
+        "input": "heights = [[1,2,3],[3,8,4],[5,3,5]]",
+        "output": "1"
+      },
+      {
+        "input": "heights = [[1,2,1,1,1],[1,2,1,2,1],[1,2,1,2,1],[1,2,1,2,1],[1,1,1,2,1]]",
+        "output": "0"
+      }
+    ],
+    "constraints": [
+      "1 ≤ rows, cols ≤ 100",
+      "1 ≤ heights[i][j] ≤ 10^6"
+    ],
+    "idea": "Dijkstra where a path's cost is its largest step instead of a sum. effort[cell] = the best maximum step to reach it; relax with max(current effort, this step).",
+    "approach": [
+      "effort[][] = ∞ except effort[0][0] = 0; min-heap of (effort, r, c).",
+      "Pop; skip it if it's stale (larger than effort[r][c]); return it at the destination.",
+      "For each neighbour: ne = max(e, |height difference|). If it's smaller than effort[neighbour], update and push."
+    ],
+    "complexity": "O(R·C log(R·C)) time, O(R·C) space.",
+    "pitfalls": [
+      "Unlike Swim in Rising Water, the edge cost depends on where you came from, so keep the dist array and the stale check.",
+      "Binary search on the effort plus BFS is a valid alternative worth mentioning."
+    ],
+    "solution": "int minimumEffortPath(vector<vector<int>>& heights) {\n    int R = heights.size(), C = heights[0].size();\n    vector<vector<int>> effort(R, vector<int>(C, INT_MAX));\n    priority_queue<tuple<int, int, int>, vector<tuple<int, int, int>>, greater<>> heap;  // (effort, r, c)\n    effort[0][0] = 0;\n    heap.push({0, 0, 0});\n    int dr[] = {1, -1, 0, 0}, dc[] = {0, 0, 1, -1};\n    while (!heap.empty()) {\n        auto [e, r, c] = heap.top();\n        heap.pop();\n        if (e > effort[r][c]) continue;  // stale entry\n        if (r == R - 1 && c == C - 1) return e;\n        for (int d = 0; d < 4; ++d) {\n            int nr = r + dr[d], nc = c + dc[d];\n            if (nr < 0 || nc < 0 || nr >= R || nc >= C) continue;\n            int ne = max(e, abs(heights[nr][nc] - heights[r][c]));  // a path costs its biggest step\n            if (ne < effort[nr][nc]) {\n                effort[nr][nc] = ne;\n                heap.push({ne, nr, nc});\n            }\n        }\n    }\n    return 0;\n}"
+  },
+  {
+    "slug": "design-twitter",
+    "number": 355,
+    "title": "Design Twitter",
+    "difficulty": "MEDIUM",
+    "pattern": "Design",
+    "statement": [
+      "Design a simplified Twitter with these operations:",
+      "postTweet(userId, tweetId): the user posts a tweet. Each tweetId is unique.",
+      "getNewsFeed(userId): the 10 most recent tweet IDs from the user and the people they follow, newest first.",
+      "follow(followerId, followeeId) and unfollow(followerId, followeeId)."
+    ],
+    "examples": [
+      {
+        "input": "postTweet(1, 5); getNewsFeed(1)",
+        "output": "[5]"
+      },
+      {
+        "input": "follow(1, 2); postTweet(2, 6); getNewsFeed(1)",
+        "output": "[6, 5]"
+      },
+      {
+        "input": "unfollow(1, 2); getNewsFeed(1)",
+        "output": "[5]"
+      }
+    ],
+    "constraints": [
+      "1 ≤ userId, followerId, followeeId ≤ 500",
+      "0 ≤ tweetId ≤ 10^4",
+      "At most 3·10^4 calls in total"
+    ],
+    "idea": "Each user's tweets are already sorted by time. The feed is 'merge k sorted lists, stop after 10': put each followed user's newest tweet in a max-heap, pop the newest, and push that user's next older tweet.",
+    "approach": [
+      "A global counter gives each tweet a timestamp.",
+      "tweets[user] = list of (time, id), oldest first; following[user] = set.",
+      "Feed: heap of (time, user, index). Seed it with the user and everyone they follow; pop up to 10 times, pushing index − 1 each time."
+    ],
+    "complexity": "post/follow/unfollow O(1). Feed: O(f + 10 log f) for f followees.",
+    "pitfalls": [
+      "Make sure the user's own tweets are included, and that following yourself doesn't show tweets twice.",
+      "Follow-up they often ask: this is 'fan-out on read'. Compare it with fan-out on write (push tweets into followers' feeds) and the celebrity problem: that's the HLD news-feed question."
+    ],
+    "solution": "class Twitter {\n    int clock = 0;\n    unordered_map<int, vector<pair<int, int>>> tweets;  // user → (time, tweetId), oldest first\n    unordered_map<int, unordered_set<int>> following;\n\npublic:\n    void postTweet(int userId, int tweetId) { tweets[userId].push_back({clock++, tweetId}); }\n\n    vector<int> getNewsFeed(int userId) {\n        // Merge k sorted lists (newest first): one heap entry per user, like Merge K Sorted Lists\n        priority_queue<tuple<int, int, int>> heap;  // (time, user, index into their tweets)\n        auto addLatest = [&](int u) {\n            auto it = tweets.find(u);\n            if (it != tweets.end() && !it->second.empty())\n                heap.push({it->second.back().first, u, (int)it->second.size() - 1});\n        };\n        addLatest(userId);\n        for (int f : following[userId]) addLatest(f);\n        vector<int> feed;\n        while (!heap.empty() && feed.size() < 10) {\n            auto [t, u, i] = heap.top();\n            heap.pop();\n            feed.push_back(tweets[u][i].second);\n            if (i > 0) heap.push({tweets[u][i - 1].first, u, i - 1});\n        }\n        return feed;\n    }\n\n    void follow(int followerId, int followeeId) {\n        if (followerId != followeeId) following[followerId].insert(followeeId);\n    }\n\n    void unfollow(int followerId, int followeeId) { following[followerId].erase(followeeId); }\n};"
+  },
+  {
+    "slug": "design-add-and-search-words-data-structure",
+    "number": 211,
+    "title": "Design Add and Search Words Data Structure",
+    "difficulty": "MEDIUM",
+    "pattern": "Trie",
+    "statement": [
+      "Design a structure that supports addWord(word), and search(word), which returns true if any added word matches.",
+      "A search word may contain dots '.', and a dot matches any single letter."
+    ],
+    "examples": [
+      {
+        "input": "addWord(\"bad\"), addWord(\"dad\"), addWord(\"mad\")",
+        "output": "(nothing)"
+      },
+      {
+        "input": "search(\"pad\")",
+        "output": "false"
+      },
+      {
+        "input": "search(\".ad\")",
+        "output": "true"
+      },
+      {
+        "input": "search(\"b..\")",
+        "output": "true"
+      }
+    ],
+    "constraints": [
+      "1 ≤ word.length ≤ 25",
+      "Lowercase letters; search words may also have '.'",
+      "At most 2 dots per search, at most 10^4 calls"
+    ],
+    "idea": "A trie, plus DFS for dots: a normal letter follows one child, and a dot tries every child.",
+    "approach": [
+      "Node = 26 child pointers + an isWord flag.",
+      "addWord walks down, creating nodes, and marks the last node.",
+      "search(node, i): at the end of the word return isWord; for a letter recurse into that child; for '.' return true if any child matches the rest."
+    ],
+    "complexity": "addWord O(L). search O(L) without dots; with d dots up to O(26^d · L).",
+    "pitfalls": [
+      "Return node->isWord at the end, not just 'the node exists': \"ba\" must not match when only \"bad\" was added.",
+      "Bucketing words by length is a simpler alternative worth mentioning."
+    ],
+    "solution": "class WordDictionary {\n    struct Node {\n        Node* next[26] = {};\n        bool isWord = false;\n    };\n    Node* root = new Node();\n\n    bool match(Node* node, const string& word, int i) {\n        if (!node) return false;\n        if (i == (int)word.size()) return node->isWord;\n        if (word[i] != '.') return match(node->next[word[i] - 'a'], word, i + 1);\n        for (Node* child : node->next)  // '.' tries every branch\n            if (child && match(child, word, i + 1)) return true;\n        return false;\n    }\n\npublic:\n    void addWord(string word) {\n        Node* node = root;\n        for (char c : word) {\n            Node*& next = node->next[c - 'a'];\n            if (!next) next = new Node();\n            node = next;\n        }\n        node->isWord = true;\n    }\n\n    bool search(string word) { return match(root, word, 0); }\n};"
+  },
+  {
+    "slug": "continuous-subarray-sum",
+    "number": 523,
+    "title": "Continuous Subarray Sum",
+    "difficulty": "MEDIUM",
+    "pattern": "Arrays & Hashing",
+    "statement": [
+      "Given an integer array nums and an integer k, return true if there is a contiguous subarray of length at least 2 whose sum is a multiple of k (0 counts as a multiple)."
+    ],
+    "examples": [
+      {
+        "input": "nums = [23,2,4,6,7], k = 6",
+        "output": "true",
+        "note": "[2,4] sums to 6."
+      },
+      {
+        "input": "nums = [23,2,6,4,7], k = 6",
+        "output": "true",
+        "note": "The whole array sums to 42."
+      },
+      {
+        "input": "nums = [23,2,6,4,7], k = 13",
+        "output": "false"
+      }
+    ],
+    "constraints": [
+      "1 ≤ nums.length ≤ 10^5",
+      "0 ≤ nums[i] ≤ 10^9",
+      "1 ≤ k ≤ 2^31 − 1"
+    ],
+    "idea": "If two prefix sums have the same remainder mod k, the subarray between them sums to a multiple of k. So store the first index where each remainder appeared.",
+    "approach": [
+      "Map remainder → earliest prefix index, seeded with {0: −1} so subarrays starting at index 0 count.",
+      "Walk the array keeping rem = (rem + nums[i]) % k.",
+      "If rem was seen at j and i − j ≥ 2, return true. Only store a remainder the first time."
+    ],
+    "complexity": "O(n) time, O(min(n, k)) space.",
+    "pitfalls": [
+      "The {0: −1} seed and the length ≥ 2 check are the two classic bugs.",
+      "Don't overwrite an earlier index: you want the longest gap.",
+      "Same idea as Subarray Sum Equals K, with remainders instead of sums."
+    ],
+    "solution": "bool checkSubarraySum(vector<int>& nums, int k) {\n    // Two prefix sums with the same remainder mod k → the part between them is a multiple of k\n    unordered_map<int, int> firstAt{{0, -1}};  // remainder → earliest prefix index\n    int rem = 0;\n    for (int i = 0; i < (int)nums.size(); ++i) {\n        rem = (rem + nums[i]) % k;\n        auto it = firstAt.find(rem);\n        if (it == firstAt.end()) firstAt[rem] = i;  // keep the earliest: longest subarray\n        else if (i - it->second >= 2) return true;\n    }\n    return false;\n}"
+  },
+  {
+    "slug": "minimum-interval-to-include-each-query",
+    "number": 1851,
+    "title": "Minimum Interval to Include Each Query",
+    "difficulty": "HARD",
+    "pattern": "Intervals",
+    "statement": [
+      "You are given intervals [left, right] (inclusive) and a list of queries. An interval's size is right − left + 1.",
+      "For each query q, return the size of the smallest interval with left ≤ q ≤ right, or −1 if none contains it."
+    ],
+    "examples": [
+      {
+        "input": "intervals = [[1,4],[2,4],[3,6],[4,4]], queries = [2,3,4,5]",
+        "output": "[3,3,1,4]"
+      },
+      {
+        "input": "intervals = [[2,3],[2,5],[1,8],[20,25]], queries = [2,19,5,22]",
+        "output": "[2,-1,4,6]"
+      }
+    ],
+    "constraints": [
+      "1 ≤ intervals.length, queries.length ≤ 10^5",
+      "1 ≤ left ≤ right ≤ 10^7",
+      "1 ≤ queries[j] ≤ 10^7"
+    ],
+    "idea": "Answer the queries offline in sorted order and sweep. Intervals that have started go into a min-heap by size; intervals that ended before the current query are popped lazily, and they can't help any later query either.",
+    "approach": [
+      "Sort intervals by left; sort query indices by value.",
+      "For each query q: push every interval with left ≤ q as (size, right).",
+      "Pop from the top while right < q. The top, if any, is the answer for q; write it at the query's original index."
+    ],
+    "complexity": "O(n log n + q log q) time, O(n + q) space.",
+    "pitfalls": [
+      "Keep the original query positions: you answer in sorted order but must return in the input order.",
+      "Lazy deletion is fine: an interval only needs removing when it's on top."
+    ],
+    "solution": "vector<int> minInterval(vector<vector<int>>& intervals, vector<int>& queries) {\n    sort(intervals.begin(), intervals.end());  // by left end\n    vector<int> order(queries.size());\n    iota(order.begin(), order.end(), 0);\n    sort(order.begin(), order.end(), [&](int a, int b) { return queries[a] < queries[b]; });  // answer offline, in sorted order\n\n    priority_queue<pair<int, int>, vector<pair<int, int>>, greater<>> heap;  // (size, right end), smallest first\n    vector<int> answer(queries.size(), -1);\n    size_t i = 0;\n    for (int qi : order) {\n        int q = queries[qi];\n        while (i < intervals.size() && intervals[i][0] <= q) {  // every interval starting by q\n            heap.push({intervals[i][1] - intervals[i][0] + 1, intervals[i][1]});\n            ++i;\n        }\n        while (!heap.empty() && heap.top().second < q) heap.pop();  // ended before q: useless for later queries too\n        if (!heap.empty()) answer[qi] = heap.top().first;\n    }\n    return answer;\n}"
+  },
+  {
+    "slug": "distinct-subsequences",
+    "number": 115,
+    "title": "Distinct Subsequences",
+    "difficulty": "HARD",
+    "pattern": "2D DP",
+    "statement": [
+      "Given strings s and t, return how many distinct subsequences of s equal t (choose positions in s, in order, that spell t).",
+      "The answer fits in a 32-bit signed integer."
+    ],
+    "examples": [
+      {
+        "input": "s = \"rabbbit\", t = \"rabbit\"",
+        "output": "3",
+        "note": "Any one of the three b's can be the one you skip."
+      },
+      {
+        "input": "s = \"babgbag\", t = \"bag\"",
+        "output": "5"
+      }
+    ],
+    "constraints": [
+      "1 ≤ s.length, t.length ≤ 1000",
+      "Lowercase English letters"
+    ],
+    "idea": "dp[i][j] = ways to form t[0..j) from s[0..i). Each s character is either skipped (dp[i−1][j]) or, if it equals t[j−1], used to match it (+ dp[i−1][j−1]).",
+    "approach": [
+      "Base cases: dp[*][0] = 1 (the empty t), dp[0][j>0] = 0.",
+      "Compress to one row: for each char of s, update j from m down to 1 so you read the previous row's values.",
+      "Answer: ways[m]."
+    ],
+    "complexity": "O(|s|·|t|) time, O(|t|) space.",
+    "pitfalls": [
+      "Intermediate counts can overflow even when the final answer fits. Use unsigned (wrap-around) or 64-bit and say why.",
+      "Iterate j backwards in the 1D version, or you'll use the same character twice."
+    ],
+    "solution": "int numDistinct(string s, string t) {\n    int m = t.size();\n    // ways[j] = ways to form t[0..j) from the part of s seen so far.\n    // Unsigned: intermediate counts can overflow, but the final answer fits in 32 bits.\n    vector<unsigned long long> ways(m + 1, 0);\n    ways[0] = 1;  // the empty prefix, one way\n    for (char c : s)\n        for (int j = m; j >= 1; --j)  // backwards so c is used once per subsequence\n            if (t[j - 1] == c) ways[j] += ways[j - 1];\n    return (int)ways[m];\n}"
+  },
+  {
+    "slug": "interleaving-string",
+    "number": 97,
+    "title": "Interleaving String",
+    "difficulty": "MEDIUM",
+    "pattern": "2D DP",
+    "statement": [
+      "Given strings s1, s2 and s3, return true if s3 can be formed by interleaving s1 and s2: splitting both into pieces and merging the pieces in order, so that each string's own characters keep their order."
+    ],
+    "examples": [
+      {
+        "input": "s1 = \"aabcc\", s2 = \"dbbca\", s3 = \"aadbbcbcac\"",
+        "output": "true"
+      },
+      {
+        "input": "s1 = \"aabcc\", s2 = \"dbbca\", s3 = \"aadbbbaccc\"",
+        "output": "false"
+      },
+      {
+        "input": "s1 = \"\", s2 = \"\", s3 = \"\"",
+        "output": "true"
+      }
+    ],
+    "constraints": [
+      "0 ≤ s1.length, s2.length ≤ 100",
+      "0 ≤ s3.length ≤ 200",
+      "Lowercase English letters"
+    ],
+    "idea": "dp[i][j] = can s1[0..i) and s2[0..j) make s3[0..i+j)? The last character came either from s1 (dp[i−1][j] and s1[i−1] matches) or from s2 (dp[i][j−1] and s2[j−1] matches).",
+    "approach": [
+      "If the lengths don't add up, return false.",
+      "Fill row by row with one array: ok[j] still holds the row above (the s1 case), ok[j−1] is already the current row (the s2 case).",
+      "Answer: ok[len(s2)]."
+    ],
+    "complexity": "O(|s1|·|s2|) time, O(|s2|) space.",
+    "pitfalls": [
+      "A greedy 'take from whichever matches' fails when both match. Show a small counterexample to explain why DP is needed.",
+      "Memoized DFS on (i, j) is equally fine and easier to explain first."
+    ],
+    "solution": "bool isInterleave(string s1, string s2, string s3) {\n    int a = s1.size(), b = s2.size();\n    if (a + b != (int)s3.size()) return false;\n    // ok[j] (row i) = s1[0..i) and s2[0..j) can interleave into s3[0..i+j)\n    vector<bool> ok(b + 1, false);\n    for (int i = 0; i <= a; ++i) {\n        for (int j = 0; j <= b; ++j) {\n            if (i == 0 && j == 0) { ok[0] = true; continue; }\n            char want = s3[i + j - 1];\n            bool fromS1 = i > 0 && ok[j] && s1[i - 1] == want;      // ok[j] still holds row i−1\n            bool fromS2 = j > 0 && ok[j - 1] && s2[j - 1] == want;  // ok[j−1] already holds row i\n            ok[j] = fromS1 || fromS2;\n        }\n    }\n    return ok[b];\n}"
+  },
+  {
+    "slug": "surrounded-regions",
+    "number": 130,
+    "title": "Surrounded Regions",
+    "difficulty": "MEDIUM",
+    "pattern": "Graphs",
+    "statement": [
+      "You are given an m × n board of 'X' and 'O'. A region is a group of 'O' cells connected up, down, left or right.",
+      "Capture every region that doesn't touch the border by flipping its 'O's to 'X'. Modify the board in place."
+    ],
+    "examples": [
+      {
+        "input": "board = [[\"X\",\"X\",\"X\",\"X\"],[\"X\",\"O\",\"O\",\"X\"],[\"X\",\"X\",\"O\",\"X\"],[\"X\",\"O\",\"X\",\"X\"]]",
+        "output": "[[\"X\",\"X\",\"X\",\"X\"],[\"X\",\"X\",\"X\",\"X\"],[\"X\",\"X\",\"X\",\"X\"],[\"X\",\"O\",\"X\",\"X\"]]",
+        "note": "The bottom O touches the border, so it survives."
+      }
+    ],
+    "constraints": [
+      "1 ≤ m, n ≤ 200",
+      "board[i][j] is 'X' or 'O'"
+    ],
+    "idea": "Reverse the question: instead of finding surrounded regions, find the safe ones. Every 'O' connected to the border survives; everything else gets captured.",
+    "approach": [
+      "Flood fill from every border 'O', marking reached cells '#'.",
+      "Then sweep the board: '#' → 'O', anything else → 'X'."
+    ],
+    "complexity": "O(m·n) time, O(m·n) space for the stack in the worst case.",
+    "pitfalls": [
+      "Use an explicit stack or BFS: recursion can overflow on a 200 × 200 board of 'O's.",
+      "Same 'start from the border' trick as Pacific Atlantic Water Flow and Number of Enclaves."
+    ],
+    "solution": "void solve(vector<vector<char>>& board) {\n    // Flip it around: an 'O' survives only if it connects to the border. Mark those, flip the rest.\n    int R = board.size(), C = board[0].size();\n    vector<pair<int, int>> stack;  // iterative DFS: a 200×200 board can overflow recursion\n    auto mark = [&](int r, int c) {\n        if (r < 0 || c < 0 || r >= R || c >= C || board[r][c] != 'O') return;\n        board[r][c] = '#';\n        stack.push_back({r, c});\n    };\n    for (int r = 0; r < R; ++r) mark(r, 0), mark(r, C - 1);\n    for (int c = 0; c < C; ++c) mark(0, c), mark(R - 1, c);\n    while (!stack.empty()) {\n        auto [r, c] = stack.back();\n        stack.pop_back();\n        mark(r + 1, c), mark(r - 1, c), mark(r, c + 1), mark(r, c - 1);\n    }\n    for (auto& row : board)\n        for (char& cell : row) cell = cell == '#' ? 'O' : 'X';\n}"
+  },
+  {
+    "slug": "longest-valid-parentheses",
+    "number": 32,
+    "title": "Longest Valid Parentheses",
+    "difficulty": "HARD",
+    "pattern": "Stack & Monotonic Stack",
+    "statement": [
+      "Given a string of '(' and ')', return the length of the longest substring that is a well-formed (balanced) parentheses string."
+    ],
+    "examples": [
+      {
+        "input": "s = \"(()\"",
+        "output": "2"
+      },
+      {
+        "input": "s = \")()())\"",
+        "output": "4",
+        "note": "The substring \"()()\"."
+      },
+      {
+        "input": "s = \"\"",
+        "output": "0"
+      }
+    ],
+    "constraints": [
+      "0 ≤ s.length ≤ 3·10^4",
+      "s[i] is '(' or ')'"
+    ],
+    "idea": "Keep a stack of indices whose bottom is the position just before the current valid run. When a ')' matches, the run length is i − (index now on top).",
+    "approach": [
+      "Start the stack with −1.",
+      "'(' → push its index.",
+      "')' → pop. If the stack is now empty, this ')' is unmatched: push i as the new base. Otherwise best = max(best, i − top)."
+    ],
+    "complexity": "O(n) time, O(n) space. A two-pass counter version runs in O(1) space.",
+    "pitfalls": [
+      "The −1 sentinel is what makes a valid run starting at index 0 measure correctly.",
+      "O(1)-space follow-up: count open/close left-to-right (reset when close > open), then right-to-left (reset when open > close)."
+    ],
+    "solution": "int longestValidParentheses(string s) {\n    // Stack of indices; the bottom is always the index just before the current valid run\n    vector<int> stack{-1};\n    int best = 0;\n    for (int i = 0; i < (int)s.size(); ++i) {\n        if (s[i] == '(') {\n            stack.push_back(i);\n        } else {\n            stack.pop_back();\n            if (stack.empty()) stack.push_back(i);  // unmatched ')': new base\n            else best = max(best, i - stack.back());\n        }\n    }\n    return best;\n}"
+  },
+  {
+    "slug": "maximal-square",
+    "number": 221,
+    "title": "Maximal Square",
+    "difficulty": "MEDIUM",
+    "pattern": "2D DP",
+    "statement": [
+      "Given an m × n binary matrix of '0' and '1', find the largest square containing only '1's and return its area."
+    ],
+    "examples": [
+      {
+        "input": "matrix = [[\"1\",\"0\",\"1\",\"0\",\"0\"],[\"1\",\"0\",\"1\",\"1\",\"1\"],[\"1\",\"1\",\"1\",\"1\",\"1\"],[\"1\",\"0\",\"0\",\"1\",\"0\"]]",
+        "output": "4"
+      },
+      {
+        "input": "matrix = [[\"0\",\"1\"],[\"1\",\"0\"]]",
+        "output": "1"
+      },
+      {
+        "input": "matrix = [[\"0\"]]",
+        "output": "0"
+      }
+    ],
+    "constraints": [
+      "1 ≤ m, n ≤ 300",
+      "matrix[i][j] is '0' or '1'"
+    ],
+    "idea": "side[i][j] = side of the largest all-'1' square whose bottom-right corner is (i, j). It's 1 + the smallest of the squares ending above, to the left and diagonally up-left: the weakest neighbour limits it.",
+    "approach": [
+      "If the cell is '0', side = 0.",
+      "Otherwise side = min(up, left, up-left) + 1; track the best side.",
+      "One row of storage is enough: remember the old up value as next column's diagonal. Return best²."
+    ],
+    "complexity": "O(m·n) time, O(n) space.",
+    "pitfalls": [
+      "Return the area (side²), not the side.",
+      "The cells are chars '0'/'1', not ints: compare with '1'."
+    ],
+    "solution": "int maximalSquare(vector<vector<char>>& matrix) {\n    int R = matrix.size(), C = matrix[0].size();\n    // side[j] = largest square with bottom-right corner here; one row at a time\n    vector<int> side(C + 1, 0);\n    int best = 0;\n    for (int i = 0; i < R; ++i) {\n        int diag = 0;  // side[j−1] from the previous row\n        for (int j = 1; j <= C; ++j) {\n            int above = side[j];\n            if (matrix[i][j - 1] == '1') {\n                side[j] = min({above, side[j - 1], diag}) + 1;  // limited by the smallest neighbour square\n                best = max(best, side[j]);\n            } else {\n                side[j] = 0;\n            }\n            diag = above;\n        }\n    }\n    return best * best;\n}"
+  },
+  {
+    "slug": "minimum-number-of-arrows-to-burst-balloons",
+    "number": 452,
+    "title": "Minimum Number of Arrows to Burst Balloons",
+    "difficulty": "MEDIUM",
+    "pattern": "Intervals",
+    "statement": [
+      "Balloons are horizontal ranges [xstart, xend] on a wall. An arrow shot straight up at position x bursts every balloon with xstart ≤ x ≤ xend.",
+      "Return the minimum number of arrows needed to burst all balloons."
+    ],
+    "examples": [
+      {
+        "input": "points = [[10,16],[2,8],[1,6],[7,12]]",
+        "output": "2",
+        "note": "Shoot at 6 (bursts [2,8] and [1,6]) and at 12 (bursts [10,16] and [7,12])."
+      },
+      {
+        "input": "points = [[1,2],[3,4],[5,6],[7,8]]",
+        "output": "4"
+      },
+      {
+        "input": "points = [[1,2],[2,3],[3,4],[4,5]]",
+        "output": "2",
+        "note": "Touching ends count."
+      }
+    ],
+    "constraints": [
+      "1 ≤ points.length ≤ 10^5",
+      "−2^31 ≤ xstart < xend ≤ 2^31 − 1"
+    ],
+    "idea": "Sort by end. The balloon that ends first must be hit somewhere, and shooting at its end hits as many others as possible. Shoot there and skip every balloon that starts at or before that point.",
+    "approach": [
+      "Sort by xend.",
+      "Keep the last shot position; when a balloon starts after it, shoot a new arrow at this balloon's end."
+    ],
+    "complexity": "O(n log n) time, O(1) extra space.",
+    "pitfalls": [
+      "Compare with < in the sort comparator. Writing a[1] − b[1] overflows at these values: a known trap in this problem.",
+      "Same greedy as Non-overlapping Intervals (sort by end), which you already have: say so in the interview."
+    ],
+    "solution": "int findMinArrowShots(vector<vector<int>>& points) {\n    // Shoot each arrow as far right as possible: at the earliest end among balloons not yet burst\n    sort(points.begin(), points.end(), [](const vector<int>& a, const vector<int>& b) { return a[1] < b[1]; });  // compare, never subtract: values reach ±2^31\n    int arrows = 0;\n    long long lastShot = LLONG_MIN;\n    for (auto& p : points) {\n        if (p[0] > lastShot) {  // this balloon starts after the last arrow\n            ++arrows;\n            lastShot = p[1];\n        }\n    }\n    return arrows;\n}"
+  },
+  {
+    "slug": "kth-smallest-element-in-a-sorted-matrix",
+    "number": 378,
+    "title": "Kth Smallest Element in a Sorted Matrix",
+    "difficulty": "MEDIUM",
+    "pattern": "Binary Search",
+    "statement": [
+      "Given an n × n matrix where every row and every column is sorted in ascending order, return the kth smallest element (counting duplicates; kth in sorted order, not kth distinct).",
+      "Aim for better than O(n²) memory."
+    ],
+    "examples": [
+      {
+        "input": "matrix = [[1,5,9],[10,11,13],[12,13,15]], k = 8",
+        "output": "13",
+        "note": "Sorted: 1,5,9,10,11,12,13,13,15."
+      },
+      {
+        "input": "matrix = [[-5]], k = 1",
+        "output": "-5"
+      }
+    ],
+    "constraints": [
+      "1 ≤ n ≤ 300",
+      "−10^9 ≤ matrix[i][j] ≤ 10^9",
+      "1 ≤ k ≤ n²"
+    ],
+    "idea": "Binary search on the value, not the index. For a guess x, count the entries ≤ x in O(n) with a staircase walk from the top-right. The answer is the smallest x with count ≥ k.",
+    "approach": [
+      "lo = top-left, hi = bottom-right.",
+      "count(mid): for each row, move the column pointer left while the value > mid; add col + 1.",
+      "count ≥ k → hi = mid, else lo = mid + 1. lo ends as a real matrix value."
+    ],
+    "complexity": "O(n log(max − min)) time, O(1) space. The heap version is O(k log n).",
+    "pitfalls": [
+      "hi − lo can be 2·10^9: use 64-bit for lo, hi and mid.",
+      "Why lo is always a value in the matrix: it's the smallest x where the count reaches k, so x itself must be present.",
+      "Mention the heap approach (merge n sorted rows) as the simpler first answer."
+    ],
+    "solution": "int kthSmallest(vector<vector<int>>& matrix, int k) {\n    // Binary search on the value: the answer is the smallest x with at least k entries ≤ x\n    int n = matrix.size();\n    long long lo = matrix[0][0], hi = matrix[n - 1][n - 1];  // long long: hi − lo can reach 2·10^9\n    while (lo < hi) {\n        long long mid = lo + (hi - lo) / 2;\n        int count = 0, col = n - 1;\n        for (int r = 0; r < n; ++r) {  // staircase from the top-right: O(n) per count\n            while (col >= 0 && matrix[r][col] > mid) --col;\n            count += col + 1;\n        }\n        if (count >= k) hi = mid;\n        else lo = mid + 1;\n    }\n    return (int)lo;\n}"
+  },
+  {
+    "slug": "find-the-duplicate-number",
+    "number": 287,
+    "title": "Find the Duplicate Number",
+    "difficulty": "MEDIUM",
+    "pattern": "Linked List",
+    "statement": [
+      "An array of n + 1 integers has every value in the range [1, n], so at least one value repeats. Exactly one value is repeated, possibly more than twice. Return it.",
+      "Don't modify the array, and use only O(1) extra space."
+    ],
+    "examples": [
+      {
+        "input": "nums = [1,3,4,2,2]",
+        "output": "2"
+      },
+      {
+        "input": "nums = [3,1,3,4,2]",
+        "output": "3"
+      },
+      {
+        "input": "nums = [3,3,3,3,3]",
+        "output": "3"
+      }
+    ],
+    "constraints": [
+      "1 ≤ n ≤ 10^5",
+      "nums.length == n + 1",
+      "1 ≤ nums[i] ≤ n"
+    ],
+    "idea": "Treat index i → nums[i] as a 'next' pointer. Starting from index 0, you walk a linked list that must loop, and the duplicate value is where two pointers lead into the same node: the start of the cycle. Floyd's tortoise and hare finds it.",
+    "approach": [
+      "Phase 1: slow moves one step, fast moves two, until they meet inside the cycle.",
+      "Phase 2: reset slow to 0 and move both one step at a time; where they meet is the cycle entrance, the duplicate."
+    ],
+    "complexity": "O(n) time, O(1) space.",
+    "pitfalls": [
+      "Know why phase 2 works (the head-to-entrance distance equals the meeting-point-to-entrance distance, mod the cycle length). Interviewers ask.",
+      "Binary search on the value (count how many are ≤ mid) is the other O(1)-space answer, at O(n log n)."
+    ],
+    "solution": "int findDuplicate(vector<int>& nums) {\n    // Read i → nums[i] as a linked list: the duplicate value is where the cycle starts (Floyd)\n    int slow = nums[0], fast = nums[nums[0]];\n    while (slow != fast) {\n        slow = nums[slow];\n        fast = nums[nums[fast]];\n    }\n    slow = 0;  // restart one pointer from the head; they meet at the cycle entrance\n    while (slow != fast) {\n        slow = nums[slow];\n        fast = nums[fast];\n    }\n    return slow;\n}"
+  },
+  {
+    "slug": "bus-routes",
+    "number": 815,
+    "title": "Bus Routes",
+    "difficulty": "HARD",
+    "pattern": "Graphs",
+    "statement": [
+      "routes[i] lists the stops bus i visits, in a loop forever. You start at stop source (not on a bus) and want to reach stop target, travelling only by bus.",
+      "Return the minimum number of buses you need to take, or −1 if it's impossible."
+    ],
+    "examples": [
+      {
+        "input": "routes = [[1,2,7],[3,6,7]], source = 1, target = 6",
+        "output": "2",
+        "note": "Bus 0 to stop 7, then bus 1 to stop 6."
+      },
+      {
+        "input": "routes = [[7,12],[4,5,15],[6],[15,19],[9,12,13]], source = 15, target = 12",
+        "output": "-1"
+      }
+    ],
+    "constraints": [
+      "1 ≤ routes.length ≤ 500",
+      "1 ≤ routes[i].length ≤ 10^5, with distinct stops",
+      "sum of routes[i].length ≤ 10^5",
+      "0 ≤ stops, source, target < 10^6"
+    ],
+    "idea": "BFS where each level is one more bus. From the current stops, board every bus not yet taken and add all of its stops to the next level. The trick is to mark buses as used, not just stops: each route is expanded once.",
+    "approach": [
+      "If source == target, return 0.",
+      "Build stop → list of routes through it.",
+      "BFS level by level: for each stop, for each route not yet boarded, mark it and walk its stops; return the level when you see target."
+    ],
+    "complexity": "O(sum of route lengths) time and space.",
+    "pitfalls": [
+      "Without the 'route boarded' flag you re-scan long routes many times and time out.",
+      "The graph is really over routes; modelling stop-to-stop edges explodes to O(L²)."
+    ],
+    "solution": "int numBusesToDestination(vector<vector<int>>& routes, int source, int target) {\n    if (source == target) return 0;\n    // BFS where one level = one more bus; expand whole routes, each at most once\n    unordered_map<int, vector<int>> routesAt;  // stop → routes through it\n    for (int r = 0; r < (int)routes.size(); ++r)\n        for (int stop : routes[r]) routesAt[stop].push_back(r);\n    vector<bool> boarded(routes.size(), false);\n    unordered_set<int> seen{source};\n    queue<int> frontier;\n    frontier.push(source);\n    for (int buses = 1; !frontier.empty(); ++buses) {\n        for (int size = frontier.size(); size > 0; --size) {\n            int stop = frontier.front();\n            frontier.pop();\n            for (int r : routesAt[stop]) {\n                if (boarded[r]) continue;\n                boarded[r] = true;\n                for (int next : routes[r]) {\n                    if (next == target) return buses;\n                    if (seen.insert(next).second) frontier.push(next);\n                }\n            }\n        }\n    }\n    return -1;\n}"
+  },
+  {
+    "slug": "maximum-frequency-stack",
+    "number": 895,
+    "title": "Maximum Frequency Stack",
+    "difficulty": "HARD",
+    "pattern": "Design",
+    "statement": [
+      "Design a stack-like structure with push(val), and pop(), which removes and returns the most frequent element in the stack.",
+      "If several elements are tied for most frequent, pop the one closest to the top (pushed most recently)."
+    ],
+    "examples": [
+      {
+        "input": "push 5, 7, 5, 7, 4, 5; then pop() four times",
+        "output": "5, 7, 5, 4",
+        "note": "5 is most frequent; then 5 and 7 tie and 7 is more recent; then 5; then 4, 7 and 5 tie and 4 is the most recent."
+      }
+    ],
+    "constraints": [
+      "0 ≤ val ≤ 10^9",
+      "At most 2·10^4 calls",
+      "pop is only called when the stack is non-empty"
+    ],
+    "idea": "Keep one stack per frequency level. When a value reaches count f, push it onto stack f; it also still sits in stacks 1 … f − 1. Popping from the highest non-empty level gives the most frequent value, with ties broken by recency automatically.",
+    "approach": [
+      "freq[val] = current count; group[f] = stack of values that reached count f; maxFreq.",
+      "push: f = ++freq[val]; push val onto group[f]; update maxFreq.",
+      "pop: take group[maxFreq].back(), pop it, decrement freq[val]; if that level is now empty, maxFreq−−."
+    ],
+    "complexity": "O(1) for push and pop, O(n) space.",
+    "pitfalls": [
+      "Don't move a value between levels; leaving copies in the lower levels is what makes O(1) work.",
+      "A heap of (freq, pushTime, val) also works in O(log n): a fine first answer before the O(1) one."
+    ],
+    "solution": "class FreqStack {\n    unordered_map<int, int> freq;           // value → current count\n    unordered_map<int, vector<int>> group;  // count f → values pushed when they reached f, in push order\n    int maxFreq = 0;\n\npublic:\n    void push(int val) {\n        int f = ++freq[val];\n        maxFreq = max(maxFreq, f);\n        group[f].push_back(val);  // a value with count 3 sits in groups 1, 2 and 3\n    }\n\n    int pop() {\n        int val = group[maxFreq].back();  // most frequent, ties broken by most recent\n        group[maxFreq].pop_back();\n        --freq[val];\n        if (group[maxFreq].empty()) --maxFreq;\n        return val;\n    }\n};"
+  }
+]

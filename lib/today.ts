@@ -4,6 +4,7 @@ import { getCalibration, getDsaStrength, toApplication } from "./data";
 import { pickWarmup, resolveDayMode, type WarmupCandidate } from "./day-mode";
 import { dueSteps, hasInterviewOn, isApplication, type DueStep } from "./pipeline";
 import { prisma } from "./prisma";
+import { STUDY_KIND } from "./problems";
 import { PROGRAM_START } from "./program";
 import { isRealNote } from "./mock";
 import { weakBefore } from "./review";
@@ -70,7 +71,7 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
     dayMode === "INTERVIEW"
       ? pickWarmup(
           items
-            .filter((i) => i.track === "DSA" && i.status === "DONE")
+            .filter((i) => i.track === "DSA" && i.kind !== STUDY_KIND && i.status === "DONE")
             .map((i) => ({ id: i.id, title: i.title, url: i.url, pattern: i.pattern, difficulty: i.difficulty, lastResult: i.attempts[0]?.result ?? null })),
           dsaStrength
         )

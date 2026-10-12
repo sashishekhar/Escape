@@ -20,6 +20,12 @@ export function planReviews(input: {
 }): ReviewPlan | null {
   const { track, kind, result, confidence, estMinutes } = input;
 
+  // A worked solution read on the commute: recall the idea later, on the phone
+  if (track === "DSA" && kind === "STUDY") {
+    const gaps = result !== "CLEAN" || confidence <= 2 ? [3, 10] : [7, 21];
+    return { mode: "COMMUTE", gaps, estMinutes: FLASHCARD_MINUTES };
+  }
+
   if (track === "DSA") {
     if (result !== "CLEAN" || confidence <= 2) {
       return { mode: "DESK", gaps: [3, 7, 15], estMinutes };

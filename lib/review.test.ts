@@ -17,6 +17,12 @@ describe("planReviews", () => {
     expect(planReviews({ ...dsa, result: "CLEAN", confidence: 5 })).toEqual({ mode: "COMMUTE", gaps: [21], estMinutes: 3 });
   });
 
+  it("follows a worked solution read on the commute with flashcards, never a desk re-solve", () => {
+    const study = { ...dsa, kind: "STUDY", estMinutes: 10 };
+    expect(planReviews({ ...study, result: "CLEAN", confidence: 4 })).toEqual({ mode: "COMMUTE", gaps: [7, 21], estMinutes: 3 });
+    expect(planReviews({ ...study, result: "FAILED", confidence: 1 })).toEqual({ mode: "COMMUTE", gaps: [3, 10], estMinutes: 3 });
+  });
+
   it("gives HLD recalls flashcards, tighter when confidence is low", () => {
     const base = { track: "HLD" as const, kind: "RECALL", result: "CLEAN" as const, estMinutes: 30 };
     expect(planReviews({ ...base, confidence: 4 })?.gaps).toEqual([7, 14]);

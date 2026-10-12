@@ -5,7 +5,7 @@ import { ListSkeleton, PageShell } from "@/components/page-shell";
 import { HudLabel, PixelTag, PixelTitle } from "@/components/retro";
 import { WRITEUPS, getWriteup } from "@/lib/problems";
 
-// LeetCode Premium problems written up in the app (lib/problems.ts): static, no database
+// Problems written up in the app (lib/problems.ts): Premium ones to solve, study ones to read. Static, no database
 export function generateStaticParams() {
   return WRITEUPS.map((w) => ({ slug: w.slug }));
 }
@@ -28,9 +28,12 @@ async function Problem({ params }: { params: PageProps<"/problems/[slug]">["para
     <article className="space-y-6">
       <BackButton />
       <header className="space-y-2">
-        <HudLabel>LeetCode {w.number} · Premium, written up here</HudLabel>
+        <HudLabel>LeetCode {w.number} · {w.solution ? "Worked solution" : "Premium, written up here"}</HudLabel>
         <PixelTitle>{w.title}</PixelTitle>
-        <PixelTag className="border-dsa text-dsa">{w.difficulty.toLowerCase()}</PixelTag>
+        <div className="flex flex-wrap items-center gap-2">
+          <PixelTag className="border-dsa text-dsa">{w.difficulty.toLowerCase()}</PixelTag>
+          {w.pattern && <span className="text-sm text-dim">{w.pattern}</span>}
+        </div>
       </header>
 
       <section className="space-y-3 text-lg leading-snug text-foreground">
@@ -65,10 +68,53 @@ async function Problem({ params }: { params: PageProps<"/problems/[slug]">["para
         </ul>
       </section>
 
-      <section className="space-y-2">
-        <PixelTitle as="h2">▸ C++</PixelTitle>
-        <pre className="pixel-box overflow-x-auto bg-panel p-3 text-sm">{w.signature}</pre>
-      </section>
+      {w.signature && (
+        <section className="space-y-2">
+          <PixelTitle as="h2">▸ C++</PixelTitle>
+          <pre className="pixel-box overflow-x-auto bg-panel p-3 text-sm">{w.signature}</pre>
+        </section>
+      )}
+
+      {w.solution && (
+        // Closed by default: think about the approach for a couple of minutes before reading it
+        <details className="group space-y-5">
+          <summary className="pixel-btn inline-block cursor-pointer list-none [&::-webkit-details-marker]:hidden bg-coin px-3 py-2 font-pixel text-[10px] uppercase text-ink">
+            <span className="group-open:hidden">▶ Show the solution</span>
+            <span className="hidden group-open:inline">▼ Solution</span>
+          </summary>
+
+          <section className="mt-5 space-y-2">
+            <PixelTitle as="h2">▸ Key idea</PixelTitle>
+            <p className="text-lg leading-snug text-foreground">{w.idea}</p>
+          </section>
+
+          <section className="space-y-2">
+            <PixelTitle as="h2">▸ Steps</PixelTitle>
+            <ol className="list-decimal space-y-1 pl-5 text-base text-foreground/90">
+              {w.approach?.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ol>
+            <p className="text-sm text-dim">{w.complexity}</p>
+          </section>
+
+          <section className="space-y-2">
+            <PixelTitle as="h2">▸ C++</PixelTitle>
+            <pre className="pixel-box overflow-x-auto bg-panel p-3 text-[13px] leading-snug">{w.solution}</pre>
+          </section>
+
+          {!!w.pitfalls?.length && (
+            <section className="space-y-2">
+              <PixelTitle as="h2">▸ Pitfalls &amp; follow-ups</PixelTitle>
+              <ul className="list-disc space-y-1 pl-5 text-sm text-dim">
+                {w.pitfalls.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </details>
+      )}
 
       {w.followUp && (
         <section className="space-y-2">
@@ -81,7 +127,11 @@ async function Problem({ params }: { params: PageProps<"/problems/[slug]">["para
         </section>
       )}
 
-      <p className="text-sm text-dim">Solve it in your own editor, test with the examples above, then come back to Today and log it.</p>
+      <p className="text-sm text-dim">
+        {w.solution
+          ? "Log it on Today with the key insight in one line. A flashcard brings it back in a week."
+          : "Solve it in your own editor, test with the examples above, then come back to Today and log it."}
+      </p>
     </article>
   );
 }

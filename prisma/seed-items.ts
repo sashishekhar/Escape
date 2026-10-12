@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Prisma } from "../generated/prisma/client";
 import { addDays, toDbDate } from "../lib/dates";
-import { getWriteup, problemPath } from "../lib/problems";
+import { STUDY_KIND, STUDY_WRITEUPS, getWriteup, problemPath } from "../lib/problems";
 import { PROGRAM_START } from "../lib/program";
 
 const load = <T>(name: string): T[] => JSON.parse(readFileSync(join(process.cwd(), "seed", `${name}.json`), "utf8"));
@@ -111,6 +111,28 @@ function lldItems(): Seed[] {
   });
 }
 
+/**
+ * Important problems with no desk time in the 8 weeks: worked solutions to read on the commute
+ * (lib/problems.ts). They come after the DSA problems and never enter the desk list.
+ */
+function studyItems(): Seed[] {
+  const first = load<unknown>("dsa").length;
+  return STUDY_WRITEUPS.map((w, i) => ({
+    key: `dsa:study-${w.slug}`,
+    track: "DSA",
+    kind: STUDY_KIND,
+    title: `Study: ${w.title}`,
+    url: problemPath(w.slug),
+    pattern: w.pattern ?? null,
+    difficulty: w.difficulty,
+    mode: "COMMUTE",
+    estMinutes: w.difficulty === "HARD" ? 15 : 10,
+    priority: "CORE",
+    order: (first + i) * 10,
+    hint: "Worked solution: read the problem, think for 2 minutes, then the idea and the code. Log the key insight in one line.",
+  }));
+}
+
 function webdevItems(): Seed[] {
   const rows = load<Partial<VideoSource> & { title: string; kind: string; mode: "COMMUTE" | "DESK"; estMinutes?: number; note?: string; priority: "CORE" | "STRETCH" }>("webdev");
   return rows.map((r, i) => ({
@@ -146,7 +168,7 @@ function careerItems(): Seed[] {
 
 /** All syllabus items in seed order: parents always precede their follow-ups. */
 export function buildSeedItems(): Seed[] {
-  return [...dsaItems(), ...hldItems(), ...lldItems(), ...webdevItems(), ...careerItems()];
+  return [...dsaItems(), ...studyItems(), ...hldItems(), ...lldItems(), ...webdevItems(), ...careerItems()];
 }
 
 /**

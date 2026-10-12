@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, fromDbDate, type ISODate } from "../lib/dates";
-import { WRITEUPS } from "../lib/problems";
+import { PREMIUM_WRITEUPS, STUDY_WRITEUPS, WRITEUPS } from "../lib/problems";
 import { PROGRAM_START, PROGRAM_WEEKS } from "../lib/program";
 import { buildToday, type QueueItem, type QueueReview } from "../lib/queue";
 import { nextReview, planReviews, isReviewSuccess } from "../lib/review";
@@ -54,7 +54,7 @@ describe("curriculum sources", () => {
 
 describe("Premium problems", () => {
   it("are written up in the app, never linked to leetcode.com", () => {
-    for (const w of WRITEUPS) {
+    for (const w of PREMIUM_WRITEUPS) {
       const seed = seeds.find((s) => s.key === `dsa:${w.slug}`);
       expect(seed, w.slug).toBeDefined();
       expect(seed!.url).toBe(`/problems/${w.slug}`);
@@ -63,6 +63,18 @@ describe("Premium problems", () => {
       expect(w.statement.length && w.examples.length && w.signature).toBeTruthy();
     }
     expect(seeds.filter((s) => s.url?.startsWith("/problems/"))).toHaveLength(WRITEUPS.length);
+  });
+});
+
+describe("Study write-ups", () => {
+  it("are commute reading with a full worked solution, for problems not already on the desk list", () => {
+    expect(new Set(WRITEUPS.map((w) => w.slug)).size).toBe(WRITEUPS.length);
+    for (const w of STUDY_WRITEUPS) {
+      expect(seeds.some((s) => s.key === `dsa:${w.slug}`), w.slug).toBe(false);
+      const seed = seeds.find((s) => s.key === `dsa:study-${w.slug}`)!;
+      expect(seed, w.slug).toMatchObject({ kind: "STUDY", mode: "COMMUTE", url: `/problems/${w.slug}`, priority: "CORE" });
+      expect(w.idea && w.approach?.length && w.complexity && w.pitfalls?.length && w.solution && w.pattern, w.slug).toBeTruthy();
+    }
   });
 });
 
