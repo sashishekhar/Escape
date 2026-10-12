@@ -29,7 +29,14 @@ Important problems with no desk time in the 8 weeks (many were cut from `dsa.jso
 - To add one, append to `study.json` with the same fields; its slug must not also be in `dsa.json`.
 - **Recent interview reports** (LeetCode Discuss, Glassdoor, 2026) match this mix: sliding window, monotonic stack, DP and graphs in Amazon SDE-2 loops, and string/array mediums at Google.
 
-## System design (`hld.json`) and LLD (`lld.json`)
+## LLD (`lld.json`): Coder Army's System Design course
+
+- The spine is Coder Army's (Rohit Negi) "System Design Full Course" playlist, all 40 lectures in course order: intro, OOP, UML, SOLID, then the design patterns, with full builds along the way.
+- Core: the fundamentals, the most-asked patterns (Strategy, Factory, Singleton, Observer, Decorator, Command, Adapter, Facade, Composite, Chain of Responsibility, Builder, State) and the builds most asked in machine-coding rounds (Zomato, notification engine, payment gateway, Splitwise, vending machine, Tic Tac Toe). Each build is the lecture on the commute, then a 2-hour implementation at the desk.
+- Bonus: the rarer patterns (Template method, Proxy, Bridge, Iterator, Flyweight, Mediator, Prototype, Visitor, Memento, Null Object) and the longer builds (Google Docs, Spotify, coupon engine, Zepto, Tinder, Snake & Ladder, Chess). The planner serves all core LLD before any bonus.
+- Kept from before because the course doesn't cover them and they're asked often: concurrency for LLD and Parking Lot, BookMyShow (core); Elevator and rate limiter (bonus).
+
+## System design (`hld.json`) and earlier LLD notes (`lld.json`)
 
 - **Videos:** Gaurav Sen's *System Design Playlist* (26 videos, updated Jan 2026) and LLD playlist, and sudoCODE's *System Design Primer*, *Microservices*, *LLD Primer* and *Design Patterns* courses. Where neither covers a case study, Hello Interview, codeKarle, Tushar Roy or NeetCode fill in. Every video ID was checked to exist and to belong to the channel named in `by`.
 - **Reading after each recall** (`read`): a written breakdown (Hello Interview's free ones) or a real engineering write-up (Stripe, Discord, Meta, Notion, Figma, Zerodha, Razorpay, Airbnb, Swiggy). A link is included only once it's confirmed live.
