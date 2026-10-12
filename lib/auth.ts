@@ -40,6 +40,21 @@ export function checkPassword(input: string, password: string | undefined): bool
   return !!password && safeEqual(input, password);
 }
 
+/**
+ * Where to go after logging in: a same-site path only, so `?next=` can't send you off-site.
+ * Resolved like a browser would, because `/\evil.com` is read as `//evil.com` (another site).
+ */
+export function safeNextPath(value: unknown): string {
+  if (typeof value !== "string" || !value.startsWith("/")) return "/";
+  try {
+    const base = "http://escape.invalid";
+    const url = new URL(value, base);
+    return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : "/";
+  } catch {
+    return "/";
+  }
+}
+
 /** Bearer check for the cron route (Vercel sends `Authorization: Bearer $CRON_SECRET`). */
 export function checkBearer(header: string | null, secret: string | undefined): boolean {
   return !!secret && !!header && safeEqual(header, `Bearer ${secret}`);

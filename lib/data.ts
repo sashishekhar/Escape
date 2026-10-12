@@ -232,6 +232,8 @@ export interface BacklogItem {
   completedOn: ISODate | null;
   lastResult: Result | null;
   waitingFor: string | null;
+  /** Moved to top / added as next (negative order): served before the automatic DSA order */
+  pinned: boolean;
 }
 
 export async function getBacklog(track: Track): Promise<BacklogItem[]> {
@@ -258,6 +260,7 @@ export async function getBacklog(track: Track): Promise<BacklogItem[]> {
     completedOn: fromDbDate(i.completedOn),
     lastResult: i.attempts[0]?.result ?? null,
     waitingFor: i.after && i.after.status !== "DONE" ? i.after.title : null,
+    pinned: i.order < 0,
   }));
 }
 
@@ -286,7 +289,7 @@ export async function getProgress(today: ISODate) {
   const [items, attempts, reviewsDone, strength, setting, calibration] = await Promise.all([
     prisma.item.findMany({
       where: { kind: { not: APPLICATION_KIND } },
-      select: { id: true, track: true, kind: true, pattern: true, priority: true, status: true, estMinutes: true, order: true },
+      select: { id: true, track: true, kind: true, pattern: true, priority: true, status: true, estMinutes: true, order: true, afterId: true },
       orderBy: { order: "desc" },
     }),
     prisma.attempt.findMany({ select: { itemId: true, reviewId: true, result: true, minutes: true, doneOn: true, createdAt: true, note: true } }),
@@ -299,18 +302,22 @@ export async function getProgress(today: ISODate) {
   const endDate = addDays(setting ? fromDbDate(setting.startDate) : PROGRAM_START, PROGRAM_WEEKS * 7 - 1);
   const rest = restDays(setting?.lowEnergyDates ?? []);
   const trackOf = new Map(items.map((i) => [i.id, i.track]));
+  // Follow-ups of a skipped parent can never unlock (skips made before skipping cascaded): not remaining work
+  const statusOf = new Map(items.map((i) => [i.id, i.status]));
+  const orphaned = (i: { afterId: string | null; status: string }) => i.status === "TODO" && !!i.afterId && statusOf.get(i.afterId) === "SKIPPED";
 
   const tracks: TrackProgress[] = TRACKS.map((track) => {
     const own = items.filter((i) => i.track === track);
-    const core = own.filter((i) => i.priority === "CORE" && i.status !== "SKIPPED");
+    const core = own.filter((i) => i.priority === "CORE" && i.status !== "SKIPPED" && !orphaned(i));
     const minutesByDay: Record<ISODate, number> = {};
     for (const a of attempts) {
-      if (a.reviewId || trackOf.get(a.itemId) !== track) continue;
+      // Only first solves count toward pace: rematches and mocks redo work that's already done
+      if (a.reviewId || isMockNote(a.note) || trackOf.get(a.itemId) !== track) continue;
       const d = fromDbDate(a.doneOn);
       minutesByDay[d] = (minutesByDay[d] ?? 0) + a.minutes;
     }
     // `items` is ordered by order desc, so stretch items come out in cut order (end of backlog first)
-    const stretch = own.filter((i) => i.priority === "STRETCH" && i.status === "TODO");
+    const stretch = own.filter((i) => i.priority === "STRETCH" && i.status === "TODO" && !orphaned(i));
     return {
       track,
       coreTotal: core.length,
