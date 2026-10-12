@@ -2,7 +2,8 @@ import { HudLabel, PixelBar, PixelTitle } from "@/components/retro";
 import { PHASE_LABEL } from "@/lib/program";
 import type { TodayView } from "@/lib/today";
 import { formatMinutes } from "@/lib/track-style";
-import { LowEnergyToggle } from "./low-energy-toggle";
+import { DAY_MODE_LABEL } from "@/lib/day-mode";
+import { DayModePicker } from "./day-mode-picker";
 
 /** Game-style heads-up display: world/level, date, and how much of today's run is cleared. */
 export function TodayHud({ view }: { view: TodayView }) {
@@ -24,14 +25,13 @@ export function TodayHud({ view }: { view: TodayView }) {
           </HudLabel>
           <PixelTitle>{dateLabel}</PixelTitle>
         </div>
-        <LowEnergyToggle on={view.lowEnergy} />
       </div>
       {cards.length > 0 && (
         <div className="space-y-1.5">
           <div className="flex items-baseline justify-between">
             <HudLabel>
               Cleared {cleared.length}/{cards.length}
-              {view.lowEnergy && " · Easy mode"}
+              {view.dayMode !== "NORMAL" && ` · ${DAY_MODE_LABEL[view.dayMode]} day`}
             </HudLabel>
             <HudLabel>
               {formatMinutes(done)} / {formatMinutes(total)}
@@ -40,6 +40,7 @@ export function TodayHud({ view }: { view: TodayView }) {
           <PixelBar value={total ? done / total : 0} fill="bg-dsa" label="Today's progress" />
         </div>
       )}
+      <DayModePicker mode={view.dayMode} />
     </header>
   );
 }

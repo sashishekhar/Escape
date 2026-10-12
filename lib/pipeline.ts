@@ -94,6 +94,11 @@ export function dueSteps(apps: Application[], today: ISODate): DueStep[] {
     });
 }
 
+/** An interview round (not an OA) is scheduled on this date: Today switches to interview mode. */
+export function hasInterviewOn(apps: Application[], date: ISODate): boolean {
+  return apps.some((a) => a.stage.startsWith("ROUND_") && a.nextStepOn === date);
+}
+
 /** Applications sent in the current program week (weeks run Thu–Wed from the start date), and overall. */
 export function applicationCounts(apps: Application[], today: ISODate, startDate: ISODate) {
   const weekStart = addDays(startDate, (programWeek(today, startDate) - 1) * 7);

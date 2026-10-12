@@ -69,6 +69,37 @@ describe("buildToday: adaptive DSA order", () => {
   });
 });
 
+describe("buildToday: day modes", () => {
+  const busy = () => ({
+    items: [...dsaItems(4), item({ track: "HLD", kind: "WATCH", mode: "COMMUTE", estMinutes: 45 })],
+    reviews: [review({ mode: "COMMUTE", estMinutes: 3 }), review({ mode: "DESK" })],
+  });
+
+  it("plans nothing on an off day except optional due flashcards", () => {
+    const t = buildToday({ date: MON_W1, startDate: START, ...busy(), dayMode: "OFF" });
+    expect(t.dayMode).toBe("OFF");
+    expect(t.desk.map((s) => s.key)).toEqual(["rest"]);
+    expect(t.desk[0].entries).toEqual([]);
+    expect(t.commute.map((s) => [s.key, s.title, s.entries.length])).toEqual([["flashcards", "Optional flashcards", 1]]);
+  });
+
+  it("is a rest day on Sunday too", () => {
+    const t = buildToday({ date: SUN_W1, startDate: START, ...busy(), dayMode: "OFF" });
+    expect(t.dayType).toBe("SUNDAY");
+    expect(t.desk.map((s) => s.key)).toEqual(["rest"]);
+  });
+
+  it("shows only the warm-up on an interview day", () => {
+    const t = buildToday({ date: MON_W1, startDate: START, ...busy(), dayMode: "INTERVIEW" });
+    expect(t.commute).toEqual([]);
+    expect(t.desk.map((s) => [s.key, s.budget])).toEqual([["warmup", 30]]);
+  });
+
+  it("still treats lowEnergy as Easy mode", () => {
+    expect(buildToday({ date: MON_W1, startDate: START, ...busy(), lowEnergy: true }).dayMode).toBe("EASY");
+  });
+});
+
 describe("buildToday: weekday", () => {
   it("gives DSA the whole 3h desk when nothing else is ready", () => {
     const items = dsaItems(6);
