@@ -57,6 +57,21 @@ describe("SEED_SYNC", () => {
   });
 });
 
+describe("LLD syllabus (Coder Army's System Design course)", () => {
+  const rows = JSON.parse(readFileSync("seed/lld.json", "utf8")) as { title: string; by?: string; note?: string; priority: string }[];
+
+  it("covers all 40 lectures, in course order", () => {
+    const lectures = rows.filter((r) => r.by === "Coder Army").map((r) => Number(/lecture (\d+)/.exec(r.note ?? "")?.[1]));
+    expect(lectures).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
+  });
+
+  it("serves core lectures and builds before bonus ones", () => {
+    const lld = seeds.filter((s) => s.track === "LLD").sort((a, b) => a.order - b.order);
+    const firstBonus = lld.findIndex((s) => s.priority === "STRETCH");
+    expect(lld.slice(firstBonus).every((s) => s.priority === "STRETCH")).toBe(true);
+  });
+});
+
 describe("video time", () => {
   it("is 1.5x the real length, rounded up to the minute", () => {
     expect(videoMinutes(650)).toBe(17);
