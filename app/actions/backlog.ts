@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action";
 import { todayIST } from "@/lib/dates";
+import { APPLICATION_KIND } from "@/lib/pipeline";
 import { prisma } from "@/lib/prisma";
 import { hasSession } from "@/lib/session";
 
@@ -56,7 +57,7 @@ export async function moveItem(itemId: string, direction: "up" | "down" | "top")
   return run(async () => {
     const item = await prisma.item.findUniqueOrThrow({ where: { id: itemId } });
     const open = await prisma.item.findMany({
-      where: { track: item.track, status: "TODO" },
+      where: { track: item.track, status: "TODO", kind: { not: APPLICATION_KIND } },
       orderBy: { order: "asc" },
       select: { id: true, order: true },
     });

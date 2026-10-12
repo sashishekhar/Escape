@@ -1,5 +1,6 @@
 import { fromDbDate, type ISODate } from "./dates";
-import { getDsaStrength } from "./data";
+import { getDsaStrength, toApplication } from "./data";
+import { dueSteps, isApplication, type DueStep } from "./pipeline";
 import { prisma } from "./prisma";
 import { PROGRAM_START } from "./program";
 import { buildToday, type Entry, type Section, type Today } from "./queue";
@@ -30,6 +31,8 @@ export interface Card {
 export interface TodayView extends Omit<Today, "commute" | "desk"> {
   commute: ViewSection[];
   desk: ViewSection[];
+  /** Interview steps due today/tomorrow (or missed): shown above everything else */
+  pipeline: DueStep[];
 }
 
 export interface ViewSection extends Omit<Section, "entries"> {
@@ -37,7 +40,7 @@ export interface ViewSection extends Omit<Section, "entries"> {
 }
 
 export async function getTodayView(date: ISODate): Promise<TodayView> {
-  const [items, reviews, setting, dsaStrength] = await Promise.all([
+  const [allItems, reviews, setting, dsaStrength] = await Promise.all([
     prisma.item.findMany({
       include: { attempts: { orderBy: { createdAt: "desc" }, take: 1, select: { note: true } } },
     }),
@@ -49,6 +52,9 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
     // Solves before today only, so the list doesn't reshuffle while you work through it
     getDsaStrength(date),
   ]);
+  // Applications live in the Item table but are never study quests
+  const items = allItems.filter((i) => !isApplication(i));
+  const pipeline = dueSteps(allItems.filter(isApplication).map(toApplication), date);
 
   const today = buildToday({
     date,
@@ -110,5 +116,5 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
   const view = (sections: Section[]): ViewSection[] =>
     sections.map(({ entries, ...rest }) => ({ ...rest, cards: entries.map(toCard) }));
 
-  return { ...today, commute: view(today.commute), desk: view(today.desk) };
+  return { ...today, commute: view(today.commute), desk: view(today.desk), pipeline };
 }

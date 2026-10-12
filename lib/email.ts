@@ -59,6 +59,21 @@ export function renderMorningEmail(args: {
     ? `Yesterday: ${yesterday.items} item${yesterday.items === 1 ? "" : "s"}, ${yesterday.reviews} review${yesterday.reviews === 1 ? "" : "s"}, ${formatMinutes(yesterday.minutes)}.`
     : "Yesterday: nothing logged. Today's list picks up where you left off.";
 
+  // Interview steps lead the email: a missed OA costs more than any unsolved problem
+  const pipelineHtml = view.pipeline.length
+    ? `<h2 style="font-size:15px;margin:20px 0 4px">Interview pipeline</h2><ul style="margin:0;padding-left:18px">${view.pipeline
+        .map((d) => {
+          const name = d.application.url
+            ? `<a href="${esc(d.application.url)}" style="color:#4f46e5;text-decoration:none">${esc(d.application.title)}</a>`
+            : esc(d.application.title);
+          return `<li style="margin:4px 0">${name} <span style="color:${d.past ? "#b45309" : "#71717a"}">· ${esc(d.label)}</span></li>`;
+        })
+        .join("")}</ul>`
+    : "";
+  const pipelineText = view.pipeline.length
+    ? `\nINTERVIEW PIPELINE\n${view.pipeline.map((d) => `  - ${d.application.title}: ${d.label}`).join("\n")}`
+    : "";
+
   const htmlSection = (title: string, sections: ViewSection[]) => {
     if (!sections.length) return "";
     const blocks = sections
@@ -82,6 +97,7 @@ export function renderMorningEmail(args: {
   const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.5;color:#18181b;max-width:560px">
 <p style="color:#71717a;margin:0">${esc(header)}</p>
 <p style="margin:4px 0 0">${esc(yesterdayLine)}</p>
+${pipelineHtml}
 ${htmlSection("Commute", view.commute)}
 ${htmlSection("Desk", view.desk)}
 ${lines.length ? `<h2 style="font-size:15px;margin:20px 0 4px">Projection</h2><ul style="margin:0;padding-left:18px">${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
@@ -95,7 +111,7 @@ ${lines.length ? `<h2 style="font-size:15px;margin:20px 0 4px">Projection</h2><u
           .map((s) => `  ${s.title}\n` + [s.block?.title, ...s.cards.map(cardLabel)].filter(Boolean).map((t) => `   - ${t}`).join("\n"))
           .join("\n")
       : "";
-  const text = [header, yesterdayLine, textSection("Commute", view.commute), textSection("Desk", view.desk), lines.length ? `\nPROJECTION\n${lines.map((l) => `  - ${l}`).join("\n")}` : "", `\n${appUrl}`]
+  const text = [header, yesterdayLine, pipelineText, textSection("Commute", view.commute), textSection("Desk", view.desk), lines.length ? `\nPROJECTION\n${lines.map((l) => `  - ${l}`).join("\n")}` : "", `\n${appUrl}`]
     .filter(Boolean)
     .join("\n");
 
