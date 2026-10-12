@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMockNote, mockNote, mockStats, pickMock, type MockCandidate } from "./mock";
+import { isMockNote, isRealNote, mockNote, mockStats, pickMock, type MockCandidate } from "./mock";
 
 const today = "2026-11-26";
 let n = 0;
@@ -14,6 +14,12 @@ describe("mock notes", () => {
     expect(isMockNote("[Mock] x")).toBe(true);
     expect(isMockNote("plain")).toBe(false);
     expect(isMockNote(null)).toBe(false);
+  });
+
+  it("doesn't treat a bare mock tag as a note", () => {
+    expect(isRealNote("[Mock]")).toBe(false);
+    expect(isRealNote("[Mock] off by one")).toBe(true);
+    expect(isRealNote(null)).toBe(false);
   });
 });
 

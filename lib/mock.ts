@@ -8,6 +8,12 @@ export const MOCK_TAG = "[Mock]";
 
 export const isMockNote = (note: string | null | undefined) => !!note?.startsWith(MOCK_TAG);
 
+/** A mock logged without a takeaway carries only the tag: not a note worth showing. */
+export const isRealNote = (note: string | null | undefined): note is string => !!note && note.trim() !== MOCK_TAG;
+
+/** Prisma filter for attempts that have a real note (not just the bare mock tag). */
+export const REAL_NOTE = { AND: [{ note: { not: null } }, { NOT: { note: MOCK_TAG } }] };
+
 export function mockNote(note: string | null | undefined): string {
   const rest = note?.trim();
   return rest ? `${MOCK_TAG} ${rest}` : MOCK_TAG;
