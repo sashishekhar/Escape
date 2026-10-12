@@ -247,10 +247,16 @@ export function buildToday(args: {
     // Sunday's long block goes to long WebDev tasks first; short exercises fill what's left
     const webdev = fill(scale(90), candidates(deskOf("WEBDEV"), longFirst), [], 0, scale(180), true);
     const career = fill(scale(60), candidates(deskOf("CAREER")));
-    const spare = unused(scale(120), lld) + unused(scale(90), hld) + unused(scale(90), webdev) + unused(scale(60), career);
-    const upsolveBudget = scale(60) + spare;
-    const upsolve = fill(upsolveBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), scale(60));
-    const catchUp = fill(0, [], reviewCandidates(() => true), scale(60));
+    const blocks: [number, Entry[]][] = [[scale(120), lld], [scale(90), hld], [scale(90), webdev], [scale(60), career]];
+    const spare = blocks.reduce((n, [budget, entries]) => n + unused(budget, entries), 0);
+    // A block that takes an oversized task (the 3-hour take-home in a 90-minute slot) pays for it out of
+    // DSA upsolving, then review catch-up, so the day still fits in the Sunday total
+    let over = blocks.reduce((n, [budget, entries]) => n + Math.max(0, sum(entries) - budget), 0);
+    const upsolveBudget = Math.max(0, scale(60) + spare - over);
+    over = Math.max(0, over - scale(60) - spare);
+    const upsolve = fill(upsolveBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), Math.min(scale(60), upsolveBudget));
+    const catchUpBudget = Math.max(0, scale(60) - over);
+    const catchUp = fill(0, [], reviewCandidates(() => true), catchUpBudget);
 
     const desk: Section[] = [
       section("contest", "Contest", 90, [], CONTEST),
@@ -258,7 +264,7 @@ export function buildToday(args: {
       section("lld", "LLD machine coding", scale(120), lld),
       section("hld", "HLD mock design", scale(90), hld),
       section("webdev", "WebDev", scale(90), webdev),
-      section("reviews", "Review catch-up", scale(60), catchUp),
+      section("reviews", "Review catch-up", catchUpBudget, catchUp),
       section("career", "Career", scale(60), career),
       section("retro", "Retro", 30, [], RETRO),
     ];
