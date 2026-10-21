@@ -7,7 +7,7 @@ import { getLibrary } from "@/lib/library";
 
 export default function LibraryPage() {
   return (
-    <PageShell title="Library" subtitle="Every quest, in roadmap order">
+    <PageShell title="Library" subtitle="Every quest, by vertical">
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <LibraryContent />
       </Suspense>
