@@ -253,3 +253,84 @@
     break-before: page;
   }
 }
+
+/* Toasts (components/ui/sonner.tsx): square pixel panel, colour bar per type, pixel-font title */
+[data-sonner-toaster] .retro-toast {
+  --bar: var(--color-coin);
+  border-radius: 0 !important;
+  border: 2px solid #000 !important;
+  background: var(--color-panel) !important;
+  color: var(--color-foreground) !important;
+  box-shadow: 4px 4px 0 0 #000 !important;
+  padding: 12px 14px 12px 20px !important;
+  gap: 10px !important;
+  font-family: var(--font-sans) !important;
+  overflow: hidden;
+}
+[data-sonner-toaster] .retro-toast::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  background: var(--bar);
+}
+[data-sonner-toaster] .retro-toast[data-type="success"] {
+  --bar: var(--color-dsa);
+}
+[data-sonner-toaster] .retro-toast[data-type="error"] {
+  --bar: #ff004d;
+}
+[data-sonner-toaster] .retro-toast[data-type="warning"] {
+  --bar: var(--color-rematch);
+}
+[data-sonner-toaster] .retro-toast[data-type="info"] {
+  --bar: var(--color-hld);
+}
+[data-sonner-toaster] .retro-toast .retro-toast-icon {
+  color: var(--bar);
+  margin: 0 !important;
+}
+[data-sonner-toaster] .retro-toast .retro-toast-title {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  line-height: 1.6;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-foreground);
+}
+[data-sonner-toaster] .retro-toast[data-type="success"] .retro-toast-title {
+  color: var(--color-coin);
+}
+[data-sonner-toaster] .retro-toast .retro-toast-description {
+  font-family: var(--font-sans);
+  font-size: 19px;
+  line-height: 1.3;
+  color: var(--color-dim) !important;
+}
+[data-sonner-toaster] .retro-toast .retro-toast-action,
+[data-sonner-toaster] .retro-toast .retro-toast-cancel {
+  border-radius: 0 !important;
+  border: 2px solid #000 !important;
+  box-shadow: 2px 2px 0 0 #000;
+  background: var(--color-coin) !important;
+  color: var(--color-ink) !important;
+  font-family: var(--font-pixel);
+  font-size: 9px !important;
+  text-transform: uppercase;
+  padding: 0 8px !important;
+}
+[data-sonner-toaster] .retro-toast .retro-toast-close {
+  border-radius: 0 !important;
+  border: 2px solid #000 !important;
+  background: var(--color-panel-2) !important;
+  color: var(--color-foreground) !important;
+}
+/* Stepped movement instead of a smooth slide (Sonner moves toasts with transitions; keep its transforms) */
+[data-sonner-toaster] .retro-toast {
+  transition-timing-function: steps(4, end) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toaster] .retro-toast {
+    transition: none !important;
+  }
+}

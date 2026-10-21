@@ -1,44 +1,41 @@
 "use client"
 
-import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
-import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
+/** Pixel glyphs in place of the stock line icons, coloured per type (globals.css .retro-toast) */
+const glyph = (char: string) => (
+  <span aria-hidden className="font-pixel text-[13px] leading-none">
+    {char}
+  </span>
+)
+
+/**
+ * Toasts in the app's retro style: a square panel with a 2px black edge and a hard shadow (like
+ * pixel-box), a colour bar for the type, pixel-font titles and a stepped "stamp" entrance.
+ * The look lives in globals.css under .retro-toast.
+ */
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
-
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme="dark"
+      position="top-center"
       className="toaster group"
       icons={{
-        success: (
-          <CircleCheckIcon className="size-4" />
-        ),
-        info: (
-          <InfoIcon className="size-4" />
-        ),
-        warning: (
-          <TriangleAlertIcon className="size-4" />
-        ),
-        error: (
-          <OctagonXIcon className="size-4" />
-        ),
-        loading: (
-          <Loader2Icon className="size-4 animate-spin" />
-        ),
+        success: glyph("★"),
+        info: glyph("i"),
+        warning: glyph("!"),
+        error: glyph("✖"),
+        loading: <span aria-hidden className="animate-blink font-pixel text-[13px] leading-none">…</span>,
       }}
-      style={
-        {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
-        } as React.CSSProperties
-      }
       toastOptions={{
         classNames: {
-          toast: "cn-toast",
+          toast: "retro-toast",
+          title: "retro-toast-title",
+          description: "retro-toast-description",
+          icon: "retro-toast-icon",
+          actionButton: "retro-toast-action",
+          cancelButton: "retro-toast-cancel",
+          closeButton: "retro-toast-close",
         },
       }}
       {...props}

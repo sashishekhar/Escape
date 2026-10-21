@@ -90,8 +90,13 @@ function LogForm({ target, onClose }: { target: LogTarget; onClose: () => void }
         return;
       }
       target.clearTimer();
-      if (res.status === "queued") toast(`Quest cleared! ${res.message}`);
-      else toast.success(res.nextDueOn ? `Quest cleared! Rematch on ${res.nextDueOn}` : "Quest cleared!");
+      if (res.status === "queued") toast.info("Quest cleared!", { description: res.message });
+      else
+        toast.success("Quest cleared!", {
+          description: res.nextDueOn
+            ? `Back as a rematch on ${new Date(`${res.nextDueOn}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}`
+            : undefined,
+        });
       onClose();
     });
 

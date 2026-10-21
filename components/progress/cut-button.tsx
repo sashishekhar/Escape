@@ -13,7 +13,7 @@ export function CutButton({ track, count }: { track: Track; count: number }) {
   const cut = () =>
     startTransition(async () => {
       const res = await cutStretch(track, count);
-      if (res.success) toast.success(`Cut ${count} bonus quest${count > 1 ? "s" : ""}. Restore them from the Backlog anytime.`);
+      if (res.success) toast.success(`Cut ${count} bonus quest${count > 1 ? "s" : ""}. Restore them from Library → arrange anytime.`);
       else toast.error(res.error);
     });
   return (
