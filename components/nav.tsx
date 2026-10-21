@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BriefcaseIcon, CalendarCheckIcon, ChartNoAxesColumnIcon, LayersIcon, ListOrderedIcon, NotebookPenIcon } from "lucide-react";
+import { BriefcaseIcon, CalendarCheckIcon, ChartNoAxesColumnIcon, LayersIcon, LibraryBigIcon, NotebookPenIcon } from "lucide-react";
 import { SyncBadge } from "@/components/sync/outbox-sync";
 import { cn } from "@/lib/utils";
 
@@ -10,7 +10,7 @@ const LINKS = [
   { href: "/", label: "Quests", icon: CalendarCheckIcon, match: (p: string) => p === "/" },
   { href: "/review", label: "Cards", icon: LayersIcon, match: (p: string) => p.startsWith("/review") },
   { href: "/notes", label: "Journal", icon: NotebookPenIcon, match: (p: string) => p.startsWith("/notes") },
-  { href: "/tracks/DSA", label: "Backlog", icon: ListOrderedIcon, match: (p: string) => p.startsWith("/tracks") },
+  { href: "/library", label: "Library", icon: LibraryBigIcon, match: (p: string) => p.startsWith("/library") || p.startsWith("/tracks") },
   { href: "/pipeline", label: "Jobs", icon: BriefcaseIcon, match: (p: string) => p.startsWith("/pipeline") },
   { href: "/progress", label: "Stats", icon: ChartNoAxesColumnIcon, match: (p: string) => p.startsWith("/progress") },
 ];
