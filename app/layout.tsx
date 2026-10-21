@@ -39,16 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Nav />
         </Suspense>
         <div className="flex-1 pb-28 md:pb-0">{children}</div>
-        <Toaster
-          theme="dark"
-          position="top-center"
-          toastOptions={{
-            classNames: {
-              toast: "!rounded-none !border-2 !border-black !bg-panel !text-lg ![box-shadow:4px_4px_0_0_#000]",
-              actionButton: "!rounded-none !border-2 !border-black !bg-coin !px-2 !font-pixel !text-[9px] !uppercase !text-ink",
-            },
-          }}
-        />
+        <Toaster />
         <SwRegister />
         <Suspense fallback={null}>
           <OutboxSync />

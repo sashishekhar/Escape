@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addDays, fromDbDate, type ISODate } from "../lib/dates";
+import { fromDbDate, type ISODate } from "../lib/dates";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { CHEATSHEETS, GUIDES, REFRESHERS, WALKTHROUGHS, walkthroughProject } from "../lib/guides";
 import { JS_WRITEUPS, PREMIUM_WRITEUPS, STUDY_WRITEUPS, WRITEUPS } from "../lib/problems";
-import { PROGRAM_START, PROGRAM_WEEKS } from "../lib/program";
-import { buildToday, type QueueItem, type QueueReview } from "../lib/queue";
-import { nextReview, planReviews, isReviewSuccess } from "../lib/review";
-import type { Result, Track } from "../lib/types";
+import { PROGRAM_START } from "../lib/program";
+import { buildToday, type QueueItem } from "../lib/queue";
+import { planRoadmap } from "../lib/roadmap";
+import type { Track } from "../lib/types";
 import { buildSeedItems, isSeedKey, videoMinutes, newItemOrders, seedUpdate, staleSeedKeys } from "./seed-items";
 
 const seeds = buildSeedItems();
@@ -213,9 +213,9 @@ describe("re-seeding", () => {
 
 /** Simulates a user who finishes everything Today shows, every day of the program. */
 function simulate() {
-  const items: (QueueItem & { priority: string })[] = seeds.map((s) => ({
+  const seeded: QueueItem[] = seeds.map((s) => ({
     id: s.key,
-    priority: s.priority ?? "CORE",
+    priority: (s.priority ?? "CORE") as "CORE" | "STRETCH",
     track: s.track as Track,
     kind: s.kind,
     mode: s.mode as QueueItem["mode"],
@@ -226,43 +226,12 @@ function simulate() {
     availableOn: s.availableOn ? fromDbDate(new Date(s.availableOn as Date)) : null,
     afterId: s.afterKey ?? null,
   }));
-  const byId = new Map(items.map((i) => [i.id, i]));
-  const reviews: QueueReview[] = [];
+  // Every third attempt needs a hint, to exercise re-solves
+  const { days, items, plannedOn } = planRoadmap({ items: seeded, startDate: PROGRAM_START, resultFor: (n) => (n % 3 === 0 ? "HINTED" : "CLEAN") });
   const finished = new Map<Track, ISODate>();
-  const days: { date: ISODate; commute: number; desk: number; deskPlanned: number; commutePlanned: number }[] = [];
-  let n = 0;
-
-  for (let d = 0; d < PROGRAM_WEEKS * 7; d++) {
-    const date = addDays(PROGRAM_START, d);
-    const today = buildToday({ date, startDate: PROGRAM_START, items, reviews });
-    const mins = (part: "commute" | "desk") =>
-      today[part].flatMap((s) => s.entries).reduce((m, e) => m + e.estMinutes, 0);
-    // Fixed blocks (contest, retro, mock) take time too, though they have no entries
-    const blocks = (part: "commute" | "desk") => today[part].filter((s) => s.block && !s.entries.length).reduce((m, s) => m + s.budget, 0);
-    days.push({ date, commute: mins("commute"), desk: mins("desk"), deskPlanned: mins("desk") + blocks("desk"), commutePlanned: mins("commute") + blocks("commute") });
-
-    for (const entry of [...today.commute, ...today.desk].flatMap((s) => s.entries)) {
-      // Every third attempt needs a hint, to exercise re-solves
-      const result: Result = ++n % 3 === 0 ? "HINTED" : "CLEAN";
-      if (entry.type === "item") {
-        const item = byId.get(entry.id)!;
-        Object.assign(item, { status: "DONE", completedOn: date });
-        const plan = planReviews({ track: item.track, kind: item.kind, result, confidence: 3, estMinutes: item.estMinutes });
-        if (plan) {
-          reviews.push({ id: `rv${n}`, itemId: item.id, track: item.track, mode: plan.mode, estMinutes: plan.estMinutes, dueOn: addDays(date, plan.gaps[0]), status: "PENDING", completedOn: null, ...{ gaps: plan.gaps, step: 0 } } as QueueReview);
-        }
-      } else {
-        const r = reviews.find((x) => x.id === entry.id)! as QueueReview & { gaps: number[]; step: number };
-        Object.assign(r, { status: "DONE", completedOn: date });
-        const next = nextReview(r.gaps, r.step, isReviewSuccess(result, 3), date);
-        if (next) reviews.push({ ...r, id: `rv${++n}`, status: "PENDING", completedOn: null, dueOn: next.dueOn, step: next.step } as QueueReview);
-      }
-    }
-    for (const t of ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"] as Track[]) {
-      if (!finished.has(t) && items.filter((i) => i.track === t && i.priority !== "STRETCH").every((i) => i.status === "DONE")) {
-        finished.set(t, date);
-      }
-    }
+  for (const t of ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"] as Track[]) {
+    const core = items.filter((i) => i.track === t && i.priority !== "STRETCH");
+    if (core.every((i) => plannedOn.has(i.id))) finished.set(t, core.map((i) => plannedOn.get(i.id)!).sort().at(-1)!);
   }
   return { items, days, finished };
 }
