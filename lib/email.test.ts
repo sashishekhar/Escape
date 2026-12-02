@@ -23,14 +23,14 @@ const view: TodayView = {
   lowEnergy: false,
   pipeline: [],
   warmup: [],
-  commute: [{ key: "watch", title: "Watch & learn", budget: 180, cards: [card("consistent-hashing", 45)] }],
-  desk: [
+  sections: [
     {
       key: "dsa",
       title: "DSA",
       budget: 180,
       cards: [card("3sum", 35), card("lru<cache>", 35, { review: { id: "r", mode: "DESK", step: 0, total: 3 } })],
     },
+    { key: "hld", title: "HLD", budget: 60, cards: [card("consistent-hashing", 45)] },
   ],
 };
 
@@ -46,8 +46,10 @@ describe("renderMorningEmail", () => {
     expect(email.subject).toBe("Mon, 19 Oct: 1h 55m planned");
   });
 
-  it("lists commute and desk items with links, labelling reviews", () => {
-    expect(email.html).toContain("Commute · 45m");
+  it("lists the day as one list with links, labelling reviews", () => {
+    expect(email.html).toContain("Today · 1h 55m");
+    expect(email.html).not.toContain("Commute");
+    expect(email.text.indexOf("3sum")).toBeLessThan(email.text.indexOf("consistent-hashing"));
     expect(email.html).toContain('href="https://leetcode.com/problems/3sum/"');
     expect(email.text).toContain("Re-solve: lru<cache>");
   });
@@ -71,7 +73,7 @@ describe("renderMorningEmail", () => {
     };
     const e = renderMorningEmail({ view: { ...view, pipeline: [due] }, yesterday: { items: 0, reviews: 0, minutes: 0 }, tracks: [], appUrl: "x" });
     expect(e.text).toContain("INTERVIEW PIPELINE\n  - Razorpay · SDE <2>: OA due today");
-    expect(e.text.indexOf("INTERVIEW PIPELINE")).toBeLessThan(e.text.indexOf("COMMUTE"));
+    expect(e.text.indexOf("INTERVIEW PIPELINE")).toBeLessThan(e.text.indexOf("TODAY ("));
     expect(e.html).toContain("Razorpay · SDE &lt;2&gt;");
     expect(email.text).not.toContain("INTERVIEW PIPELINE");
   });
@@ -94,7 +96,7 @@ describe("renderMorningEmail: in-app links", () => {
   it("links in-app pages with the full address, so they open from a mail client", () => {
     const study = card("Study: Decode Ways", 10, { item: { ...card("x", 10).item, title: "Study: Decode Ways", url: "/problems/decode-ways" } });
     const e = renderMorningEmail({
-      view: { ...view, commute: [{ key: "watch", title: "Watch & learn", budget: 180, cards: [study] }] },
+      view: { ...view, sections: [...view.sections, { key: "ai", title: "AI engineering", budget: 60, cards: [study] }] },
       yesterday: { items: 0, reviews: 0, minutes: 0 },
       tracks: [],
       appUrl: "https://escape.example/",

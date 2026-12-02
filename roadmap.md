@@ -36,7 +36,16 @@ Two parts: **build the app (3 days)**, then **use it (8 weeks)**. The V1 plan (r
 
 ---
 
-## Part B: The 8 Weeks (Tue 13 Oct → Mon 7 Dec 2026)
+## Extension (decided Wed 2 Dec 2026)
+
+Too little of the plan was done by week 8, so the program now runs to **Sun 31 Jan 2027** (111 days) and adds an **AI engineering** track (`seed/ai.json`, `seed/ai-guides.json`):
+- Weeks 3–14 are Build, weeks 15–16 Perform: timed sets on week-15 Mon/Wed/Fri, then the catch-up on every FAILED/HINTED problem in week 16 (26–31 Jan). Keep-warm starts Mon 1 Feb.
+- No more commute/desk split: Mon–Sat is one 6-hour pool, Sunday 12 hours. Build weekdays: flashcards 30, DSA 105, HLD 45, LLD 60, WebDev 45, AI 75 (career tasks come from Sunday's block). Sunday: contest 90, DSA 90, LLD 120, HLD 90, WebDev 90, AI 90, catch-up 60, career 60, retro 30.
+- AI has 9 sections in a fixed order. Each section's checked resources go on the commute, then its in-app guide, then desk build parts that grow one portfolio project.
+- Simulated from 3 Dec with everything still open (the worst case), every core item in DSA, HLD and AI finishes by 28 Jan; LLD (31/34) and WebDev (62/65) are a few items short, and Career 20/22.
+- Needs one database change: `AI` added to the `Track` enum (`npx prisma db push`, additive). Then `npx prisma db seed` adds the AI items and removes the two old WebDev AI items you hadn't started.
+
+## Part B: The 8 Weeks (Tue 13 Oct → Mon 7 Dec 2026, extended to Sun 31 Jan 2027)
 
 | Week | Dates | Phase | Focus | Sunday |
 |---|---|---|---|---|

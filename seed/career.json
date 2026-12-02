@@ -10,5 +10,15 @@
   { "title": "Apply to 5+ roles (week 6)", "estMinutes": 60, "week": 6 },
   { "title": "Prepare 'why switch from electrical to software' story", "estMinutes": 30, "week": 6 },
   { "title": "Apply to 5+ roles (week 7)", "estMinutes": 60, "week": 7 },
-  { "title": "Apply to 5+ roles (week 8)", "estMinutes": 60, "week": 8 }
+  { "title": "Apply to 5+ roles (week 8)", "estMinutes": 60, "week": 8 },
+  { "title": "Build a target list: 20 AI engineering roles (applied AI, LLM platform, full-stack AI)", "estMinutes": 60, "week": 9, "hint": "Remote-first product companies and AI startups. Note the stack they ask for (Python/FastAPI, TypeScript, RAG, agents, evals) and the salary band where public." },
+  { "title": "Apply to 5+ roles (week 9)", "estMinutes": 60, "week": 9 },
+  { "title": "Apply to 5+ roles (week 10)", "estMinutes": 60, "week": 10 },
+  { "title": "Apply to 5+ roles (week 11)", "estMinutes": 60, "week": 11 },
+  { "title": "Resume + LinkedIn: add the AI engineering project", "estMinutes": 45, "week": 12, "hint": "One line per part of the build: RAG with pgvector and hybrid search, LangGraph agent, MCP server, eval suite in CI, deployed with Docker. Numbers where you have them (Recall@5, eval pass rate, p95 latency)." },
+  { "title": "Apply to 5+ roles (week 12)", "estMinutes": 60, "week": 12 },
+  { "title": "Apply to 5+ roles (week 13)", "estMinutes": 60, "week": 13 },
+  { "title": "Apply to 5+ roles (week 14)", "estMinutes": 60, "week": 14 },
+  { "title": "Apply to 5+ roles (week 15)", "estMinutes": 60, "week": 15 },
+  { "title": "Apply to 5+ roles (week 16)", "estMinutes": 60, "week": 16 }
 ]

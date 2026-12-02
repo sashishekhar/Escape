@@ -5,15 +5,12 @@ import Link from "next/link";
 import { BookOpenIcon, ExternalLinkIcon } from "lucide-react";
 import { HudLabel, PX_BTN, PixelTitle } from "@/components/retro";
 import { buttonVariants } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { TodayView, ViewSection } from "@/lib/today";
 import { formatMinutes } from "@/lib/track-style";
 import { cn } from "@/lib/utils";
 import { ItemCard } from "./item-card";
 import { LogSheet, type LogTarget } from "./log-sheet";
 import { ItemLink, isInApp, precacheReading } from "@/components/item-link";
-
-type Slot = "commute" | "desk";
 
 /** Game names for the fixed blocks; other sections keep their planner titles. */
 const SECTION_NAME: Record<string, string> = {
@@ -27,59 +24,30 @@ const SECTION_NAME: Record<string, string> = {
   warmup: "Warm-up",
 };
 
-export function TodayTabs({ view }: { view: TodayView }) {
-  const [tab, setTab] = useState<Slot>("desk");
+/** Today's quests as one list, in the planner's order: one pool of time, no commute/desk slots. */
+export function TodayList({ view }: { view: TodayView }) {
   const [target, setTarget] = useState<LogTarget | null>(null);
-  const hasCommute = view.commute.length > 0;
+  const sections = view.sections;
 
-  // Phone outside desk hours → commute list (UiUx §3.1). Runs after hydration to avoid a mismatch.
+  // Cache today's in-app reading pages while online, so they open later even without a signal
   useEffect(() => {
-    const hour = new Date().getHours();
-    const phone = window.matchMedia("(max-width: 767px)").matches;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- depends on the browser clock/viewport
-    if (hasCommute && phone && (hour < 10 || hour >= 18)) setTab("commute");
-  }, [hasCommute]);
-
-  // Cache today's in-app reading pages while online, so they open on the commute without a signal
-  useEffect(() => {
-    const urls = [...view.commute, ...view.desk].flatMap((s) => s.cards.map((c) => c.item.url ?? ""));
+    const urls = view.sections.flatMap((s) => s.cards.map((c) => c.item.url ?? ""));
     precacheReading(urls);
   }, [view]);
 
   const onDone: Parameters<typeof ItemCard>[0]["onDone"] = (card, elapsedMinutes, clearTimer) =>
     setTarget({ card, elapsedMinutes, clearTimer });
 
-  const renderSlot = (sections: ViewSection[]) =>
-    sections.length === 0 ? (
-      <p className="py-10 text-center font-pixel text-[10px] uppercase text-dim">No quests here. GG.</p>
-    ) : (
-      <div className="space-y-8">
-        {sections.map((s) => (
-          <SectionBlock key={s.key} section={s} onDone={onDone} warmup={view.warmup} />
-        ))}
-      </div>
-    );
-
-  const trigger =
-    "h-10 flex-1 rounded-none border-2 border-transparent font-pixel text-[9px] uppercase text-dim data-active:border-black data-active:bg-coin data-active:text-ink dark:data-active:border-black dark:data-active:bg-coin dark:data-active:text-ink";
-
   return (
     <>
-      {hasCommute ? (
-        <Tabs value={tab} onValueChange={(v) => setTab(v as Slot)} className="gap-6">
-          <TabsList className="pixel-box h-auto w-full gap-1 rounded-none bg-panel p-1 sm:w-auto">
-            <TabsTrigger value="commute" className={trigger}>
-              Commute · {formatMinutes(totalMinutes(view.commute))}
-            </TabsTrigger>
-            <TabsTrigger value="desk" className={trigger}>
-              Desk · {formatMinutes(totalMinutes(view.desk))}
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="commute">{renderSlot(view.commute)}</TabsContent>
-          <TabsContent value="desk">{renderSlot(view.desk)}</TabsContent>
-        </Tabs>
+      {sections.length === 0 ? (
+        <p className="py-10 text-center font-pixel text-[10px] uppercase text-dim">No quests here. GG.</p>
       ) : (
-        renderSlot(view.desk)
+        <div className="space-y-8">
+          {sections.map((s) => (
+            <SectionBlock key={s.key} section={s} onDone={onDone} warmup={view.warmup} />
+          ))}
+        </div>
       )}
       <LogSheet target={target} onClose={() => setTarget(null)} />
     </>
@@ -156,8 +124,4 @@ function SectionBlock({
 
 function sectionMinutes(s: ViewSection) {
   return s.cards.reduce((n, c) => n + c.entry.estMinutes, 0);
-}
-
-function totalMinutes(sections: ViewSection[]) {
-  return sections.reduce((n, s) => n + (s.block ? (s.key === "free" ? s.budget : 0) : sectionMinutes(s)), 0);
 }

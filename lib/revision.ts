@@ -23,7 +23,7 @@ export interface RevisionTrack {
   weak: number;
 }
 
-const TRACK_ORDER: Track[] = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"];
+const TRACK_ORDER: Track[] = ["DSA", "HLD", "LLD", "WEBDEV", "AI", "CAREER"];
 const RESULT_RANK: Record<Result, number> = { FAILED: 0, HINTED: 1, CLEAN: 2 };
 
 export const isWeakResult = (r: Result) => r !== "CLEAN";

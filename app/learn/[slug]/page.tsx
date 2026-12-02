@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { BackButton } from "@/components/back-button";
 import { ListSkeleton, PageShell } from "@/components/page-shell";
 import { HudLabel, PixelTag, PixelTitle } from "@/components/retro";
-import { GUIDES, getGuide, guidePath, walkthroughProject, type GuideCode, type GuideSection } from "@/lib/guides";
+import { AI_GUIDES, GUIDES, getGuide, guidePath, walkthroughProject, type GuideCode, type GuideSection } from "@/lib/guides";
 
 // WebDev cheat sheets and project walkthroughs (lib/guides.ts): static, no database
 export function generateStaticParams() {
@@ -36,7 +36,7 @@ async function GuideView({ params }: { params: PageProps<"/learn/[slug]">["param
       <header className="space-y-2">
         <HudLabel>
           {g.kind === "CHEATSHEET"
-            ? `Cheat sheet · ${g.minutes} min`
+            ? `${AI_GUIDES.includes(g) ? "AI engineering guide" : "Cheat sheet"} · ${g.minutes} min`
             : g.kind === "REFRESHER"
               ? `DSA revision · ${g.deskMinutes ?? g.minutes} min at the desk`
               : `Code walkthrough · part ${at + 1} of ${parts.length} · ${g.minutes} min`}
@@ -126,6 +126,19 @@ function Section({ id, section }: { id: string; section: GuideSection }) {
             </details>
           ))}
         </div>
+      )}
+      {!!section.links?.length && (
+        <ul className="space-y-2">
+          {section.links.map((l) => (
+            <li key={l.url} className="text-base leading-snug">
+              <a href={l.url} target="_blank" rel="noreferrer" className="text-hld underline-offset-4 hover:underline">
+                {l.title}
+              </a>
+              {l.by && <span className="text-dim"> · {l.by}</span>}
+              {l.note && <span className="block text-sm text-dim">{l.note}</span>}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

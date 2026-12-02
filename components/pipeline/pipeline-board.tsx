@@ -34,7 +34,7 @@ export function PipelineBoard({ applications }: { applications: Application[] })
       <section className="space-y-3">
         <PixelTitle as="h2">▸ Active · {active.length}</PixelTitle>
         {active.length === 0 ? (
-          <p className="text-sm text-dim">Nothing in flight yet. Applications start Sun 1 Nov: 5+ a week.</p>
+          <p className="text-sm text-dim">Nothing in flight yet. Aim for 5+ applications a week.</p>
         ) : (
           active.map((a) => <ApplicationCard key={a.id} app={a} />)
         )}

@@ -1,8 +1,8 @@
-import { addDays, fromDbDate, type ISODate } from "./dates";
+import { fromDbDate, type ISODate } from "./dates";
 import { isRealNote } from "./mock";
 import { APPLICATION_KIND } from "./pipeline";
 import { prisma } from "./prisma";
-import { PROGRAM_START, PROGRAM_WEEKS } from "./program";
+import { PROGRAM_START, programEnd } from "./program";
 import { planRoadmap } from "./roadmap";
 import type { CardItem } from "./today";
 import type { ItemStatus, Result } from "./types";
@@ -11,7 +11,7 @@ export interface LibraryItem extends CardItem {
   priority: "CORE" | "STRETCH";
   status: ItemStatus;
   completedOn: ISODate | null;
-  /** The day the roadmap serves it (planner played forward from the start date); null = after the 8 weeks */
+  /** The day the roadmap serves it (planner played forward from the start date); null = after the program */
   plannedOn: ISODate | null;
   /** Not done, and the roadmap had it before today */
   backlog: boolean;
@@ -93,5 +93,5 @@ export async function getLibrary(today: ISODate): Promise<Library> {
       (a.plannedOn ?? "").localeCompare(b.plannedOn ?? "") ||
       orderOf.get(a.id)! - orderOf.get(b.id)!
   );
-  return { today, startDate, endDate: addDays(startDate, PROGRAM_WEEKS * 7 - 1), items };
+  return { today, startDate, endDate: programEnd(startDate), items };
 }

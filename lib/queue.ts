@@ -1,11 +1,10 @@
 import { weekday, type ISODate } from "./dates";
 import {
-  COMMUTE_MINUTES,
+  DAILY_BUDGET,
   DSA_REVIEW_SHARE,
   FLASHCARD_CAP,
   PROGRAM_WEEKS,
   MAX_OPEN_FOLLOWUPS,
-  WEEKDAY_DESK,
   isKeepWarm,
   phaseFor,
   programDay,
@@ -77,8 +76,8 @@ export interface Today {
   dayMode: DayMode;
   /** Same as dayMode === "EASY" */
   lowEnergy: boolean;
-  commute: Section[];
-  desk: Section[];
+  /** The whole day as one list, in order: flashcards, then tracks (one pool of time, no commute/desk slots) */
+  sections: Section[];
 }
 
 const CONTEST: StaticBlock = {
@@ -104,13 +103,20 @@ const MOCK: StaticBlock = {
   note: "Solved problems you haven't seen for 2 weeks, titles hidden. Misses come back as rematches.",
 };
 const MOCK_MINUTES = 60;
-const FREE_LISTENING: StaticBlock = {
-  title: "Free listening: mock interviews",
+const FREE_TIME: StaticBlock = {
+  title: "Free time: watch a mock interview",
   url: "https://www.youtube.com/results?search_query=software+engineer+mock+interview",
-  note: "Nothing new is unlocked yet. Watch a mock interview and note how candidates structure answers.",
+  note: "Nothing else is unlocked yet. Watch a mock interview and note how candidates structure their answers.",
 };
 
-/** Builds today's commute + desk lists from the backlogs (Features §2). Pure: no I/O. */
+/**
+ * Builds today's list from the backlogs (Features §2). Pure: no I/O.
+ *
+ * One pool of time per day (Mon–Sat 6 h, Sunday 12 h), split into per-track budgets. Within a track,
+ * "doing" items (problems, recalls, builds: mode DESK) and "learning" items (videos, reading: mode
+ * COMMUTE) take turns, so watching never runs far ahead of doing. `mode` no longer means a time slot
+ * or a device.
+ */
 export function buildToday(args: {
   date: ISODate;
   startDate: ISODate;
@@ -128,11 +134,11 @@ export function buildToday(args: {
   const week = programWeek(date, startDate);
   const keepWarm = isKeepWarm(date, startDate);
   const phase: Phase = keepWarm ? "KEEP_WARM" : phaseFor(week);
-  // Week 8 (roadmap-v1 §1.5): every FAILED/HINTED problem comes back as a rematch, due or not
+  // Final week (roadmap-v1 §1.5): every FAILED/HINTED problem comes back as a rematch, due or not
   const sweep = !keepWarm && phase === "PERFORM" && week === PROGRAM_WEEKS;
   // Only while weak rematches are actually waiting do they get the whole DSA block
   const sweeping = sweep && reviews.some((r) => r.weak && r.status === "PENDING" && r.track === "DSA" && r.mode === "DESK");
-  // Keep-warm Sundays are ordinary light days, not the 10-hour template
+  // Keep-warm Sundays are ordinary light days, not the 12-hour template
   const isSunday = weekday(date) === 0 && !keepWarm;
   const scale = (minutes: number) => (lowEnergy ? Math.round(minutes / 2) : minutes);
 
@@ -149,10 +155,12 @@ export function buildToday(args: {
     return !parent || (parent.status === "DONE" && !!parent.completedOn && parent.completedOn < date);
   };
 
-  // Follow-ups (recall / implement) waiting per track gate how far ahead videos may run
+  // Follow-ups (recall / implement / build) waiting per track gate how far ahead learning may run.
+  // HLD and LLD gate new videos; AI gates all new reading (videos, articles, papers, guides).
+  const newLearning = (i: QueueItem) => i.kind === "WATCH" || (i.track === "AI" && !i.afterId);
   const openFollowups = (track: Track) => items.filter((i) => i.track === track && i.afterId && available(i)).length;
   const watchBlocked = (track: Track) => {
-    const max = MAX_OPEN_FOLLOWUPS[track as "HLD" | "LLD"];
+    const max = MAX_OPEN_FOLLOWUPS[track as "HLD" | "LLD" | "AI"];
     return max !== undefined && openFollowups(track) >= max;
   };
 
@@ -163,8 +171,32 @@ export function buildToday(args: {
   // DSA: weakest patterns first (pinned problems, revisions and diagnostics still lead). A pattern's problems
   // wait until its revision block is done (or skipped): you relearn the pattern before solving it.
   const unrevised = new Set(items.filter((i) => i.kind === REVISE_KIND && i.status === "TODO").map((i) => patternKey(i.pattern)));
-  const dsaCandidates = () =>
-    candidates((i) => deskOf("DSA")(i) && (i.kind === REVISE_KIND || !unrevised.has(patternKey(i.pattern))), (xs) => rankDsa(xs, dsaStrength));
+
+  /**
+   * A track's two queues: doing (mode DESK) and learning (mode COMMUTE), core before bonus. They swap
+   * who goes first every other day, so a short budget doesn't always go to practice, and a long lecture
+   * (which may only run over as the first item) gets its day too.
+   */
+  const learnFirst = programDay(date, startDate) % 2 === 0;
+  const queuesOf = (track: Track, sunday = false): { queues: QueueItem[][]; firstFit: boolean[] } => {
+    const doing =
+      track === "DSA"
+        ? candidates((i) => i.track === "DSA" && i.mode === "DESK" && (i.kind === REVISE_KIND || !unrevised.has(patternKey(i.pattern))), (xs) => rankDsa(xs, dsaStrength))
+        : track === "WEBDEV"
+          ? sunday
+            ? // Sunday's long block goes to long WebDev tasks first; short exercises fill what's left
+              candidates((i) => i.track === "WEBDEV" && i.mode === "DESK", longFirst)
+            : // Weekdays take short exercises; long tasks (rehearsals, machine coding, the take-home) wait for Sunday
+              candidates((i) => i.track === "WEBDEV" && i.mode === "DESK" && (doneToday(i) || i.estMinutes <= WEEKDAY_WEBDEV_MAX))
+          : candidates((i) => i.track === track && i.mode === "DESK");
+    // Keep warm: no new lectures or reading, only practice and reviews
+    const learning = keepWarm
+      ? []
+      : coreFirst(candidates((i) => i.track === track && i.mode === "COMMUTE" && (doneToday(i) || !newLearning(i) || !watchBlocked(track))));
+    // First-fit applies to DSA problems and Sunday's WebDev tasks only (the doing queue)
+    const fit = track === "DSA" || (track === "WEBDEV" && sunday);
+    return learnFirst ? { queues: [learning, doing], firstFit: [false, fit] } : { queues: [doing, learning], firstFit: [fit, false] };
+  };
 
   const reviewCandidates = (filter: (r: QueueReview) => boolean) => {
     const list = reviews.filter((r) => filter(r) && !used.has(r.id));
@@ -174,46 +206,37 @@ export function buildToday(args: {
       .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
     return [...today, ...due];
   };
+  const flashcardReviews = () => reviewCandidates((r) => r.mode === "COMMUTE");
+  const practiceReviewsOf = (track: Track) => reviewCandidates((r) => r.mode === "DESK" && r.track === track);
 
-  /**
-   * Reviews first (up to reviewCap), then items in order until the budget is full.
-   * An empty section still takes its first item when it's at most 2× the budget (and within
-   * `oversizeCap`, the room left in the day), so long items aren't starved; larger ones wait for Sunday.
-   */
-  const fill = (
-    budget: number,
-    itemList: QueueItem[],
-    reviewList: QueueReview[] = [],
-    reviewCap = 0,
-    oversizeCap = budget * 2,
-    /**
-     * Keep going past an item that doesn't fit and take later ones that do (DSA only: problems are
-     * 20–50 min, and the skipped one is still first in line tomorrow). Elsewhere a long item
-     * (a 2-hour implement) must block, or shorter items would keep jumping ahead of it.
-     */
-    firstFit = false
-  ): Entry[] => {
+  const take = (entries: Entry[]) => {
+    entries.forEach((e) => used.add(e.id));
+    return entries;
+  };
+  const takeReviews = (list: QueueReview[], cap: number): Entry[] => {
     const entries: Entry[] = [];
     let spent = 0;
-    for (const r of reviewList) {
-      if (spent + r.estMinutes > reviewCap) continue;
+    for (const r of list) {
+      if (spent + r.estMinutes > cap) continue;
       entries.push({ type: "review", id: r.id, estMinutes: r.estMinutes, done: r.status === "DONE" });
       spent += r.estMinutes;
     }
-    for (const i of itemList) {
-      if (spent + i.estMinutes <= budget) {
-        entries.push({ type: "item", id: i.id, estMinutes: i.estMinutes, done: i.status === "DONE" });
-        spent += i.estMinutes;
-        continue;
-      }
-      if (entries.length === 0 && budget > 0 && i.estMinutes <= Math.min(budget * 2, oversizeCap)) {
-        entries.push({ type: "item", id: i.id, estMinutes: i.estMinutes, done: i.status === "DONE" });
-        break;
-      }
-      if (!firstFit) break;
-    }
-    entries.forEach((e) => used.add(e.id));
-    return entries;
+    return take(entries);
+  };
+
+  /**
+   * One track's section: its due practice reviews first (up to `reviewCap`), then doing and learning
+   * items taking turns until the budget is full. An empty section may take one item up to `oversize`
+   * (at most 2× the budget and never past the day), so long items aren't starved; longer ones wait for Sunday.
+   * DSA problems and Sunday's WebDev tasks are first-fit (one that doesn't fit is skipped and stays first
+   * in line); elsewhere a long item blocks its queue, or shorter ones would keep jumping ahead of it.
+   */
+  const fillTrack = (track: Track, budget: number, oversize: number, reviewCap: number, sunday = false): Entry[] => {
+    const reviewed = reviewCap > 0 ? takeReviews(practiceReviewsOf(track), reviewCap) : [];
+    const max = reviewed.length ? 0 : Math.min(oversize, budget * 2);
+    const q = queuesOf(track, sunday);
+    const rest = budget > 0 ? fillTakingTurns(budget - sum(reviewed), max, q.queues, q.firstFit) : [];
+    return [...reviewed, ...take(rest)];
   };
 
   const section = (key: string, title: string, budget: number, entries: Entry[], block?: StaticBlock): Section => ({
@@ -224,122 +247,135 @@ export function buildToday(args: {
     block,
   });
 
-  const deskOf = (track: Track) => (i: QueueItem) => i.track === track && i.mode === "DESK";
-  const deskReviewsOf = (...tracks: Track[]) => (r: QueueReview) => r.mode === "DESK" && tracks.includes(r.track);
-
   const base = { date, day: programDay(date, startDate), week, phase, dayMode, lowEnergy, dayType: weekday(date) === 0 ? ("SUNDAY" as const) : ("WEEKDAY" as const) };
 
-  // Off: nothing planned; due flashcards stay available on the commute, marked optional
+  // Off: nothing planned; due flashcards stay available, marked optional
   if (dayMode === "OFF") {
-    const cards = fill(0, [], reviewCandidates((r) => r.mode === "COMMUTE"), FLASHCARD_CAP);
-    return {
-      ...base,
-      commute: dropEmpty([section("flashcards", "Optional flashcards", FLASHCARD_CAP, cards)]),
-      desk: [section("rest", "Day off", 0, [], DAY_OFF)],
-    };
+    const cards = takeReviews(flashcardReviews(), FLASHCARD_CAP);
+    return { ...base, sections: dropEmpty([section("rest", "Day off", 0, [], DAY_OFF), section("flashcards", "Optional flashcards", FLASHCARD_CAP, cards)]) };
   }
   // Interview: a short warm-up only (the problems come from getTodayView); the pipeline block shows the interview
   if (dayMode === "INTERVIEW") {
-    return { ...base, commute: [], desk: [section("warmup", "Interview warm-up", 30, [], WARMUP)] };
+    return { ...base, sections: [section("warmup", "Interview warm-up", 30, [], WARMUP)] };
   }
+
+  /** Time nobody used goes to the tracks that still have work, in this order; returns what's still left. */
+  const spread = (spare: number, entriesByTrack: Map<Track, Entry[]>, sunday = false) => {
+    for (const track of SPARE_ORDER) {
+      if (spare < 10) break;
+      const q = queuesOf(track, sunday);
+      const extra = take(fillTakingTurns(spare, 0, q.queues, q.firstFit));
+      entriesByTrack.get(track)?.push(...extra);
+      spare -= sum(extra);
+    }
+    return spare;
+  };
 
   if (isSunday) {
-    // Fill the other blocks first; whatever they leave unused goes to DSA
-    const lld = fill(scale(120), candidates(deskOf("LLD")), reviewCandidates(deskReviewsOf("LLD")), scale(30));
-    const hld = fill(scale(90), candidates(deskOf("HLD")));
-    // Sunday's long block goes to long WebDev tasks first; short exercises fill what's left
-    const webdev = fill(scale(90), candidates(deskOf("WEBDEV"), longFirst), [], 0, scale(180), true);
-    const career = fill(scale(60), candidates(deskOf("CAREER")));
-    const blocks: [number, Entry[]][] = [[scale(120), lld], [scale(90), hld], [scale(90), webdev], [scale(60), career]];
+    // Fixed blocks first. A block may take one oversized task only while DSA upsolving and review
+    // catch-up can still give up that much time, so two long tasks can't overrun the day.
+    let slack = scale(SUNDAY.DSA) + scale(SUNDAY.CATCH_UP);
+    const block = (track: Track, budget: number, reviewCap = 0, oversize = budget * 2) => {
+      const entries = fillTrack(track, budget, Math.min(oversize, budget + slack), reviewCap, true);
+      slack -= Math.max(0, sum(entries) - budget);
+      return entries;
+    };
+    const lld = block("LLD", scale(SUNDAY.LLD), scale(30));
+    const hld = block("HLD", scale(SUNDAY.HLD), scale(30));
+    const webdev = block("WEBDEV", scale(SUNDAY.WEBDEV), 0, scale(180));
+    const ai = block("AI", scale(SUNDAY.AI));
+    const career = block("CAREER", scale(SUNDAY.CAREER));
+    const blocks: [number, Entry[]][] = [[scale(SUNDAY.LLD), lld], [scale(SUNDAY.HLD), hld], [scale(SUNDAY.WEBDEV), webdev], [scale(SUNDAY.AI), ai], [scale(SUNDAY.CAREER), career]];
     const spare = blocks.reduce((n, [budget, entries]) => n + unused(budget, entries), 0);
-    // A block that takes an oversized task (the 3-hour take-home in a 90-minute slot) pays for it out of
-    // DSA upsolving, then review catch-up, so the day still fits in the Sunday total
+    // Oversized tasks are paid for out of DSA upsolving, then review catch-up
     let over = blocks.reduce((n, [budget, entries]) => n + Math.max(0, sum(entries) - budget), 0);
-    const upsolveBudget = Math.max(0, scale(60) + spare - over);
-    over = Math.max(0, over - scale(60) - spare);
-    const upsolve = fill(upsolveBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), Math.min(scale(60), upsolveBudget));
-    const catchUpBudget = Math.max(0, scale(60) - over);
-    const catchUp = fill(0, [], reviewCandidates(() => true), catchUpBudget);
+    const dsaBudget = Math.max(0, scale(SUNDAY.DSA) + spare - over);
+    over = Math.max(0, over - scale(SUNDAY.DSA) - spare);
+    const upsolve = fillTrack("DSA", dsaBudget, 0, Math.min(scale(60), dsaBudget), true);
+    const catchUpBudget = Math.max(0, scale(SUNDAY.CATCH_UP) - over);
+    const catchUp = takeReviews(reviewCandidates(() => true), catchUpBudget);
+    // Whatever DSA couldn't use goes to the other tracks
+    const byTrack = new Map<Track, Entry[]>([["DSA", upsolve], ["LLD", lld], ["HLD", hld], ["WEBDEV", webdev], ["AI", ai], ["CAREER", career]]);
+    spread(dsaBudget - sum(upsolve), byTrack, true);
 
-    const desk: Section[] = [
-      section("contest", "Contest", 90, [], CONTEST),
-      section("upsolve", "Upsolve + DSA", upsolveBudget, upsolve),
-      section("lld", "LLD machine coding", scale(120), lld),
-      section("hld", "HLD mock design", scale(90), hld),
-      section("webdev", "WebDev", scale(90), webdev),
-      section("reviews", "Review catch-up", catchUpBudget, catchUp),
-      section("career", "Career", scale(60), career),
-      section("retro", "Retro", 30, [], RETRO),
-    ];
-    return { ...base, commute: [], desk: dropEmpty(desk) };
+    return {
+      ...base,
+      sections: dropEmpty([
+        section("contest", "Contest", SUNDAY.CONTEST, [], CONTEST),
+        section("upsolve", "Upsolve + DSA", dsaBudget, upsolve),
+        section("lld", "LLD machine coding", scale(SUNDAY.LLD), lld),
+        section("hld", "HLD mock design", scale(SUNDAY.HLD), hld),
+        section("webdev", "WebDev", scale(SUNDAY.WEBDEV), webdev),
+        section("ai", "AI engineering", scale(SUNDAY.AI), ai),
+        section("reviews", "Review catch-up", catchUpBudget, catchUp),
+        section("career", "Career", scale(SUNDAY.CAREER), career),
+        section("retro", "Retro", SUNDAY.RETRO, [], RETRO),
+      ]),
+    };
   }
 
-  // Weekday: commute (mobile) first
-  const commuteBudget = scale(COMMUTE_MINUTES);
-  const flashcards = fill(0, [], reviewCandidates((r) => r.mode === "COMMUTE"), Math.min(FLASHCARD_CAP, commuteBudget));
-  const flashMinutes = sum(flashcards);
-  // Tracks take turns, starting with a different one each day
-  const commuteTracks = (["HLD", "DSA", "WEBDEV", "LLD"] as Track[]).map((_, k, all) => all[(k + Math.max(0, programDay(date, startDate) - 1)) % all.length]);
-  const queues = commuteTracks.map((t) =>
-    candidates((i) => i.track === t && i.mode === "COMMUTE" && (doneToday(i) || i.kind !== "WATCH" || !watchBlocked(t)))
-  );
-  // Keep warm: no new lectures, the commute is for flashcards only.
-  // Core items from every track first; bonus ones only get what's left
-  const isBonus = (i: QueueItem) => i.priority === "STRETCH" && !doneToday(i);
-  const coreTurns = keepWarm ? [] : fillTakingTurns(commuteBudget - flashMinutes, commuteBudget, queues.map((q) => q.filter((i) => !isBonus(i))));
-  const bonusTurns = keepWarm ? [] : fillTakingTurns(commuteBudget - flashMinutes - sum(coreTurns), coreTurns.length ? 0 : commuteBudget, queues.map((q) => q.filter(isBonus)));
-  const watching = [...coreTurns, ...bonusTurns];
-  watching.forEach((e) => used.add(e.id));
-  // A long video (real length × 1.5 can pass 2 hours) may be taken even when flashcards leave less room;
-  // then the last flashcards wait a day so the commute never runs over.
-  while (flashcards.length && sum(flashcards) + sum(watching) > commuteBudget) used.delete(flashcards.pop()!.id);
-  const spare = keepWarm ? 0 : commuteBudget - sum(flashcards) - sum(watching);
-  const commute = dropEmpty([
-    section("flashcards", "Review flashcards", Math.min(FLASHCARD_CAP, commuteBudget), flashcards),
-    section("watch", "Watch & learn", commuteBudget - sum(flashcards), watching),
-    ...(spare >= 20 ? [section("free", "Free listening", spare, [], FREE_LISTENING)] : []),
-  ]);
-
-  // Desk (laptop). HLD leads Mon/Wed/Fri, LLD leads Tue/Thu/Sat.
-  const b = WEEKDAY_DESK[phase];
-  const hldFirst = [1, 3, 5].includes(weekday(date));
-  const sdTracks: Track[] = hldFirst ? ["HLD", "LLD"] : ["LLD", "HLD"];
-  const sdItems = [...candidates(deskOf(sdTracks[0])), ...candidates(deskOf(sdTracks[1]))];
-  const sdBudget = scale(b.SD);
-  const webdevBudget = scale(b.WEBDEV);
-  const careerBudget = scale(b.CAREER);
-
-  // Fill the smaller buckets first; DSA gets everything they don't use (or loses what they overflow).
-  // After a long system-design item, WebDev and Career only get the room the day still has.
-  // Week 7 (Perform, before the week-8 sweep): a timed set on Mon/Wed/Fri comes out of the DSA time
-  // (roadmap-v1 §1.4). Three a week, not daily: the 8-week simulation shows daily sets leave DSA core unfinished.
+  // Weekday (and every keep-warm day): one pool, per-track budgets
+  const b = DAILY_BUDGET[phase];
+  const dayTotal = scale(Object.values(b).reduce((n, m) => n + m, 0));
+  // Due flashcards lead the day (Features §2: reviews first)
+  const flashcards = takeReviews(flashcardReviews(), scale(b.CARDS));
+  // First Perform week (before the final-week sweep): a timed set on Mon/Wed/Fri comes out of the DSA time
+  // (roadmap-v1 §1.4). Three a week, not daily: the program simulation shows daily sets leave DSA core unfinished.
   const mockDay = phase === "PERFORM" && !sweep && [1, 3, 5].includes(weekday(date));
   const mockBudget = mockDay ? scale(MOCK_MINUTES) : 0;
-  const deskTotal = scale(b.DSA + b.SD + b.WEBDEV + b.CAREER);
-  const sd = fill(sdBudget, sdItems, reviewCandidates(deskReviewsOf("HLD", "LLD")), Math.round(sdBudget / 3));
-  let room = deskTotal - mockBudget - sum(sd);
-  // First-fit: the weekday slot takes a short JS exercise and leaves long WebDev tasks (walkthrough
-  // rehearsals, machine coding, the take-home) to Sunday's 90-minute block
-  const webdev = fill(Math.min(webdevBudget, room), candidates(deskOf("WEBDEV")), [], 0, Math.min(WEEKDAY_WEBDEV_MAX, webdevBudget * 2, room - careerBudget), true);
-  room -= sum(webdev);
-  const career = fill(Math.min(careerBudget, room), candidates(deskOf("CAREER")), [], 0, Math.min(careerBudget * 2, room));
-  const dsaBudget = Math.max(0, deskTotal - sum(sd) - sum(webdev) - sum(career) - mockBudget);
-  // DSA gets what's left and no oversized extra: it's the last bucket, so anything more would overrun the day
-  const dsa = fill(dsaBudget, dsaCandidates(), reviewCandidates(deskReviewsOf("DSA")), Math.round(dsaBudget * (sweeping ? 1 : DSA_REVIEW_SHARE)), dsaBudget, true);
 
-  const desk = dropEmpty([
-    ...(mockDay ? [section("mock", "Mock interview", mockBudget, [], MOCK)] : []),
-    section("dsa", "DSA", dsaBudget, dsa),
-    section("sd", hldFirst ? "System Design: HLD day" : "System Design: LLD day", sdBudget, sd),
-    section("webdev", "WebDev", webdevBudget, webdev),
-    section("career", "Career", careerBudget, career),
-  ]);
+  // The smaller tracks first, each within its budget; DSA gets the rest of the day (what they leave, or
+  // minus what an oversized item took). An oversized item may only use time DSA can give up.
+  let room = dayTotal - sum(flashcards) - mockBudget;
+  const byTrack = new Map<Track, Entry[]>();
+  for (const track of ["HLD", "LLD", "WEBDEV", "AI", "CAREER"] as const) {
+    const budget = Math.min(scale(b[track]), room);
+    const later = (["HLD", "LLD", "WEBDEV", "AI", "CAREER"] as const).slice((["HLD", "LLD", "WEBDEV", "AI", "CAREER"] as const).indexOf(track) + 1);
+    const reserved = later.reduce((n, t) => n + scale(b[t]), 0);
+    const oversize = track === "WEBDEV" ? WEEKDAY_WEBDEV_MAX : room - reserved;
+    const entries = fillTrack(track, budget, oversize, track === "HLD" || track === "LLD" ? Math.round(budget / 3) : 0);
+    byTrack.set(track, entries);
+    room -= sum(entries);
+  }
+  const dsaBudget = Math.max(0, room);
+  const dsa = fillTrack("DSA", dsaBudget, 0, Math.round(dsaBudget * (sweeping ? 1 : DSA_REVIEW_SHARE)));
+  byTrack.set("DSA", dsa);
+  // Keep warm is a deliberately light day: no extra work for its unused time
+  const spare = keepWarm ? 0 : spread(dsaBudget - sum(dsa), byTrack);
 
-  return { ...base, commute, desk };
+  const track = (key: string, title: string, t: Track) => section(key, title, t === "DSA" ? dsaBudget : scale(b[t as keyof typeof b]), byTrack.get(t) ?? []);
+  return {
+    ...base,
+    sections: dropEmpty([
+      section("flashcards", "Review flashcards", scale(b.CARDS), flashcards),
+      ...(mockDay ? [section("mock", "Mock interview", mockBudget, [], MOCK)] : []),
+      track("dsa", "DSA", "DSA"),
+      track("hld", "HLD", "HLD"),
+      track("lld", "LLD", "LLD"),
+      track("webdev", "WebDev", "WEBDEV"),
+      track("ai", "AI engineering", "AI"),
+      track("career", "Career", "CAREER"),
+      ...(spare >= 20 ? [section("free", "Free time", spare, [], FREE_TIME)] : []),
+    ]),
+  };
+}
+
+/**
+ * Sunday template, 12 h (Features §6): contest, DSA upsolving, LLD machine coding, HLD mock design,
+ * WebDev, AI engineering, review catch-up, career and the retro.
+ */
+const SUNDAY = { CONTEST: 90, DSA: 90, LLD: 120, HLD: 90, WEBDEV: 90, AI: 90, CATCH_UP: 60, CAREER: 60, RETRO: 30 };
+
+/** Where unused time goes once DSA has had its turn (DSA itself gets it first). */
+const SPARE_ORDER: Track[] = ["DSA", "WEBDEV", "LLD", "AI", "HLD"];
+
+/** Core items before bonus ones, each group in backlog order (stable). */
+function coreFirst(xs: QueueItem[]): QueueItem[] {
+  return [...xs].sort((a, b) => Number(a.priority === "STRETCH" && a.status !== "DONE") - Number(b.priority === "STRETCH" && b.status !== "DONE"));
 }
 
 /** Longest WebDev item a weekday slot takes: longer ones wait for Sunday's block */
-const WEEKDAY_WEBDEV_MAX = 30;
+const WEEKDAY_WEBDEV_MAX = 45;
 
 /** Items too long for a weekday slot (> 30 min) first, core before bonus, each group in backlog order */
 function longFirst(xs: QueueItem[]): QueueItem[] {
@@ -364,12 +400,11 @@ function dropEmpty(sections: Section[]): Section[] {
 }
 
 /**
- * Commute fill: tracks take turns, one item each, in backlog order. An item that doesn't fit holds back
- * only its own track for the day (later ones never jump ahead of it), so one long video can't block the
- * rest of the commute. The first item of the day may run past `budget` up to `max`: with the starting
- * track rotating daily, every track's long video gets a day where it goes first.
+ * A track's queues (doing, learning) take turns, one item each, in backlog order. An item that doesn't
+ * fit holds back only its own queue for the day (later ones never jump ahead of it), so one long video
+ * can't block the track's practice. The first item may run past `budget` up to `max`.
  */
-function fillTakingTurns(budget: number, max: number, queues: QueueItem[][]): Entry[] {
+function fillTakingTurns(budget: number, max: number, queues: QueueItem[][], firstFit: boolean[] = []): Entry[] {
   const entries: Entry[] = [];
   let spent = 0;
   const heads = queues.map(() => 0);
@@ -381,7 +416,11 @@ function fillTakingTurns(budget: number, max: number, queues: QueueItem[][]): En
       const i = q[heads[t]];
       const fits = spent + i.estMinutes <= budget || (entries.length === 0 && i.estMinutes <= max);
       if (!fits) {
-        blocked[t] = true;
+        // First-fit queues: skip it and try the next; it's still first in line tomorrow
+        if (firstFit[t]) {
+          heads[t]++;
+          progress = true;
+        } else blocked[t] = true;
         return;
       }
       entries.push({ type: "item", id: i.id, estMinutes: i.estMinutes, done: i.status === "DONE" });

@@ -5,7 +5,7 @@ Features marked **[v0]** must ship in the 3-day build (12–14 Oct). Everything 
 ---
 
 ## 1. Backlogs & Items [v0]
-Every unit of work is an **Item** that belongs to a track (`DSA | HLD | LLD | WEBDEV | CAREER`).
+Every unit of work is an **Item** that belongs to a track (`DSA | HLD | LLD | WEBDEV | AI | CAREER`). The AI engineering track was added on 2 Dec 2026, when the program was extended to Sun 31 Jan 2027 (111 days, 16 weeks).
 
 | Field | Notes |
 |---|---|
@@ -23,21 +23,22 @@ Seed data lives in `seed/*.json` and is loaded with `npx prisma db seed`.
 ---
 
 ## 2. The "Today" Generator [v0]
-A **pure function** with unit tests: `buildToday(date, items, attempts, settings) → { commute: Item[], desk: Item[] }`.
+A **pure function** with unit tests: `buildToday(date, items, reviews, settings) → { sections: Section[] }`, one list for the whole day.
 
-1. **Day type**: Mon–Sat gives `commute = 180 min` and `desk = 180 min`. Sunday gives `desk = 600 min` using the Sunday template (§6).
-2. **Reviews first, inside their own track**: due DSA re-solves lead the DSA section (capped at 60 % of it, so new problems keep flowing); LLD/HLD desk reviews lead System Design; flashcards lead the commute list (max 30 min). Overflow waits until tomorrow.
-3. **Per-track budgets by phase** (desk minutes, Mon–Sat). Time that System Design, WebDev or Career can't use (nothing unlocked yet, backlog finished) **goes to DSA**:
+1. **Day type**: one pool of time, no commute or desk slots. Mon–Sat is 6 h (360 min); Sunday is 12 h (720 min) on the Sunday template (§6).
+2. **Reviews first**: due flashcards open the day (max 30 min); due DSA re-solves lead the DSA section (capped at 60 % of it, so new problems keep flowing); HLD/LLD practice reviews lead their sections. Overflow waits until tomorrow.
+3. **Per-track budgets by phase** (minutes, Mon–Sat; `DAILY_BUDGET` in `lib/program.ts`). DSA gets whatever the other tracks leave; time DSA can't use then goes to WebDev, LLD, AI and HLD, and only then does a "Free time" card appear:
 
-   | Phase | Weeks | DSA | HLD/LLD | WebDev | Career |
-   |---|---|---|---|---|---|
-   | Get back up to speed | 1–2 | 120 | 45 | 15 | 0 |
-   | Build | 3–6 | 90 | 60 | 20 | 10 |
-   | Perform | 7–8 | 60 (timed sets) | 60 (mock designs) | 30 | 30 |
+   | Phase | Weeks | Cards | DSA | HLD | LLD | WebDev | AI | Career |
+   |---|---|---|---|---|---|---|---|---|
+   | Get back up to speed | 1–2 | 30 | 150 | 60 | 60 | 30 | 30 | 0 |
+   | Build | 3–14 | 30 | 105 | 45 | 60 | 45 | 75 | 0 (Sunday block) |
+   | Perform | 15–16 | 30 | 120 (incl. timed sets) | 45 | 45 | 30 | 60 | 30 |
+   | Keep warm | from 1 Feb | 30 | 75 | 15 | 15 | 0 | 30 | 0 |
 
-   HLD leads System Design on Mon/Wed/Fri, LLD on Tue/Thu/Sat.
-4. **Fill each track's budget** with the next unfinished items in backlog order. An empty section may take one item up to 2× its budget; anything longer (e.g. 2-h LLD builds, the 3-h take-home) waits for Sunday. DSA ordering is adaptive (§3).
-5. **Commute slot** gets the next COMMUTE items, interleaved HLD → WebDev → LLD. New HLD videos pause while 3 recalls are waiting (LLD: 2), so watching never runs far ahead of doing. Spare commute time shows a "Free listening" card (mock interviews).
+   Week 15 has the Mon/Wed/Fri timed sets; week 16 (26–31 Jan) is the catch-up on every FAILED/HINTED problem. From day 112 (Mon 1 Feb) Today runs the keep-warm plan (practice only, no new lectures).
+4. **Fill each track's budget**: its practice items (problems, recalls, implements, builds) and learning items (videos, reading) take turns, in backlog order, core before bonus; which goes first swaps every day. An empty section may take one item up to 2× its budget; anything longer (the 3-h take-home) waits for Sunday or a day with spare time. Weekday WebDev takes items up to 45 min. DSA ordering is adaptive (§3).
+5. **Watching never runs far ahead of doing**: new HLD videos pause while 3 recalls are waiting (LLD: 2 implements; AI: all new reading pauses while 2 build parts wait).
 6. Unfinished items stay at the front of their backlog and show up again tomorrow, so **no rollover logic is needed**.
 7. **Low-energy day** toggle: halves every budget and keeps reviews plus 1 DSA problem.
 
@@ -61,6 +62,8 @@ A **pure function** with unit tests: `buildToday(date, items, attempts, settings
 | HLD | After the recall item is done | +7, +21 days (+2, +9, +23 if confidence ≤ 2) | COMMUTE flashcard: components, bottleneck, 2 tradeoffs |
 | LLD | After implementation | +14 days | DESK: re-draw the class diagram in 10 min |
 | WebDev | After a fundamentals topic | +7 days | COMMUTE flashcard |
+| AI | After a section's guide | +7, +21, +45 days (+3, +10, +25 if it didn't click) | COMMUTE flashcard: its interview questions |
+| AI | After each build part | +14, +45 days | COMMUTE flashcard: explain what you built and why |
 
 A review counts as successful when it's `CLEAN` with confidence ≥ 3; it then moves to the next interval. Otherwise it restarts at the first interval.
 
@@ -77,30 +80,33 @@ A review counts as successful when it's `CLEAN` with confidence ≥ 3; it then m
 
 ---
 
-## 6. Sunday Template (10 h) [v0]
+## 6. Sunday Template (12 h) [v0]
+Each track block takes that track's practice and learning items, like a weekday. Time a block can't use goes to DSA upsolving.
+
 | Block | Duration | Activity |
 |---|---|---|
 | 08:00–09:30 | 1.5 h | LeetCode Weekly Contest (live, timed) |
-| 09:30–10:30 | 1 h | Upsolve contest problems + week's DSA re-solves |
+| 09:30–11:00 | 1.5 h | Upsolve contest problems + DSA re-solves and problems |
 | 11:00–13:00 | 2 h | LLD machine coding: full problem in C++, interview conditions |
-| 14:00–15:30 | 1.5 h | HLD mock: 45 min whiteboard design, then compare with references |
-| 15:30–17:00 | 1.5 h | WebDev: project walkthrough recording / portfolio polish |
-| 17:00–18:00 | 1 h | Review queue catch-up |
-| 18:00–19:00 | 1 h | Career: 5+ applications, resume and LinkedIn tweaks (from week 3) |
-| 19:00–19:30 | 0.5 h | Weekly retro: app shows stats, pick next week's focus |
+| 14:00–15:30 | 1.5 h | HLD mock design and lectures |
+| 15:30–17:00 | 1.5 h | WebDev: long tasks first (walkthrough recording, take-home), then exercises |
+| 17:00–18:30 | 1.5 h | AI engineering |
+| 18:30–19:30 | 1 h | Review queue catch-up |
+| 19:30–20:30 | 1 h | Career: 5+ applications, resume and LinkedIn tweaks |
+| 20:30–21:00 | 0.5 h | Weekly retro: app shows stats, pick next week's focus |
 
 ---
 
 ## 7. Progress & Projection [v0: simple / later: charts]
 - Per-track progress: done / total CORE items.
-- **Projected finish date** per track = remaining minutes ÷ rolling 7-day average of minutes per day. Shown neutrally, e.g. "on track", or "~6 days past 7 Dec, cut 8 STRETCH items?" with a one-click cut.
+- **Projected finish date** per track = remaining minutes ÷ rolling 7-day average of minutes per day. Shown neutrally, e.g. "on track", or "~6 days past 31 Jan, cut 8 STRETCH items?" with a one-click cut.
 - **[later]** Pattern-strength heatmap and actual-vs-estimated time chart.
 
 ---
 
 ## 8. Morning Email [v0]
 - Vercel Cron at `30 1 * * *` UTC (= 07:00 IST) calls `/api/cron/morning`, protected by `CRON_SECRET`.
-- Contents: commute list (with links), desk list, reviews due, projected finish date, and yesterday's summary.
+- Contents: today's list as one list, in Today's order (with links), reviews due, projected finish date, and yesterday's summary.
 - Sent via Resend. No web push: it's unreliable on iOS, and email is enough for one user.
 
 ---

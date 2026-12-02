@@ -100,7 +100,7 @@ export function hasInterviewOn(apps: Application[], date: ISODate): boolean {
 
 /** Applications sent in the current program week (weeks run Tue–Mon from the start date), and overall. */
 export function applicationCounts(apps: Application[], today: ISODate, startDate: ISODate) {
-  // Not programWeek(): it stops at week 8, and "this week" would then count everything since week 8
+  // Not programWeek(): it stops at the last week, and "this week" would then count everything since then
   const weekStart = addDays(startDate, Math.max(0, Math.floor(diffDays(today, startDate) / 7)) * 7);
   const thisWeek = apps.filter((a) => diffDays(a.appliedOn, weekStart) >= 0 && a.appliedOn <= today).length;
   return { thisWeek, total: apps.length, weeklyTarget: WEEKLY_TARGET, totalTarget: TOTAL_TARGET };

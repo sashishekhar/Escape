@@ -15,7 +15,7 @@ import { RESULT_STYLE, TRACK_STYLE, formatMinutes } from "@/lib/track-style";
 import { TRACK_LABEL, type Track } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const TRACKS: Track[] = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"];
+const TRACKS: Track[] = ["DSA", "HLD", "LLD", "WEBDEV", "AI", "CAREER"];
 
 const KIND_LABEL: Record<string, string> = {
   PROBLEM: "Problem",
@@ -178,13 +178,13 @@ function Row({ item: i, today, onClear }: { item: LibraryItem; today: ISODate; o
             <p className={cn("text-lg leading-tight text-foreground", done && "text-dim line-through decoration-2")}>{i.title}</p>
           )}
           <p className="text-sm text-dim">
-            {[KIND_LABEL[i.kind] ?? i.kind, i.pattern, i.mode === "COMMUTE" ? "Commute" : "Desk", formatMinutes(i.estMinutes)].filter(Boolean).join(" · ")}
+            {[KIND_LABEL[i.kind] ?? i.kind, i.pattern, i.mode === "COMMUTE" ? "Learn" : "Do", formatMinutes(i.estMinutes)].filter(Boolean).join(" · ")}
             {done && i.completedOn
               ? ` · cleared ${fmt(i.completedOn)}`
               : i.plannedOn
                 ? ` · planned ${fmt(i.plannedOn, { weekday: "short", day: "numeric", month: "short" })}`
                 : i.status === "TODO"
-                  ? " · after the 8 weeks"
+                  ? " · after the program"
                   : ""}
           </p>
           {open && i.waitingFor && <p className="text-sm text-dim">Locked · opens the day after: {i.waitingFor}</p>}

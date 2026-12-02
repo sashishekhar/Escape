@@ -1,5 +1,5 @@
 // Mirrors the Prisma enums so pure logic in lib/ stays independent of the generated client.
-export type Track = "DSA" | "HLD" | "LLD" | "WEBDEV" | "CAREER";
+export type Track = "DSA" | "HLD" | "LLD" | "WEBDEV" | "AI" | "CAREER";
 export type Mode = "COMMUTE" | "DESK";
 export type Result = "CLEAN" | "HINTED" | "FAILED";
 export type ItemStatus = "TODO" | "DONE" | "SKIPPED";
@@ -9,6 +9,7 @@ export const TRACK_LABEL: Record<Track, string> = {
   HLD: "HLD",
   LLD: "LLD",
   WEBDEV: "WebDev",
+  AI: "AI",
   CAREER: "Career",
 };
 
@@ -19,3 +20,5 @@ export const CHEATSHEET_KIND = "CHEATSHEET"; // WebDev interview cheat sheet, co
 export const READ_KIND = "READ"; // project code walkthrough part, commute
 export const REVISE_KIND = "REVISE"; // DSA pattern revision at the desk, before that pattern's problems
 export const PROBLEM_KIND = "PROBLEM"; // a DSA problem you solve (seeded or added by you)
+export const PAPER_KIND = "PAPER"; // AI: a research paper, read on the commute
+export const BUILD_KIND = "BUILD"; // AI: one part of a hands-on build at the desk

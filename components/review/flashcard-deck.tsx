@@ -151,5 +151,6 @@ function cardPrompt(card: { track: string; url: string | null }): string {
   if (card.url?.startsWith("/problems/js-")) return "Approach, edge cases, then the code in your head. Say it out loud.";
   if (card.track === "DSA") return "Pattern, key insight, complexity. Say it out loud.";
   if (card.track === "WEBDEV") return "Explain it like an interviewer asked. Say it out loud.";
+  if (card.track === "AI") return "What you built or learned, why it works, and one way it fails. Say it out loud.";
   return "Components, bottleneck, tradeoffs. Say it out loud.";
 }

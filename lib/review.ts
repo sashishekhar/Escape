@@ -1,5 +1,5 @@
 import { addDays, type ISODate } from "./dates";
-import { CHEATSHEET_KIND, EXERCISE_KIND, READ_KIND, REVISE_KIND, STUDY_KIND, type Mode, type Result, type Track } from "./types";
+import { BUILD_KIND, CHEATSHEET_KIND, EXERCISE_KIND, READ_KIND, REVISE_KIND, STUDY_KIND, type Mode, type Result, type Track } from "./types";
 
 export interface ReviewPlan {
   mode: Mode;
@@ -61,6 +61,15 @@ export function planReviews(input: {
     const gaps = result !== "CLEAN" || confidence <= 2 ? [3, 10, 30] : [14, 45];
     return { mode: "COMMUTE", gaps, estMinutes: FLASHCARD_MINUTES };
   }
+
+  // AI engineering: each section's guide is what gets revised (its videos, articles and papers feed it);
+  // each build part comes back as "explain what you built and why", the story interviews ask for
+  if (track === "AI" && kind === CHEATSHEET_KIND) {
+    const gaps = result !== "CLEAN" || confidence <= 2 ? [3, 10, 25] : [7, 21, 45];
+    return { mode: "COMMUTE", gaps, estMinutes: 5 };
+  }
+  if (track === "AI" && kind === BUILD_KIND) return { mode: "COMMUTE", gaps: [14, 45], estMinutes: FLASHCARD_MINUTES };
+  if (track === "AI") return null;
 
   if ((track === "LLD" || track === "WEBDEV") && kind === "CONCEPT") {
     return { mode: "COMMUTE", gaps: [7], estMinutes: FLASHCARD_MINUTES };

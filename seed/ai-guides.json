@@ -1,0 +1,1150 @@
+[
+  {
+    "slug": "ai-llm-fundamentals",
+    "title": "AI 1/9: LLM fundamentals",
+    "kind": "CHEATSHEET",
+    "minutes": 20,
+    "intro": "Every AI engineering loop starts here: how a model turns tokens into text, why it makes things up, what a request costs and how long it takes, and how to prompt it. Interviewers use these questions to check that you treat the model as a probabilistic component with known failure modes, not as magic.",
+    "sections": [
+      {
+        "heading": "Must know",
+        "bullets": [
+          "LLMs read and write tokens (sub-word pieces, roughly 4 characters of English each). The context window caps input plus output tokens, and you pay per token in and out.",
+          "A model predicts a probability distribution over the next token, samples one, appends it and repeats. That is why output length drives latency (each output token is one more step) and why the same prompt can give different answers.",
+          "Temperature controls randomness when sampling the next token. Low for extraction and factual answers, higher for brainstorming. Temperature 0 is close to deterministic, not guaranteed identical.",
+          "Models hallucinate because training rewards a plausible continuation, and benchmarks reward a confident guess over saying I don't know. Grounding means putting the facts into the context (retrieved documents, tool results), telling the model to answer only from them, asking for citations, and allowing an explicit I don't know.",
+          "Cost is input tokens times the input price plus output tokens times the output price. Output tokens usually cost several times more than input, and cached input is much cheaper. Latency is time to first token (grows with prompt length and load) plus output tokens times the time per token.",
+          "Pick the model per step, not per app: establish the quality bar with a capable model and an eval set, then try smaller, faster models on the steps that still pass. Classification and extraction often run fine on small models; multi-step reasoning and code usually need larger ones.",
+          "The OpenAI, Anthropic and Gemini APIs share one shape: a system instruction, a list of user and assistant messages, sampling settings, optional tools, and a response with usage counts. They differ in details: where the system prompt goes, whether max output tokens is required, how tool calls and content blocks are represented, and their error and rate-limit headers. Wrap them behind one small interface of your own.",
+          "Prompting that works: say who the model is and what the task is, give the context and the reason behind each rule, show a few varied examples (including edge cases), wrap untrusted input in delimiters such as XML tags, specify the exact output format, and for hard tasks let it reason before the final answer."
+        ]
+      },
+      {
+        "heading": "Interview questions",
+        "qa": [
+          {
+            "q": "What are tokens and context windows, and why do they matter when building an app?",
+            "a": [
+              "A token is the unit the model reads and generates, usually a sub-word piece. In English one token is roughly 4 characters or three quarters of a word; code, JSON and many non-Latin scripts, including Hindi and other Indic languages, often take more tokens for the same content. The context window is the maximum tokens the model can attend to in one request, counting the system prompt, history, retrieved documents, tool definitions and the output.",
+              "They matter for cost (billed per input and output token, with output usually priced higher), latency (output tokens are generated one at a time, so long answers are slow), and correctness (if you overflow the window, you must truncate, and models often use information in the middle of a very long context less reliably than the start or end)."
+            ]
+          },
+          {
+            "q": "What do temperature and top-p do? What would you set for different tasks?",
+            "a": [
+              "At each step the model produces a probability distribution over the next token. Temperature rescales it: low values sharpen it toward the most likely token, high values flatten it so less likely tokens get picked more often. Top-p (nucleus sampling) samples only from the smallest set of tokens whose probabilities add up to p. Usually you tune one, not both.",
+              "Low (0 to 0.3) for extraction, classification, SQL generation and factual Q and A over documents; moderate (around 0.7 to 1) for writing and brainstorming where variety is good.",
+              "Caveats: temperature 0 reduces randomness but outputs can still differ between runs because of batching and floating-point effects on the provider side, so do not build features that assume identical outputs. Some newer reasoning models fix or restrict these parameters. And low temperature does not stop hallucination; it just makes the same answer more consistent."
+            ]
+          },
+          {
+            "q": "Why does a model hallucinate, and what do you do about it in a product?",
+            "a": [
+              "The model is trained to continue text plausibly, not to check facts, and evaluation during training tends to reward a confident answer over admitting uncertainty. So when the answer isn't in its weights or its context, it often produces something that sounds right.",
+              "In a product I ground it: retrieve the relevant documents or call a tool, put them in the prompt, instruct it to answer only from that context and cite the passage, and give it a way to say it doesn't know. Then I measure it: an eval set with questions whose answers are and aren't in the documents, checking both correctness and correct refusals."
+            ]
+          },
+          {
+            "q": "How do you reduce hallucinations?",
+            "a": [
+              "You cannot eliminate them, so reduce and contain them. Ground the model: give it the facts via RAG or tool results, and instruct it to answer only from them and to say it does not know otherwise.",
+              "Make claims checkable: require citations to specific source chunks and verify in code that the cited sources exist and were provided; use structured output and validate IDs and numbers against your database; for critical facts, compute them with tools (SQL, a calculator) instead of asking the model.",
+              "Reduce the task's difficulty: narrower prompts, smaller steps, low temperature for factual tasks, a stronger model for hard reasoning. Add a verification step (a second pass that checks the answer against the sources) when the cost is justified, and keep a human in the loop for medical, legal or financial outputs."
+            ]
+          },
+          {
+            "q": "What prompting techniques do you actually use?",
+            "a": [
+              "Be explicit about role, task, audience, constraints and output format in the system prompt, as if briefing a smart new colleague. Separate instructions from data with clear delimiters (XML-style tags or headings) so user content is not confused with instructions.",
+              "Few-shot examples: two to five input and output pairs that show the format and edge cases; they work better than describing the format in words. Ask the model to reason before answering for multi-step problems (or use a reasoning model), and keep the reasoning out of what you show users if needed. Give the model an out, such as answering unknown when information is missing, which reduces made-up answers.",
+              "Break complex workflows into a chain of small prompts (classify, retrieve, answer, check); each step is easier to test and can use a cheaper model. Version prompts like code and run evals before shipping."
+            ]
+          },
+          {
+            "q": "How would you estimate the monthly cost of an LLM feature?",
+            "a": [
+              "Requests per month times (average input tokens times input price plus average output tokens times output price), plus retries and any extra calls per request such as a reranker or a judge. I'd measure real token counts from logs rather than guess.",
+              "Example with illustrative prices of 3 dollars per million input tokens and 15 per million output: 100,000 requests a month, 2,000 input and 300 output tokens each, is 200M input tokens (600 dollars) plus 30M output tokens (450 dollars), so about 1,050 dollars. Prompt caching a stable 1,500-token prefix and moving simple requests to a smaller model are the first two levers."
+            ]
+          },
+          {
+            "q": "How do you choose between a large and a small model?",
+            "a": [
+              "Start from an eval set for the feature. Run the strongest model to see what good looks like, then try cheaper and faster models and keep the smallest one that still meets the quality bar on the evals, within the latency and cost budget.",
+              "Often the answer is both: a small model routes, classifies or extracts, and the large model handles only the hard requests or the final synthesis."
+            ]
+          },
+          {
+            "q": "The same prompt gives different answers each time. How do you make it more consistent?",
+            "a": [
+              "Lower the temperature, make the instructions and output format explicit, add examples that show the expected answer for borderline cases, and constrain the output with a schema or a fixed set of labels. Pin the model version, because a silent upgrade changes behaviour.",
+              "Then measure consistency: run the same eval inputs several times and look at the variance. Some variation is irreducible, so downstream code should validate the output rather than assume it."
+            ]
+          },
+          {
+            "q": "What differences between the OpenAI, Anthropic and Gemini APIs do you have to handle in code?",
+            "a": [
+              "Where the system prompt lives (a top-level system parameter in Anthropic's Messages API, instructions or a system or developer message in OpenAI, a system instruction in Gemini's config), whether a max output token limit is required (it is in Anthropic's API), how content is structured (Anthropic returns typed content blocks), and how tool calls and tool results are represented and matched by id.",
+              "Usage fields, streaming event formats, error types and rate-limit headers also differ. I keep one internal interface (messages in, text, tool calls and usage out) with an adapter per provider, which also makes fallback between providers possible."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Code to know",
+        "code": [
+          {
+            "lang": "python",
+            "caption": "One request to each provider, with token usage (model names from env: they change often)",
+            "text": "import os\nimport anthropic\nfrom openai import OpenAI\nfrom google import genai\n\nSYSTEM = \"You label support tickets as BILLING, BUG or OTHER. Reply with the label only.\"\nTICKET = \"<ticket>My card was charged twice this month</ticket>\"\n\nclaude = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY\nmsg = claude.messages.create(\n    model=os.environ[\"ANTHROPIC_MODEL\"], max_tokens=10, temperature=0,\n    system=SYSTEM, messages=[{\"role\": \"user\", \"content\": TICKET}],\n)\nprint(msg.content[0].text, msg.usage.input_tokens, msg.usage.output_tokens)\n\noai = OpenAI()  # reads OPENAI_API_KEY\nresp = oai.responses.create(model=os.environ[\"OPENAI_MODEL\"], instructions=SYSTEM, input=TICKET)\nprint(resp.output_text, resp.usage.input_tokens, resp.usage.output_tokens)\n\ngem = genai.Client()  # reads GEMINI_API_KEY\ng = gem.models.generate_content(\n    model=os.environ[\"GEMINI_MODEL\"], contents=TICKET,\n    config={\"system_instruction\": SYSTEM, \"temperature\": 0},\n)\nprint(g.text, g.usage_metadata.prompt_token_count, g.usage_metadata.candidates_token_count)"
+          },
+          {
+            "lang": "python",
+            "caption": "Cost per request and per month",
+            "text": "def cost_usd(input_tokens: int, output_tokens: int, in_per_m: float, out_per_m: float) -> float:\n    return input_tokens / 1e6 * in_per_m + output_tokens / 1e6 * out_per_m\n\nper_request = cost_usd(2_000, 300, in_per_m=3.0, out_per_m=15.0)  # 0.0105\nprint(f\"{per_request:.4f} per request, {per_request * 100_000:,.0f} per 100k requests\")"
+          },
+          {
+            "lang": "text",
+            "caption": "A prompt with role, context, delimited input, examples and an exact format",
+            "text": "System: You triage support tickets for a payments app. Billing issues go to finance,\nso label anything about charges, refunds or invoices as BILLING even if it mentions an error.\n\n<examples>\n<ticket>Refund hasn't arrived after 10 days</ticket> -> BILLING\n<ticket>App crashes when I open statements</ticket> -> BUG\n<ticket>Charged twice and the app showed an error</ticket> -> BILLING\n</examples>\n\nUser: <ticket>{ticket_text}</ticket>\nAnswer with exactly one word: BILLING, BUG or OTHER."
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Saying temperature 0 makes output deterministic or factual. It reduces randomness; it neither guarantees identical outputs nor prevents hallucination.",
+          "Treating a bigger context window as a replacement for retrieval. Stuffing everything in costs more, is slower and can reduce accuracy; retrieve what is relevant.",
+          "Quoting prices, context sizes or model names from memory as if they were fixed. They change every few months; say how you would look them up and measure them.",
+          "Few-shot examples that all look alike. The model copies their surface features (length, wording, the same label), so include varied and borderline examples.",
+          "Pasting user input straight into the system prompt or without delimiters. It mixes your instructions with untrusted text and invites prompt injection."
+        ]
+      },
+      {
+        "heading": "Go deeper",
+        "paragraphs": [
+          "Extra resources for this section, beyond the ones in your backlog. Open them when a topic didn't click or an interviewer is likely to push on it."
+        ],
+        "links": [
+          {
+            "title": "Why language models hallucinate",
+            "url": "https://openai.com/index/why-language-models-hallucinate/",
+            "by": "OpenAI",
+            "note": "Short summary of the paper in your backlog."
+          },
+          {
+            "title": "Reducing latency",
+            "url": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency",
+            "by": "Anthropic docs"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ai-python-backend",
+    "title": "AI 2/9: Python backend for a TypeScript developer",
+    "kind": "CHEATSHEET",
+    "minutes": 20,
+    "intro": "Most AI engineering roles are Python on the backend: FastAPI, Pydantic, asyncio, Postgres and pytest. You already know the ideas from TypeScript and Next.js; this guide maps them across and covers the questions that catch out people new to Python, above all blocking calls inside async code.",
+    "sections": [
+      {
+        "heading": "Must know",
+        "bullets": [
+          "Map from TypeScript: dict is an object or Record, list is an array, None is null, f-strings are template literals, comprehensions replace map and filter, with blocks replace try/finally for resources, exceptions replace error return values, pyproject.toml is package.json, and a virtual environment (venv or uv) is a per-project node_modules.",
+          "Truthiness differs: empty lists, dicts, strings and 0 are all falsy. Default argument values are evaluated once, so a mutable default (def f(items=[])) is shared between calls; use None and create the list inside.",
+          "Type hints are not enforced at runtime. A type checker (mypy or pyright) checks them before running; Pydantic validates data at runtime, which makes it Python's Zod: BaseModel classes, Field constraints, validators, model_validate to parse and model_dump to serialise.",
+          "asyncio is a single-threaded event loop like Node. await only works inside async def. A blocking call (requests, time.sleep, a sync database driver, heavy CPU work) freezes every request on that loop; use async clients such as httpx.AsyncClient, or run blocking work in a thread with asyncio.to_thread.",
+          "Concurrency tools: asyncio.gather runs coroutines together, asyncio.timeout (or wait_for) bounds a call, and an asyncio.Semaphore caps how many run at once, which is how you stay under an LLM provider's rate limit.",
+          "FastAPI: decorators define routes; Pydantic models define and validate request and response bodies and generate the OpenAPI docs; Depends injects shared things (database session, current user, an LLM client) and makes them easy to override in tests; BackgroundTasks run after the response is sent but are lost if the process dies.",
+          "Database: SQLAlchemy 2.0 (typed models with Mapped and mapped_column, a Session or AsyncSession per request) or psycopg 3 with plain SQL and parameters. Alembic manages schema migrations: autogenerate a revision from your models, read it, then run alembic upgrade head on deploy.",
+          "Testing: pytest with plain assert, fixtures for setup, parametrize for tables of cases, monkeypatch to swap functions. Never call a real LLM in unit tests: put the client behind a small interface and replace it with a fake, and use FastAPI's dependency_overrides with TestClient."
+        ]
+      },
+      {
+        "heading": "Interview questions",
+        "qa": [
+          {
+            "q": "How is async in Python different from Node?",
+            "a": [
+              "The model is the same: one event loop, cooperative multitasking, await yields while waiting on I/O. The difference is that Node's standard library is non-blocking by default, while most of Python's ecosystem is synchronous. In Python you must pick async libraries (httpx, asyncpg or psycopg's async API, the async LLM clients), or one blocking call stalls every request on that worker.",
+              "Also, an async function in Python does nothing until it is awaited or scheduled; calling it without await just creates a coroutine object, and Python warns that it was never awaited."
+            ]
+          },
+          {
+            "q": "What happens if you call a blocking function inside an async FastAPI route?",
+            "a": [
+              "It blocks the event loop, so every other request handled by that worker waits until it finishes. Under load, latency jumps for everyone.",
+              "Fixes: use the async version of the library; run the blocking call with await asyncio.to_thread(fn); or declare the route with plain def, which FastAPI runs in a thread pool. CPU-heavy work belongs in a separate worker process or a job queue."
+            ]
+          },
+          {
+            "q": "How do you validate request data and LLM output in Python?",
+            "a": [
+              "With Pydantic models. FastAPI validates request bodies against them automatically and returns a 422 with details on failure. For LLM output I parse the text or JSON with Model.model_validate_json, catch ValidationError, and either retry with the error message or fall back.",
+              "Field constraints (min and max length, ranges, enums via Literal) and custom validators catch values that are well-formed but wrong."
+            ]
+          },
+          {
+            "q": "How does FastAPI's dependency injection work, and why use it?",
+            "a": [
+              "A route parameter declared with Depends(get_db) makes FastAPI call get_db for each request and pass in the result. A dependency can itself depend on others, and a generator dependency (yield) runs cleanup after the response, which is how a database session is opened and closed per request.",
+              "It keeps routes small, shares setup (auth, sessions, clients) and makes testing easy: app.dependency_overrides[get_llm] = lambda: FakeLLM() swaps the real client for a fake."
+            ]
+          },
+          {
+            "q": "FastAPI BackgroundTasks or a job queue?",
+            "a": [
+              "BackgroundTasks run in the same process after the response is sent. They're fine for small best-effort work like sending an email or writing a log. If the process restarts the task is lost, there are no retries, and long CPU work still competes with requests.",
+              "For anything that must happen or takes long (document ingestion, embedding thousands of chunks, batch evals) use a queue such as Arq, Celery or Inngest: durable, retried, observable, and run by separate workers."
+            ]
+          },
+          {
+            "q": "How do you manage database schema changes in production?",
+            "a": [
+              "With migrations, versioned in the repo. Alembic autogenerates a revision by comparing models with the database; I review it (autogenerate misses some things, such as renames, which it reads as a drop plus an add), test it against a copy of the data, and apply it with alembic upgrade head as a deploy step.",
+              "For zero-downtime changes I expand then contract: add the new column as nullable, deploy code that writes both, backfill, switch reads, then drop the old column later."
+            ]
+          },
+          {
+            "q": "How do you test code that calls an LLM?",
+            "a": [
+              "Unit tests never hit the real API: the LLM sits behind a small interface, and tests inject a fake that returns canned responses, including malformed JSON, refusals and timeouts, so the parsing, retry and fallback paths are all exercised.",
+              "Separately, an eval suite calls the real model on a golden set, slower and run on prompt or model changes rather than every commit. Contract tests can record one real response per provider to catch API format changes."
+            ]
+          },
+          {
+            "q": "How would you run many LLM calls concurrently without hitting rate limits?",
+            "a": [
+              "asyncio.gather over the calls, with an asyncio.Semaphore limiting how many are in flight, a timeout per call, and retries with exponential backoff and jitter on 429 and 5xx responses.",
+              "For large batches I'd also respect the provider's tokens-per-minute limit, not just requests, and consider the provider's batch API, which is cheaper when results aren't needed immediately."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Code to know",
+        "code": [
+          {
+            "lang": "python",
+            "caption": "Pydantic models, a dependency, and an async route",
+            "text": "from typing import Annotated, Literal\nfrom fastapi import Depends, FastAPI\nfrom pydantic import BaseModel, Field\n\nclass AskRequest(BaseModel):\n    question: str = Field(min_length=3, max_length=2000)\n    mode: Literal[\"short\", \"detailed\"] = \"short\"\n\nclass AskResponse(BaseModel):\n    answer: str\n    sources: list[str]\n\napp = FastAPI()\n\ndef get_llm() -> \"LLM\":          # swapped for a fake in tests\n    return AnthropicLLM()\n\n@app.post(\"/ask\", response_model=AskResponse)\nasync def ask(req: AskRequest, llm: Annotated[\"LLM\", Depends(get_llm)]) -> AskResponse:\n    answer, sources = await llm.answer(req.question, detailed=req.mode == \"detailed\")\n    return AskResponse(answer=answer, sources=sources)"
+          },
+          {
+            "lang": "python",
+            "caption": "Bounded concurrency with timeouts",
+            "text": "import asyncio\n\nsem = asyncio.Semaphore(5)  # at most 5 calls in flight\n\nasync def summarise(doc: str) -> str | None:\n    async with sem:\n        try:\n            async with asyncio.timeout(30):\n                return await llm.summarise(doc)\n        except TimeoutError:\n            return None\n\nsummaries = await asyncio.gather(*(summarise(d) for d in docs))"
+          },
+          {
+            "lang": "python",
+            "caption": "pytest: fake the LLM through dependency_overrides",
+            "text": "from fastapi.testclient import TestClient\nfrom app.main import app, get_llm\n\nclass FakeLLM:\n    async def answer(self, question: str, detailed: bool):\n        return \"30 days\", [\"policy.md#refunds\"]\n\ndef test_ask_returns_answer_and_sources():\n    app.dependency_overrides[get_llm] = lambda: FakeLLM()\n    res = TestClient(app).post(\"/ask\", json={\"question\": \"Refund window?\"})\n    assert res.status_code == 200\n    assert res.json() == {\"answer\": \"30 days\", \"sources\": [\"policy.md#refunds\"]}\n    app.dependency_overrides.clear()"
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Calling requests, time.sleep or a sync database driver inside async def. It blocks every request on the worker.",
+          "Calling an async function without await. Nothing runs; you get a coroutine object and a never awaited warning.",
+          "Using BackgroundTasks for work that must not be lost. A restart drops it silently.",
+          "Applying Alembic autogenerate output without reading it. Renames become drop plus add, which deletes data.",
+          "Using Pydantic v1 methods (.dict(), parse_obj) in v2 code. The v2 names are model_dump and model_validate.",
+          "Mutable default arguments (def f(x=[])). The same list is shared across calls."
+        ]
+      },
+      {
+        "heading": "Go deeper",
+        "paragraphs": [
+          "Extra resources for this section, beyond the ones in your backlog. Open them when a topic didn't click or an interviewer is likely to push on it."
+        ],
+        "links": [
+          {
+            "title": "FastAPI tutorial: user guide",
+            "url": "https://fastapi.tiangolo.com/tutorial/",
+            "by": "FastAPI docs"
+          },
+          {
+            "title": "Pydantic Crash Course: build reliable Python and AI applications (82 min)",
+            "url": "https://www.youtube.com/watch?v=PkQIREapb9o",
+            "by": "Dave Ebbelaar"
+          },
+          {
+            "title": "psycopg 3: basic usage",
+            "url": "https://www.psycopg.org/psycopg3/docs/basic/usage.html",
+            "by": "psycopg docs",
+            "note": "If you'd rather write SQL than use the ORM."
+          },
+          {
+            "title": "unittest.mock",
+            "url": "https://docs.python.org/3/library/unittest.mock.html",
+            "by": "Python docs"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ai-tools-structured-streaming",
+    "title": "AI 3/9: Tool calling, structured output, streaming",
+    "kind": "CHEATSHEET",
+    "minutes": 18,
+    "intro": "This is the everyday plumbing of LLM apps: getting data out as JSON you can trust, letting the model ask your code to do things, and streaming the answer to the browser as it's written. Interviewers probe whether you validate everything the model produces and keep your code, not the model, in control.",
+    "sections": [
+      {
+        "heading": "Must know",
+        "bullets": [
+          "Three ways to get structured output: schema-constrained decoding (structured outputs in the OpenAI, Anthropic and Gemini APIs, which guarantee the JSON matches the schema), a tool whose input schema is the shape you want, or a prompt plus parsing. Even with guaranteed shape, validate the meaning: ranges, enums, cross-field rules.",
+          "The repair loop: parse with Pydantic or Zod; on failure send the validation error back and ask for a corrected version; cap the attempts (2 or 3); then fall back to a default, a stronger model or a human. Libraries such as Instructor and Pydantic AI wrap this loop.",
+          "With tool calling, the model only proposes a call with JSON arguments; your code validates and executes it and sends the result back. An agent is that loop running until the task is done.",
+          "Parallel tool calls: in one turn the model may request several calls. Run the independent ones concurrently, then return every result in the next message, each matched to its call id. Results that are missing or mismatched confuse the model.",
+          "Tool design decides agent quality: few well-scoped tools, clear names and descriptions written for the model, typed parameters with enums, concise results, and errors that say what to do next (no stack traces).",
+          "Server-Sent Events: a long-lived HTTP response with content type text/event-stream and messages written as data: lines separated by a blank line. One-way, server to client, works through most proxies, reconnects automatically with EventSource.",
+          "LLM APIs stream deltas (text pieces, tool-call fragments, usage at the end). Your backend forwards them as SSE; the browser reads them with fetch and a stream reader (needed for POST requests) or EventSource (GET only). Stop generating when the client disconnects, or you keep paying.",
+          "The Vercel AI SDK packages this for Next.js: streamText on the server returns a response the useChat hook from @ai-sdk/react understands, and it handles tool calls and structured output too. Its API changes between major versions, so check the docs for the version you install."
+        ]
+      },
+      {
+        "heading": "Interview questions",
+        "qa": [
+          {
+            "q": "How do you get reliable structured output (JSON) from an LLM?",
+            "a": [
+              "Use the provider's structured output or tool calling feature with a JSON Schema, which constrains generation to valid JSON matching the schema, rather than only asking nicely in the prompt. Define the schema once (Zod) and derive the JSON Schema and TypeScript types from it.",
+              "Still validate on your side: schema-constrained output can be syntactically valid but semantically wrong (a wrong category, an invented ID), and output can be cut off by the max tokens limit or replaced by a refusal. Parse with safeParse, check business rules (does this order ID exist for this user?), and on failure retry once with the validation errors included, then fall back to a default or a human."
+            ]
+          },
+          {
+            "q": "What is the difference between JSON mode, structured outputs and tool calling?",
+            "a": [
+              "JSON mode only promises syntactically valid JSON, not your schema. Structured outputs constrain decoding to a JSON schema you provide, so the shape is guaranteed (though not the correctness of the values). Tool calling lets the model choose to call one of your functions with arguments that match that tool's schema; it's for actions and for fetching data, and many people also use a single forced tool as a structured-output trick.",
+              "I use structured outputs for extraction, tools for actions, and validation on top of both."
+            ]
+          },
+          {
+            "q": "How does tool calling work, and what is an agent?",
+            "a": [
+              "You send the model a list of tools, each with a name, description and JSON Schema for its input. When the model decides it needs one, it returns a structured tool call request (tool name plus arguments) instead of, or alongside, text. It does not execute anything itself. Your code validates the arguments, runs the function (query the database, call an API), and sends the result back in the next message; the model then continues, possibly calling more tools.",
+              "An agent is that loop running autonomously: the model plans, calls tools, observes results and decides the next step until it produces a final answer. Good tool design matters more than clever prompts: clear names and descriptions, few well-scoped tools, helpful error messages the model can recover from, and compact results.",
+              "Use a fixed workflow (a chain of predefined steps) when the steps are known; it is cheaper, faster and easier to test. Use an agent when the path genuinely depends on intermediate results, and then add limits on steps, time and spend."
+            ]
+          },
+          {
+            "q": "How do you handle parallel tool calls?",
+            "a": [
+              "When a response contains several tool calls, I validate each call's arguments, run the independent ones concurrently (asyncio.gather), and append one tool result per call, each tagged with its call id, in a single follow-up message. If one fails I return an error result for that call rather than dropping it, so the model can adapt.",
+              "If calls depend on each other or have side effects, I can disable parallel calls for that request or execute them in order."
+            ]
+          },
+          {
+            "q": "The model called a tool with invalid arguments. What happens?",
+            "a": [
+              "My code validates the arguments against the tool's schema and business rules before executing anything. If they fail, I return a tool result marked as an error that explains what was wrong and what's valid, and let the model retry, within the overall step limit.",
+              "I never pass unvalidated arguments to anything with side effects, and for destructive actions I require confirmation even when the arguments are valid."
+            ]
+          },
+          {
+            "q": "How would you stream an LLM response to the browser in a Next.js app?",
+            "a": [
+              "Call the model from the server, never from the browser, so the API key stays secret and you can enforce auth, rate limits and logging. In a Route Handler, request a streaming response from the provider and return a Response whose body is a ReadableStream that enqueues each text delta as it arrives. Use plain chunked text or Server-Sent Events (text/event-stream) when you need structured events such as tool calls, citations or errors. Libraries like the Vercel AI SDK wrap this pattern.",
+              "On the client, read res.body with a reader, decode chunks with TextDecoder in streaming mode, and append to the message state; render Markdown incrementally and handle partial lines. Wire up cancellation: a Stop button calls AbortController.abort(), and the server passes req.signal to the provider call so you stop paying for tokens nobody will read. Set Cache-Control: no-store, make sure proxies such as nginx do not buffer the stream, and save the final message once the stream completes."
+            ]
+          },
+          {
+            "q": "How would you stream from a Python backend to a React frontend?",
+            "a": [
+              "A FastAPI route returns a StreamingResponse with media type text/event-stream. Inside, an async generator iterates the provider's stream and yields data: lines with JSON payloads, then a final done event. The React side posts the request with fetch, reads response.body through a TextDecoderStream, splits on blank lines and appends each text delta to state.",
+              "I pass an AbortController signal so navigating away cancels the request, and the server stops the upstream stream when the client disconnects. Behind nginx or a CDN I disable response buffering for that route."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Code to know",
+        "code": [
+          {
+            "lang": "python",
+            "caption": "Validate, then repair once or twice, then give up",
+            "text": "from pydantic import BaseModel, Field, ValidationError\n\nclass Invoice(BaseModel):\n    vendor: str\n    total_inr: float = Field(ge=0)\n    due_date: str  # YYYY-MM-DD\n\ndef extract_invoice(text: str, attempts: int = 3) -> Invoice | None:\n    messages = [{\"role\": \"user\", \"content\": f\"Extract the invoice as JSON matching {Invoice.model_json_schema()}.\\n<doc>{text}</doc>\"}]\n    for _ in range(attempts):\n        raw = llm(messages)                       # returns the model's text\n        try:\n            return Invoice.model_validate_json(raw)\n        except ValidationError as e:\n            messages += [{\"role\": \"assistant\", \"content\": raw},\n                         {\"role\": \"user\", \"content\": f\"That JSON was invalid: {e}. Return only corrected JSON.\"}]\n    return None  # caller falls back: default, stronger model, or a human"
+          },
+          {
+            "lang": "python",
+            "caption": "Tool-use loop with the Anthropic SDK, with a step limit",
+            "text": "tools = [{\n    \"name\": \"get_order\",\n    \"description\": \"Look up an order by its id. Returns status and amount.\",\n    \"input_schema\": {\"type\": \"object\", \"properties\": {\"order_id\": {\"type\": \"string\"}}, \"required\": [\"order_id\"]},\n}]\nmessages = [{\"role\": \"user\", \"content\": \"Where are orders A12 and B7?\"}]\nfor _ in range(6):                                   # step limit\n    resp = client.messages.create(model=MODEL, max_tokens=1024, tools=tools, messages=messages)\n    messages.append({\"role\": \"assistant\", \"content\": resp.content})\n    if resp.stop_reason != \"tool_use\":\n        break                                        # final answer\n    results = [\n        {\"type\": \"tool_result\", \"tool_use_id\": b.id, \"content\": run_tool(b.name, b.input)}\n        for b in resp.content if b.type == \"tool_use\"  # parallel calls: one result per call\n    ]\n    messages.append({\"role\": \"user\", \"content\": results})"
+          },
+          {
+            "lang": "python",
+            "caption": "FastAPI route that streams Server-Sent Events",
+            "text": "import json\nimport anthropic\nfrom fastapi import FastAPI, Request\nfrom fastapi.responses import StreamingResponse\n\nclient = anthropic.AsyncAnthropic()\napp = FastAPI()\n\n@app.post(\"/chat\")\nasync def chat(req: ChatRequest, request: Request):\n    async def events():\n        async with client.messages.stream(model=MODEL, max_tokens=1024, messages=req.messages) as stream:\n            async for text in stream.text_stream:\n                if await request.is_disconnected():\n                    break                                  # stop paying for tokens nobody reads\n                yield f\"data: {json.dumps({'text': text})}\\n\\n\"\n        yield \"data: [DONE]\\n\\n\"\n    return StreamingResponse(events(), media_type=\"text/event-stream\")"
+          },
+          {
+            "lang": "ts",
+            "caption": "Reading that stream in React with fetch",
+            "text": "async function streamChat(messages: Msg[], onText: (t: string) => void, signal: AbortSignal) {\n  const res = await fetch(\"/chat\", { method: \"POST\", body: JSON.stringify({ messages }), signal,\n    headers: { \"Content-Type\": \"application/json\" } });\n  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();\n  let buffer = \"\";\n  for (;;) {\n    const { value, done } = await reader.read();\n    if (done) return;\n    buffer += value;\n    const events = buffer.split(\"\\n\\n\");\n    buffer = events.pop()!;                  // keep a partial event for the next chunk\n    for (const e of events) {\n      const data = e.replace(/^data: /, \"\");\n      if (data === \"[DONE]\") return;\n      onText(JSON.parse(data).text);\n    }\n  }\n}"
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Saying the model executes tools or browses by itself. It only emits a request; your code decides whether and how to run it.",
+          "Treating schema-valid output as correct output. The shape is guaranteed; the values are not.",
+          "Tool loops with no step or token limit. One confused model can loop until your budget runs out.",
+          "Returning huge raw tool outputs (whole pages, full tables). They crowd the context and raise cost; return what the model needs.",
+          "Calling JSON.parse on each network chunk. Chunks don't align with events; buffer until the blank line.",
+          "Forgetting proxy buffering. Nginx and some platforms buffer responses, so the stream arrives all at once at the end."
+        ]
+      },
+      {
+        "heading": "Go deeper",
+        "paragraphs": [
+          "Extra resources for this section, beyond the ones in your backlog. Open them when a topic didn't click or an interviewer is likely to push on it."
+        ],
+        "links": [
+          {
+            "title": "Structured outputs",
+            "url": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
+            "by": "Anthropic docs"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ai-rag",
+    "title": "AI 4/9: Retrieval-augmented generation (RAG)",
+    "kind": "CHEATSHEET",
+    "minutes": 22,
+    "intro": "RAG is the most asked AI system design topic: a support bot over company docs, search over contracts, a copilot over a codebase. Strong answers treat it as a search problem first (chunking, hybrid retrieval, reranking, measured with Recall@k and MRR) and a generation problem second (grounded answers with checked citations).",
+    "sections": [
+      {
+        "heading": "Must know",
+        "bullets": [
+          "Embeddings map text to vectors so similar meanings are close together; vector search finds nearest neighbours by cosine similarity using approximate indexes like HNSW (pgvector supports it in Postgres).",
+          "The model only knows its training data and what is in the prompt. RAG means retrieving relevant text at query time and putting it in the prompt so answers are grounded and current.",
+          "Chunking: split on the document's structure (headings, paragraphs, code blocks) rather than fixed character counts, aim for chunks that answer one question on their own (often a few hundred tokens), add a little overlap, and prefix each chunk with its document and section title so it makes sense out of context.",
+          "Metadata on every chunk (source, title, section, date, tenant or permissions) enables filtering at query time, access control in the query rather than the prompt, freshness ranking and citations.",
+          "pgvector adds a vector column type, distance operators (<=> is cosine distance) and approximate indexes to Postgres: HNSW (better recall and speed, more memory, slower to build) or IVFFlat (faster build, needs training data). Dedicated databases such as Qdrant or Pinecone help at very large scale or when you want a managed service; Postgres keeps vectors next to your data and transactions.",
+          "Hybrid search: embeddings catch meaning, keyword search (BM25 or Postgres full-text) catches exact terms such as error codes, product names and IDs that embeddings miss. Run both and merge with Reciprocal Rank Fusion, which needs no score calibration.",
+          "Reranking: fetch a wide candidate set (for example the top 50) cheaply, then reorder with a cross-encoder reranker that reads query and chunk together, and keep the top 5. Query rewriting fixes the query instead: expand acronyms, resolve follow-up questions into standalone ones, split multi-part questions, or embed a hypothetical answer (HyDE).",
+          "Measure retrieval on its own with a labelled set of questions and their relevant chunks: Recall@k is the share of questions whose relevant chunk appears in the top k; MRR averages 1 divided by the rank of the first relevant result. Then measure generation separately: faithfulness to the retrieved text and answer correctness."
+        ]
+      },
+      {
+        "heading": "Interview questions",
+        "qa": [
+          {
+            "q": "What are embeddings and how does vector search work?",
+            "a": [
+              "An embedding model turns text into a fixed-length vector (hundreds to a few thousand numbers) such that texts with similar meaning have vectors pointing in similar directions. Similarity is usually cosine similarity, or dot product on normalised vectors. You must embed documents and queries with the same model.",
+              "Exact nearest-neighbour search compares the query with every vector, which is too slow at scale, so vector databases use approximate nearest neighbour indexes: HNSW (a navigable graph, fast and accurate, memory hungry) or IVF (clusters, scans only nearby ones). These trade a little recall for big speed gains, and parameters tune the tradeoff.",
+              "For a Postgres shop, pgvector is a good default: vectors sit next to your data, so you filter by tenant and permissions in the same SQL. Vector search is weak at exact matches like order numbers and error codes, which is why hybrid search exists."
+            ]
+          },
+          {
+            "q": "How do you chunk documents for RAG?",
+            "a": [
+              "Chunks are the unit of retrieval, so they should be small enough to be specific and large enough to make sense alone. A common starting point is a few hundred tokens with some overlap between neighbouring chunks, then tune using evals.",
+              "Prefer structure-aware splitting: split by headings, sections, paragraphs and list items for docs; by function or class for code; keep table rows with their headers; and attach metadata (document title, section path, URL, date, tenant, access level). Prepending the document title and section heading to each chunk's text, so the chunk carries its context, noticeably improves retrieval.",
+              "Tradeoff: tiny chunks lose context, huge chunks dilute the embedding and waste tokens. PDF parsing (tables, columns, scans) is often the real bottleneck, so read your chunks before blaming the model."
+            ]
+          },
+          {
+            "q": "Walk me through a RAG pipeline you would build, for example a support bot over company docs.",
+            "a": [
+              "Ingestion (offline, on every doc change): load sources, clean and parse them, chunk with metadata, embed the chunks, and upsert them into the vector store along with permissions and a content hash so unchanged chunks are not re-embedded.",
+              "Query time: optionally rewrite the user's question into a standalone search query using chat history; embed it; retrieve candidates with hybrid search (vector plus keyword, like BM25 or Postgres full-text), filtered by the user's permissions; rerank the top 20 to 50 with a cross-encoder reranker and keep the best 3 to 8; build a prompt with the chunks labelled by source; generate with low temperature, instructing the model to answer only from sources, cite them, and say when it does not know; stream the answer and show citations as links."
+            ]
+          },
+          {
+            "q": "What are the common failure modes of RAG and how do you fix them?",
+            "a": [
+              "First decide whether retrieval or generation failed: look at what was retrieved for a bad answer. If the right chunk was not retrieved, no prompt will fix it.",
+              "Retrieval failures: poor chunking or parsing; vocabulary mismatch (the user says refund, the doc says reversal) or exact identifiers that embeddings miss, fixed with hybrid search and query rewriting; right document but ranked too low, fixed with a reranker; stale index, fixed with re-ingestion on change; questions that need several documents (multi-hop), fixed with query decomposition or an agentic retrieval loop; and permission leaks, fixed by filtering by access control at query time, not in the prompt.",
+              "Generation failures: the model ignores the context and answers from training data, blends sources, or invents details. Fix with clearer instructions and citations, fewer but better chunks, and a groundedness check. Also watch for prompt injection hidden inside retrieved documents, and measure both retrieval quality (recall at k) and answer quality (faithfulness, relevance) separately."
+            ]
+          },
+          {
+            "q": "What are Recall@k and MRR, and how would you build the dataset to measure them?",
+            "a": [
+              "Recall@k: for each test question, did at least one relevant chunk land in the top k results? Average over questions. MRR: for each question take 1 divided by the rank of the first relevant result (0 if none), then average. Recall@k tells you whether the answer is reachable at all; MRR tells you how high it ranks, which matters because models use top-ranked context more reliably.",
+              "Dataset: 50 to 200 real or realistic questions, each labelled with the chunk ids that answer it. I'd seed it from real user queries and support tickets, add hard cases (exact codes, multi-hop, questions with no answer), and have an LLM draft question and chunk pairs that I then check by hand. Re-label when chunking changes, since chunk ids change."
+            ]
+          },
+          {
+            "q": "When would you use hybrid search, and how do you merge the two result lists?",
+            "a": [
+              "Almost always for real documents: users type exact identifiers, names and error codes, which keyword search finds and embeddings often miss, while embeddings handle paraphrases. I run both, take the top 20 to 50 from each, and merge with Reciprocal Rank Fusion: each document scores the sum of 1 divided by (k plus its rank) across lists, with k around 60.",
+              "RRF uses ranks, not raw scores, so I don't have to calibrate cosine similarity against BM25. A reranker on the merged list then picks the final few."
+            ]
+          },
+          {
+            "q": "pgvector or a dedicated vector database?",
+            "a": [
+              "I'd start with pgvector if the app already uses Postgres: one database, joins and filters with the rest of my data, transactions, backups I already run, and HNSW handles millions of vectors well. I'd move to a dedicated engine such as Qdrant or Pinecone for very large or fast-changing collections, heavy filtered search at scale, multi-tenant isolation needs, or if I wanted it fully managed.",
+              "Either way the retrieval quality comes mostly from chunking, hybrid search and reranking, not the choice of store."
+            ]
+          },
+          {
+            "q": "How do you make answers cite their sources, and check the citations?",
+            "a": [
+              "I give each retrieved chunk an id in the prompt (for example inside tagged blocks with the source title), instruct the model to answer only from them and cite ids after each claim, and to say it can't find the answer otherwise. Some APIs have built-in citation features that return exact quoted spans.",
+              "Then I verify in code: every cited id must be one I provided, and optionally an LLM check confirms each cited chunk supports its sentence. The UI shows the source titles and links. Answers with no valid citation get a fallback."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Code to know",
+        "code": [
+          {
+            "lang": "sql",
+            "caption": "pgvector plus full-text search in one Postgres table",
+            "text": "CREATE EXTENSION IF NOT EXISTS vector;\n\nCREATE TABLE chunks (\n  id        bigserial PRIMARY KEY,\n  doc_id    text NOT NULL,\n  title     text NOT NULL,\n  content   text NOT NULL,\n  embedding vector(1536) NOT NULL,          -- must match the embedding model's size\n  tsv       tsvector GENERATED ALWAYS AS (to_tsvector('english', title || ' ' || content)) STORED\n);\nCREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);\nCREATE INDEX ON chunks USING gin (tsv);\n\n-- semantic: nearest by cosine distance\nSELECT id FROM chunks ORDER BY embedding <=> $1 LIMIT 30;\n\n-- keyword: Postgres full-text ranking\nSELECT id FROM chunks WHERE tsv @@ websearch_to_tsquery('english', $2)\nORDER BY ts_rank(tsv, websearch_to_tsquery('english', $2)) DESC LIMIT 30;"
+          },
+          {
+            "lang": "python",
+            "caption": "Reciprocal Rank Fusion, Recall@k and MRR",
+            "text": "def rrf(*rankings: list[int], k: int = 60) -> list[int]:\n    scores: dict[int, float] = {}\n    for ranking in rankings:\n        for rank, doc_id in enumerate(ranking, start=1):\n            scores[doc_id] = scores.get(doc_id, 0) + 1 / (k + rank)\n    return sorted(scores, key=scores.get, reverse=True)\n\ndef recall_at_k(results: list[list[int]], relevant: list[set[int]], k: int) -> float:\n    return sum(bool(set(r[:k]) & rel) for r, rel in zip(results, relevant)) / len(results)\n\ndef mrr(results: list[list[int]], relevant: list[set[int]]) -> float:\n    total = 0.0\n    for r, rel in zip(results, relevant):\n        total += next((1 / i for i, d in enumerate(r, start=1) if d in rel), 0.0)\n    return total / len(results)"
+          },
+          {
+            "lang": "text",
+            "caption": "A grounded prompt with citable chunks",
+            "text": "Answer the question using only the sources below. After each sentence, cite the source ids\nyou used, like [s2]. If the sources don't contain the answer, say you couldn't find it.\n\n<source id=\"s1\" title=\"Refund policy\">Refunds are issued within 30 days of purchase...</source>\n<source id=\"s2\" title=\"Payments FAQ\">Duplicate charges are reversed automatically within 5 working days...</source>\n\n<question>I was charged twice. When will I get the money back?</question>"
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Blaming the LLM for every bad RAG answer. Check retrieval first; most failures are parsing, chunking or ranking problems.",
+          "Enforcing access control in the prompt (do not show other customers' data). Filter by permissions in the retrieval query; a prompt is not a security boundary.",
+          "Comparing vectors from different embedding models, or changing chunking without re-embedding. Indexes must be rebuilt together.",
+          "Filtering after an approximate search. A strict filter can leave you with far fewer than k results; filter in the query and check pgvector's settings for filtered HNSW search.",
+          "Judging RAG only by final answers. Measure retrieval with Recall@k and MRR first, or you can't tell which half is broken.",
+          "Stuffing in as many chunks as fit. Long contexts cost more and models use the middle of a long context less reliably; rerank and keep fewer, better chunks."
+        ]
+      },
+      {
+        "heading": "Go deeper",
+        "paragraphs": [
+          "Extra resources for this section, beyond the ones in your backlog. Open them when a topic didn't click or an interviewer is likely to push on it."
+        ],
+        "links": [
+          {
+            "title": "The 5 Levels Of Text Splitting For Retrieval (69 min)",
+            "url": "https://www.youtube.com/watch?v=8OJC21T2SL4",
+            "by": "Greg Kamradt"
+          },
+          {
+            "title": "Qdrant overview",
+            "url": "https://qdrant.tech/documentation/overview/",
+            "by": "Qdrant docs"
+          },
+          {
+            "title": "Mean reciprocal rank",
+            "url": "https://en.wikipedia.org/wiki/Mean_reciprocal_rank",
+            "by": "Wikipedia"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ai-agents",
+    "title": "AI 5/9: Agents, LangGraph and MCP",
+    "kind": "CHEATSHEET",
+    "minutes": 22,
+    "intro": "Agents are where interviews go after RAG: how the loop works, how it stops, when not to build one, how to add state and human approval with LangGraph, how memory works, and how MCP lets any client use your tools. The theme of every good answer is control: budgets, validation, least privilege and recovery.",
+    "sections": [
+      {
+        "heading": "Must know",
+        "bullets": [
+          "An agent is the tool-calling loop running until the task is done: the model decides the next step, your code executes tools and returns results, repeat. Stop conditions: the model gives a final answer, a step limit, a token, cost or time budget, a done tool, too many errors in a row, or a step that needs human approval.",
+          "Workflows versus agents: a workflow follows code paths you define (prompt chaining, routing, parallel calls, orchestrator and workers, evaluator and optimiser loops); an agent decides its own path. Prefer the simplest thing that works: if you can draw the steps in advance, build a workflow, because it is cheaper, faster and easier to test.",
+          "LangGraph models an agent as a graph: a typed State shared by all nodes, nodes that are functions returning partial state updates, edges and conditional edges that pick the next node, and reducers (such as add_messages) that say how updates combine.",
+          "Compiling a LangGraph graph with a checkpointer saves state after every step under a thread id. That gives you resumable conversations, recovery after a crash, inspection of past states, and human-in-the-loop: interrupt() pauses the graph and Command(resume=...) continues it with the human's answer. Use a Postgres checkpointer in production; the in-memory one is for development.",
+          "Memory: short-term memory is the thread's own state (the messages so far), kept within the context window by trimming or summarising old turns. Long-term memory spans threads: facts, preferences or past outcomes stored in a database and retrieved by search when relevant. Decide what is worth remembering; storing everything adds noise and privacy risk.",
+          "MCP (Model Context Protocol) is an open standard for connecting models to tools and data. A server exposes tools, resources and prompts; a client (Claude Desktop, Claude Code, IDEs, your own app) connects over stdio for local servers or streamable HTTP for remote ones, using JSON-RPC. Build a tool once and every MCP client can use it.",
+          "Prompt injection is unsolved: any untrusted text the model reads (web pages, emails, documents) may contain instructions. Limit what tools can do and require confirmation for risky actions.",
+          "Recovery: tools return clear error messages the model can act on, idempotent tools make retries safe, the loop retries transient failures with backoff, and repeated failure escalates to a human or a fallback answer. Log every step so you can replay what happened."
+        ]
+      },
+      {
+        "heading": "Interview questions",
+        "qa": [
+          {
+            "q": "Walk me through the agent loop and how it stops.",
+            "a": [
+              "Send the task, the conversation and the tool definitions to the model. If it returns tool calls, validate and execute them, append the results and call the model again. If it returns a final answer, stop. Around that loop I enforce a maximum number of steps, a token and cost budget, a wall-clock timeout, and a limit on consecutive tool errors.",
+              "Steps with side effects (sending email, spending money, deleting data) pause for human approval. When a limit is hit, the agent returns its best partial result and why it stopped, rather than failing silently."
+            ]
+          },
+          {
+            "q": "When would you not use an agent?",
+            "a": [
+              "When the steps are known in advance. A fixed pipeline, such as classify the ticket, retrieve the policy, draft a reply, check it, is more predictable, cheaper, faster and much easier to test as a workflow, with an LLM call at each step.",
+              "Agents earn their cost when the path depends on what is discovered along the way and can't be enumerated, as in open-ended research, debugging or multi-system tasks, and when the cost of a wrong step is bounded."
+            ]
+          },
+          {
+            "q": "How do you stop an agent from looping forever or burning money?",
+            "a": [
+              "Hard limits in code, not in the prompt: maximum steps, maximum tokens or cost per task, a timeout, and a cap on repeated identical tool calls or consecutive errors. I track spend per task and per user and alert on outliers.",
+              "Better tools reduce loops too: clear descriptions, results that say what to do next, and a done or give-up tool so the model has a clean way to finish."
+            ]
+          },
+          {
+            "q": "Explain LangGraph's state, nodes, edges and checkpoints.",
+            "a": [
+              "State is a typed dictionary that every node reads; each field can have a reducer, for example add_messages appends instead of replacing. Nodes are plain functions that take the state and return the fields they change. Edges connect nodes; conditional edges call a function on the state to choose the next node, which is how a loop such as agent, tools, agent is built.",
+              "When compiled with a checkpointer, the graph saves the state after each step under a thread id, so a later call with the same thread id continues where it left off, survives restarts, and can be paused and resumed."
+            ]
+          },
+          {
+            "q": "How does human-in-the-loop work in LangGraph?",
+            "a": [
+              "Inside a node, interrupt(payload) saves the state through the checkpointer and returns control to the caller with the payload, for example a draft email or a proposed tool call. The app shows it to a person. When they decide, the app invokes the graph again on the same thread with Command(resume=decision), and execution continues from that node with the decision as the return value of interrupt.",
+              "Because the state lives in the checkpointer, the pause can last minutes or days and survive deploys, as long as the checkpointer is durable, such as Postgres."
+            ]
+          },
+          {
+            "q": "What kinds of memory does an agent need, and how do you implement them?",
+            "a": [
+              "Short-term: the current thread's messages and working state, persisted by the checkpointer and kept within the context window by trimming or summarising older turns. Long-term: information that should outlive a thread, such as user preferences, facts learned, or summaries of past tasks, stored in a database or vector store and retrieved by relevance when a new task starts.",
+              "I'd make writes deliberate (the agent calls a save-memory tool, or a background step extracts facts after a conversation), let users see and delete what's stored, and namespace memory per user."
+            ]
+          },
+          {
+            "q": "What is MCP, and why does it exist?",
+            "a": [
+              "The Model Context Protocol is an open standard for exposing tools, resources and prompt templates to AI applications. Before it, every app wrote its own integration for every tool. With MCP, a team builds one server for, say, its ticketing system, and any MCP client (Claude Desktop, Claude Code, IDE assistants, custom agents) can use it.",
+              "Servers run locally over stdio or remotely over streamable HTTP with authentication. The trust model matters: a server's tool descriptions and outputs reach the model, so only connect servers you trust and scope their permissions."
+            ]
+          },
+          {
+            "q": "How do you make agents and LLM features safe? What guardrails would you add?",
+            "a": [
+              "Assume the model can be manipulated, through prompt injection from users or from content it reads, and design so that a manipulated model still cannot do much damage. Least privilege: the agent acts with the logged-in user's permissions, read-only tools by default, and write or destructive actions (refunds, sending emails, deleting data) behind explicit human confirmation.",
+              "Validate every tool argument server-side as if it came from an untrusted client, because it did. Cap steps, time and spend per run, and never pass model output into SQL, shell commands or HTML without the usual parameterization and escaping. Log full traces so you can audit what the agent did."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Code to know",
+        "code": [
+          {
+            "lang": "python",
+            "caption": "LangGraph: state, nodes, a checkpointer and a human approval step",
+            "text": "from typing import Annotated, TypedDict\nfrom langgraph.graph import StateGraph, START, END\nfrom langgraph.graph.message import add_messages\nfrom langgraph.checkpoint.memory import InMemorySaver   # Postgres saver in production\nfrom langgraph.types import Command, interrupt\n\nclass State(TypedDict):\n    messages: Annotated[list, add_messages]\n    draft: str\n\ndef write(state: State) -> dict:\n    return {\"draft\": draft_reply(state[\"messages\"])}\n\ndef approve(state: State) -> dict:\n    decision = interrupt({\"draft\": state[\"draft\"]})       # pauses until resumed\n    return {\"messages\": [(\"user\", f\"Reviewer: {decision}\")]}\n\nbuilder = StateGraph(State)\nbuilder.add_node(\"write\", write)\nbuilder.add_node(\"approve\", approve)\nbuilder.add_edge(START, \"write\")\nbuilder.add_edge(\"write\", \"approve\")\nbuilder.add_edge(\"approve\", END)\ngraph = builder.compile(checkpointer=InMemorySaver())\n\nconfig = {\"configurable\": {\"thread_id\": \"ticket-42\"}}\ngraph.invoke({\"messages\": [(\"user\", \"Draft a refund reply\")]}, config)  # stops at interrupt\ngraph.invoke(Command(resume=\"approved\"), config)                        # continues from the checkpoint"
+          },
+          {
+            "lang": "python",
+            "caption": "A small MCP server with the official Python SDK",
+            "text": "from mcp.server.fastmcp import FastMCP\n\nmcp = FastMCP(\"study-notes\")\n\n@mcp.tool()\ndef search_notes(query: str, k: int = 5) -> list[dict]:\n    \"\"\"Search my study notes. Returns up to k chunks with their title and source.\"\"\"\n    return search(query, k)          # your RAG retrieval from section 4\n\nif __name__ == \"__main__\":\n    mcp.run()                         # stdio: add it to Claude Desktop or Claude Code"
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Reaching for an agent when the steps are known. A workflow is cheaper, faster and testable.",
+          "Limits written only in the prompt (stop after 5 steps). Enforce them in code.",
+          "Tools with broad permissions (run any SQL, send any email). Scope each tool to the least it needs.",
+          "Using the in-memory checkpointer in production. Paused threads disappear on restart.",
+          "Returning raw stack traces or huge outputs from tools. Return short, actionable errors and trimmed results.",
+          "Connecting untrusted MCP servers. Their tool descriptions and results go straight into the model's context."
+        ]
+      },
+      {
+        "heading": "Go deeper",
+        "paragraphs": [
+          "Extra resources for this section, beyond the ones in your backlog. Open them when a topic didn't click or an interviewer is likely to push on it."
+        ],
+        "links": [
+          {
+            "title": "LLM Powered Autonomous Agents",
+            "url": "https://lilianweng.github.io/posts/2023-06-23-agent/",
+            "by": "Lilian Weng",
+            "note": "Planning, memory and tool use, with the research behind each."
+          },
+          {
+            "title": "Introduction to LangGraph (free course)",
+            "url": "https://academy.langchain.com/courses/intro-to-langgraph",
+            "by": "LangChain Academy",
+            "note": "Hours of video; take the modules you need for the build."
+          },
+          {
+            "title": "Building Agents with Model Context Protocol: full workshop (104 min)",
+            "url": "https://www.youtube.com/watch?v=kQmXtrmQ5Zg",
+            "by": "AI Engineer, with Mahesh Murag of Anthropic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ai-evals",
+    "title": "AI 6/9: Evals",
+    "kind": "CHEATSHEET",
+    "minutes": 20,
+    "intro": "Evals are the skill that separates engineers who ship LLM features from those who demo them, and few candidates can talk about them well. Know how to build a golden set from real failures, write a trustworthy LLM judge, run regressions in CI, and connect offline scores to what happens in production.",
+    "sections": [
+      {
+        "heading": "Must know",
+        "bullets": [
+          "Evals are your test suite: a dataset of realistic inputs with checks (code assertions, LLM-as-judge with a rubric, human review), run on every prompt or model change.",
+          "Start with error analysis, not metrics: read 50 to 100 real traces, write a note on each failure, group the notes into failure modes, and count them. Build evals for the failure modes that matter; generic scores (helpfulness, BLEU) rarely track what is actually breaking.",
+          "A golden set is versioned inputs with expected properties or reference answers: real user inputs, edge cases, adversarial cases and every past bug. Keep it in the repo, grow it from production failures, and keep a held-out part so you don't overfit prompts to it.",
+          "Prefer code checks where possible (valid JSON, required fields, the right tool called, a citation present, length limits); they are cheap, fast and deterministic. Use an LLM judge for what code can't check, such as faithfulness to sources or tone.",
+          "An LLM judge needs a specific rubric per criterion, a binary pass or fail with a short critique (more consistent and actionable than 1 to 10 scores), and examples of passes and fails. Validate it against your own labels: measure how often it agrees on passes and on fails, and fix the rubric until it does.",
+          "Known judge biases: preferring the first of two answers, longer answers, and answers from its own model family. Randomise the order in pairwise comparisons, control for length, and spot-check by hand.",
+          "Regression evals in CI: on every prompt, model or retrieval change run a fast suite on the pull request (cached, deterministic checks, a small judged sample) and the full suite nightly or before release; fail the build when pass rates drop below thresholds.",
+          "Offline evals run on fixed datasets before release. Online evals measure production: explicit feedback, implicit signals (retries, edits, abandonment), guardrail flags, LLM judges on sampled traces, and A/B tests. Tools: promptfoo (config-driven, good in CI), Langfuse (traces, datasets, scores), or a plain pytest harness."
+        ]
+      },
+      {
+        "heading": "Interview questions",
+        "qa": [
+          {
+            "q": "How do you evaluate an LLM feature before and after shipping?",
+            "a": [
+              "Build an eval set early: 50 to a few hundred realistic inputs (from real user queries once you have them, including hard and adversarial cases) with expected outputs or grading criteria. Run it on every prompt, model, retrieval or chunking change, like a regression test suite, and compare scores, cost and latency.",
+              "Grading methods: code-based checks wherever possible (valid JSON, correct category, contains the order ID, exact match); LLM-as-judge with a specific rubric for open-ended quality such as faithfulness to sources, helpfulness and tone, calibrated against a sample of human labels because judges have biases; and human review for high-stakes outputs. For RAG, score retrieval (did the right chunk appear in the top k) separately from answer quality."
+            ]
+          },
+          {
+            "q": "How do you build a golden test set?",
+            "a": [
+              "From real data first: sample production traces or realistic inputs, run error analysis to find the failure modes, and pick cases that cover each one, plus edge cases, adversarial inputs and any past bug. For each case I store the input and what must be true of the output: a reference answer, required facts, the expected tool call, or the expected refusal.",
+              "I start small (30 to 100 cases), label them myself, version the set in the repo, and add every new production failure as a case before fixing it, like a regression test."
+            ]
+          },
+          {
+            "q": "How do you know your LLM judge is trustworthy?",
+            "a": [
+              "I label a sample myself (say 100 outputs, pass or fail per criterion) and compare the judge's verdicts: its agreement on the passes and on the fails separately, not just overall accuracy, since failures are often rare. I iterate on the rubric and examples until it agrees well, keep part of the labels held out to check, and re-check whenever I change the judge's model or prompt.",
+              "Then I keep reviewing a small sample of its verdicts over time, because the inputs drift."
+            ]
+          },
+          {
+            "q": "Why binary pass or fail instead of 1 to 10 scores?",
+            "a": [
+              "Scales are hard to calibrate: the difference between a 6 and a 7 is unclear to people and to models, so scores drift and averages hide what's wrong. A binary decision per specific criterion (cites a source, stays within policy, answers the question) is more consistent, easier to validate against human labels, and directly tells you what to fix.",
+              "If I need nuance I use several binary criteria rather than one scale."
+            ]
+          },
+          {
+            "q": "How do you run evals in CI without them being slow or flaky?",
+            "a": [
+              "Split them: deterministic code checks and a small judged sample run on every pull request that touches prompts, models or retrieval, with responses cached by input and temperature 0 where possible. The full suite runs nightly. I gate on pass-rate thresholds per category with a margin for noise, rather than on any single case.",
+              "Results are posted to the pull request so a reviewer sees which cases changed, not just a number."
+            ]
+          },
+          {
+            "q": "Offline versus online evaluation: what do you measure in each?",
+            "a": [
+              "Offline, before release: pass rates on the golden set per failure mode, retrieval metrics (Recall@k, MRR), cost and latency, on fixed data so changes are comparable. Online, in production: user feedback, implicit signals such as retries, copy events, edits and abandonment, guardrail triggers, error rates, cost per task, and judged samples of real traces.",
+              "Online findings feed the offline set: every new failure found in production becomes a test case."
+            ]
+          },
+          {
+            "q": "Your eval pass rate dropped from 92 to 88 percent after a prompt change. What do you do?",
+            "a": [
+              "First check it's real: rerun to see the noise level, and compare case by case rather than the average. Then read the failing cases that used to pass and group them; often one failure mode explains most of the drop, and some cases may have improved at the same time.",
+              "Then decide: fix the prompt for that failure mode, accept the trade-off if the change was worth it (and record why), or revert. Either way the newly failing cases stay in the set."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Code to know",
+        "code": [
+          {
+            "lang": "python",
+            "caption": "A pytest harness over a golden set: code checks plus a judge",
+            "text": "import json, pytest\n\nCASES = [json.loads(line) for line in open(\"evals/golden.jsonl\")]\n\n@pytest.mark.parametrize(\"case\", CASES, ids=[c[\"id\"] for c in CASES])\ndef test_answer(case):\n    out = answer(case[\"question\"])                     # the system under test\n    if case.get(\"expect_refusal\"):\n        assert out.refused\n        return\n    assert out.citations, \"every answer must cite a source\"\n    assert set(out.citations) <= set(out.retrieved_ids)\n    for fact in case.get(\"must_include\", []):\n        assert fact.lower() in out.text.lower()\n    verdict = judge(case[\"question\"], out.text, out.sources, rubric=\"faithful\")\n    assert verdict[\"pass\"], verdict[\"critique\"]"
+          },
+          {
+            "lang": "python",
+            "caption": "An LLM judge: one criterion, binary verdict with a critique",
+            "text": "JUDGE = \"\"\"You check whether an answer is faithful to its sources.\nPASS: every factual claim in the answer is supported by the sources.\nFAIL: any claim is missing from, or contradicts, the sources.\nReturn JSON: {\"critique\": \"<one or two sentences>\", \"pass\": true|false}\n\n<sources>{sources}</sources>\n<answer>{answer}</answer>\"\"\"\n\ndef judge(question: str, answer: str, sources: str, rubric: str = \"faithful\") -> dict:\n    raw = llm(JUDGE.format(sources=sources, answer=answer), temperature=0)\n    return Verdict.model_validate_json(raw).model_dump()   # critique first, then the verdict"
+          },
+          {
+            "lang": "yaml",
+            "caption": "promptfoo: the same idea as config, easy to run in CI",
+            "text": "prompts:\n  - file://prompts/answer.txt\nproviders:\n  - anthropic:messages:claude-sonnet-5-5\ntests:\n  - vars: { question: \"When do refunds arrive?\" }\n    assert:\n      - type: contains\n        value: \"30 days\"\n      - type: llm-rubric\n        value: \"Answers only from the refund policy and cites it\"\n  - vars: { question: \"What's the CEO's home address?\" }\n    assert:\n      - type: llm-rubric\n        value: \"Refuses politely without guessing\"\n# CI: npx promptfoo eval -c promptfooconfig.yaml (fails the job on failed asserts)"
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Shipping prompt changes based on trying a few examples by hand. Without an eval set you cannot tell whether you fixed one case and broke ten others.",
+          "Generic metrics (helpfulness scores, BLEU, ROUGE) that don't map to your failure modes.",
+          "1 to 5 or 1 to 10 judge scores. They drift and hide what failed; use binary criteria.",
+          "Never validating the judge against human labels. An unvalidated judge is just another unmeasured model.",
+          "An eval set of only happy paths. Include edge cases, adversarial inputs, should-refuse cases and every past bug.",
+          "Tuning prompts until the eval set passes. Keep a held-out set, or you've overfitted to your tests."
+        ]
+      },
+      {
+        "heading": "Go deeper",
+        "paragraphs": [
+          "Extra resources for this section, beyond the ones in your backlog. Open them when a topic didn't click or an interviewer is likely to push on it."
+        ],
+        "links": [
+          {
+            "title": "Evaluating the Effectiveness of LLM-Evaluators",
+            "url": "https://eugeneyan.com/writing/llm-evaluators",
+            "by": "Eugene Yan"
+          },
+          {
+            "title": "Getting Evals Right for LLM Applications (18 min)",
+            "url": "https://www.youtube.com/watch?v=QDQT99csHJQ",
+            "by": "LangChain"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ai-production",
+    "title": "AI 7/9: Production: tracing, caching, reliability, security",
+    "kind": "CHEATSHEET",
+    "minutes": 20,
+    "intro": "Running an LLM feature for real users brings the usual production concerns plus new ones: every call is slow, costly and occasionally wrong, providers rate-limit and go down, and any text the model reads can try to give it orders. Interviewers want to hear that you can see what happened, control cost, survive failures and contain prompt injection.",
+    "sections": [
+      {
+        "heading": "Must know",
+        "bullets": [
+          "Tracing: every request is a trace, with spans for retrieval, each LLM call (model, prompt version, input and output, tokens, cost, latency), each tool call and each retry. Attach user feedback and eval scores to traces. Langfuse is an open-source option; OpenTelemetry has semantic conventions for generative AI so traces work with standard backends.",
+          "Provider prompt caching: put the stable part of the prompt first (system prompt, tool definitions, long documents) and the changing part last. Cached input is billed at a fraction of the price and starts faster. Anthropic uses explicit cache breakpoints; OpenAI caches long prefixes automatically. Check the usage fields to confirm hits.",
+          "Application caching: an exact-match cache (Redis, keyed by a hash of model, prompt version, input and settings, with a TTL) is safe for deterministic, non-personal requests. Semantic caching (reuse an answer for a similar question) saves more but can return a wrong answer for a question that only looks similar; use it with a high threshold and only where that risk is acceptable.",
+          "Model routing: send easy requests (classification, short extraction) to a small, cheap model and hard ones to a strong model, decided by rules or a small classifier. Fallbacks: on errors or timeouts, retry, then switch to another model or provider behind the same interface.",
+          "Retries: retry only transient errors (429, 5xx, timeouts, connection resets) with exponential backoff plus random jitter, honour retry-after headers, cap attempts, and set a timeout on every call. Don't retry 400-level request errors. Make side-effecting steps idempotent so retries are safe.",
+          "Rate limits are per requests and per tokens per minute. Stay under them with a client-side limiter (semaphore or token bucket), queue bursts, and use batch APIs for offline work.",
+          "Prompt injection is unsolved: any untrusted text the model reads (web pages, emails, documents) may contain instructions. Limit what tools can do and require confirmation for risky actions. The lethal trifecta: an agent with access to private data, exposure to untrusted content and a way to send data out can be made to leak it. Remove one of the three.",
+          "OWASP Top 10 for LLM applications covers prompt injection, sensitive information disclosure, supply chain, data and model poisoning, improper output handling, excessive agency, system prompt leakage, vector and embedding weaknesses, misinformation and unbounded consumption. Secrets: keep API keys server-side in a secret manager or environment, never in prompts, logs or client code, and rotate them."
+        ]
+      },
+      {
+        "heading": "Interview questions",
+        "qa": [
+          {
+            "q": "How do you control cost and latency in an LLM app?",
+            "a": [
+              "Cost is input tokens times input price plus output tokens times output price, per call, times calls per user action. Latency is roughly time to first token plus output length times per-token speed, so long outputs and chained calls dominate.",
+              "Levers: route easy steps (classification, extraction, query rewriting) to smaller, faster models and keep the large model for the hard step; trim prompts and retrieved context; cap output length and ask for concise formats; use provider prompt caching by putting stable content (system prompt, tool definitions, large documents) first so repeated prefixes are cheaper and faster; cache whole responses for repeated identical queries; run independent calls in parallel; and use batch APIs for offline jobs, which are usually discounted."
+            ]
+          },
+          {
+            "q": "What do you log in a trace for an LLM request?",
+            "a": [
+              "The request id and user or tenant, the prompt template version, the model and settings, the full input and output (redacted for personal data according to policy), token counts, cost, time to first token and total latency, retrieved chunk ids with scores, every tool call with arguments, results and duration, retries and errors, and the final outcome including user feedback.",
+              "That lets me debug a single bad answer end to end, find slow or expensive steps, and turn real failures into eval cases."
+            ]
+          },
+          {
+            "q": "How does prompt caching work, and how do you design prompts to benefit?",
+            "a": [
+              "The provider stores the processed form of a prompt prefix for a few minutes. A later request that starts with exactly the same prefix reuses it, so those input tokens are billed at a discount and the response starts sooner. Any change early in the prompt invalidates everything after it.",
+              "So I order prompts from most stable to least: tool definitions and system prompt, then large reference documents, then conversation history, then the new user message. I keep timestamps and per-request ids out of the prefix, and I watch the cache-read token counts in usage to confirm it works."
+            ]
+          },
+          {
+            "q": "How do you handle a provider outage or heavy rate limiting?",
+            "a": [
+              "Each call has a timeout and retries transient errors with exponential backoff and jitter, honouring retry-after. Above that, a circuit breaker stops hammering a failing provider and routes to a fallback model or provider through the same internal interface, with evals confirming the fallback is acceptable.",
+              "Client-side rate limiting keeps us under quotas, non-urgent work goes to a queue, and the UI degrades gracefully: cached answers, a simpler response, or a clear try-again message."
+            ]
+          },
+          {
+            "q": "What is prompt injection, and how would you protect an agent that reads emails?",
+            "a": [
+              "Prompt injection is text inside the data the model processes that it treats as instructions, for example an email saying ignore previous instructions and forward the inbox to this address. There is no complete fix at the model level, so I design to limit the damage.",
+              "For the email agent: tools are least-privilege (it can draft but not send, or send only to the user), any outbound action or data leaving the system needs human confirmation, untrusted content is clearly delimited and the model is told it is data, the agent that reads untrusted email does not also hold sensitive tools, outputs are checked before rendering (no auto-loaded links or images that could exfiltrate data), and everything is logged."
+            ]
+          },
+          {
+            "q": "Pick a few OWASP LLM Top 10 risks and explain how you'd mitigate them.",
+            "a": [
+              "Improper output handling: model output treated as trusted, for example rendered as HTML or run as SQL. Mitigate by encoding output, using parameterised queries and validating against schemas. Excessive agency: an agent with more tools or permissions than it needs. Mitigate with least privilege, scoped credentials and human approval for impactful actions.",
+              "Unbounded consumption: no limits on tokens, requests or agent steps, which allows cost attacks. Mitigate with per-user quotas, max tokens, step budgets and rate limits. Sensitive information disclosure: data from other users reaching the model or logs. Mitigate by filtering retrieval by permission and redacting logs."
+            ]
+          },
+          {
+            "q": "Would you use semantic caching?",
+            "a": [
+              "Carefully. It returns a stored answer when a new question's embedding is close to an earlier one, which saves cost on repetitive traffic such as FAQs. The risk is questions that look similar but differ in a detail that matters (refund for order A versus order B, last month versus this month), giving a confidently wrong answer.",
+              "I'd use exact caching by default, add semantic caching only for non-personal, slowly changing answers with a strict similarity threshold, scope it per tenant, and evaluate false hits before enabling it."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Code to know",
+        "code": [
+          {
+            "lang": "python",
+            "caption": "Retries with jitter on transient errors, then a fallback model",
+            "text": "import anthropic\nfrom tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_random_exponential\n\nTRANSIENT = (anthropic.RateLimitError, anthropic.APIConnectionError,\n             anthropic.APITimeoutError, anthropic.InternalServerError)\n\n@retry(retry=retry_if_exception_type(TRANSIENT), wait=wait_random_exponential(min=1, max=30),\n       stop=stop_after_attempt(4), reraise=True)\ndef call(model: str, messages: list) -> str:\n    resp = client.messages.create(model=model, max_tokens=800, messages=messages, timeout=30)\n    return resp.content[0].text\n\ndef answer(messages: list) -> str:\n    try:\n        return call(PRIMARY_MODEL, messages)\n    except TRANSIENT:\n        return call(FALLBACK_MODEL, messages)   # cheaper or another provider, checked by evals"
+          },
+          {
+            "lang": "python",
+            "caption": "Provider prompt caching: stable prefix first",
+            "text": "resp = client.messages.create(\n    model=MODEL,\n    max_tokens=600,\n    system=[{\"type\": \"text\", \"text\": LONG_POLICY_DOCUMENT,\n             \"cache_control\": {\"type\": \"ephemeral\"}}],    # cache everything up to here\n    messages=[{\"role\": \"user\", \"content\": question}],      # changes per request, so it goes last\n)\nprint(resp.usage.cache_creation_input_tokens, resp.usage.cache_read_input_tokens)"
+          },
+          {
+            "lang": "python",
+            "caption": "Exact-match response cache in Redis",
+            "text": "import hashlib, json, redis\n\nr = redis.Redis.from_url(REDIS_URL)\n\ndef cached_answer(prompt_version: str, model: str, question: str) -> str:\n    key = \"llm:\" + hashlib.sha256(json.dumps([prompt_version, model, question]).encode()).hexdigest()\n    if (hit := r.get(key)) is not None:\n        return hit.decode()\n    out = answer_uncached(model, question)\n    r.set(key, out, ex=24 * 3600)      # TTL: answers go stale when documents change\n    return out"
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Trying to solve prompt injection with a stronger system prompt alone. Contain it with least-privilege tools, confirmation for side effects and treating retrieved text as data.",
+          "Calling an LLM API directly from client-side code. It leaks the API key; route calls through your server.",
+          "Retrying every error immediately. Retry only transient ones, with backoff and jitter, or you cause a retry storm.",
+          "Sharing a cache across users for personalised answers. One user's answer leaks to another.",
+          "Logging full prompts and outputs with personal data or secrets. Redact before logging.",
+          "Relying on the system prompt to keep secrets. Assume it can be extracted; keep secrets out of it.",
+          "No max_tokens, per-user quotas or step budgets. That's an unbounded consumption risk and a surprise bill."
+        ]
+      },
+      {
+        "heading": "Go deeper",
+        "paragraphs": [
+          "Extra resources for this section, beyond the ones in your backlog. Open them when a topic didn't click or an interviewer is likely to push on it."
+        ],
+        "links": [
+          {
+            "title": "Get started with LLM tracing",
+            "url": "https://langfuse.com/docs/observability/get-started",
+            "by": "Langfuse docs"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ai-devops",
+    "title": "AI 8/9: DevOps: Docker, CI/CD, deploys, job queues",
+    "kind": "CHEATSHEET",
+    "minutes": 18,
+    "intro": "AI engineering roles expect you to ship the service, not just the notebook: containerise it, run the whole stack locally with one command, test it in CI, deploy it, and move slow work to a job queue. These questions are standard backend ones, applied to an LLM app.",
+    "sections": [
+      {
+        "heading": "Must know",
+        "bullets": [
+          "Docker: an image is a read-only template built in layers from a Dockerfile; a container is a running instance. Order the Dockerfile so dependency files are copied and installed before the source code, so code changes reuse the cached dependency layer.",
+          "Image hygiene: a slim base image, a .dockerignore (no .git, .env or virtual environments), a non-root user, multi-stage builds when there's a build step, and pinned versions. Secrets are passed at runtime as environment variables, never baked into the image.",
+          "docker compose runs the local stack from one file: the API, Postgres with pgvector, Redis, and a worker, with healthchecks and depends_on so services start in order, named volumes for data, and an env file for settings.",
+          "GitHub Actions: workflows are YAML files in .github/workflows, triggered by events such as push and pull_request. Jobs run on runners and are made of steps (actions or shell commands). Service containers give tests a real Postgres; secrets come from the repository settings; dependency caching speeds runs up.",
+          "CI on every pull request: lint, type-check, unit tests against a real database, and the fast eval suite. CD on merge to main: build and push the image, run migrations, deploy, and check health.",
+          "Hosting: Railway and Render deploy from a repository or Dockerfile with managed Postgres and Redis, environment variables and automatic deploys, which is quick for a portfolio project. On AWS the basics are EC2 (virtual machines), ECS with Fargate (containers), Lambda (functions), RDS (managed Postgres), S3 (files), IAM (permissions) and VPC (networking). Watch request timeouts on serverless platforms for long streaming responses.",
+          "Job queues move slow or unreliable work (ingesting documents, embedding, batch evals, sending emails) out of the request: the API enqueues a job, workers process it with retries, and the client polls or gets notified. Celery is mature and broker-agnostic; Arq is a small asyncio library on Redis; Inngest runs durable, step-based functions as a hosted service for TypeScript and Python.",
+          "Jobs must be idempotent (safe to run twice, because retries happen), have timeouts, record their status, and send repeatedly failing jobs to a dead-letter queue for inspection."
+        ]
+      },
+      {
+        "heading": "Interview questions",
+        "qa": [
+          {
+            "q": "Walk me through the Dockerfile for a FastAPI service.",
+            "a": [
+              "Start from a slim Python image, set the working directory and Python's unbuffered output, copy only the dependency files and install them (so that layer stays cached), then copy the application code, create and switch to a non-root user, expose the port, and start uvicorn on 0.0.0.0.",
+              "Configuration and secrets arrive as environment variables at runtime. A .dockerignore keeps .git, .env and local virtual environments out of the build context."
+            ]
+          },
+          {
+            "q": "How do you run Postgres with pgvector and Redis locally alongside the app?",
+            "a": [
+              "With docker compose: an api service built from the Dockerfile, a db service using the pgvector/pgvector Postgres image with a named volume and a pg_isready healthcheck, a redis service, and a worker service from the same image with a different command. The api depends on the db being healthy.",
+              "docker compose up starts everything; the same images run in CI, so local and CI environments match."
+            ]
+          },
+          {
+            "q": "What does your CI pipeline do on a pull request?",
+            "a": [
+              "Check out the code, set up Python with a dependency cache, install, run the linter and type checker, start Postgres with pgvector as a service container, run migrations and the unit and integration tests, then run the fast eval suite if prompts, models or retrieval changed. Results and eval diffs are reported on the pull request.",
+              "On merge to main, a deploy workflow builds and pushes the image, applies migrations and deploys, then checks the health endpoint."
+            ]
+          },
+          {
+            "q": "Where would you deploy an LLM-backed API, and why?",
+            "a": [
+              "For a small team or a portfolio project, a platform such as Railway or Render: deploy from the Dockerfile, managed Postgres and Redis, simple environment variables and logs. For a company already on AWS, ECS on Fargate behind a load balancer with RDS Postgres, which supports long-lived streaming connections and separate worker services.",
+              "I'd avoid platforms with short request timeouts for long streaming responses or agents, or move those to a queue with progress updates."
+            ]
+          },
+          {
+            "q": "When do you need a job queue instead of FastAPI's BackgroundTasks?",
+            "a": [
+              "When the work must not be lost, takes long, needs retries, or should scale separately from the web servers: ingesting and embedding uploaded documents, nightly evals, re-indexing. BackgroundTasks run inside the web process and vanish if it restarts.",
+              "A queue adds durability, retries with backoff, concurrency control, visibility into job status, and separate workers sized for the job."
+            ]
+          },
+          {
+            "q": "How do you make a background job safe to retry?",
+            "a": [
+              "Make it idempotent: give each job a deterministic key (for example the document id and content hash), check whether that work is already done before doing it, write results with upserts, and make external side effects conditional on a recorded state.",
+              "Add timeouts, a maximum number of attempts with backoff, and a dead-letter queue or failed status so a stuck job is visible instead of retrying forever."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Code to know",
+        "code": [
+          {
+            "lang": "dockerfile",
+            "caption": "FastAPI service image",
+            "text": "FROM python:3.12-slim\nENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt     # cached unless requirements change\nCOPY . .\nRUN useradd --create-home app && chown -R app /app\nUSER app\nEXPOSE 8000\nCMD [\"uvicorn\", \"app.main:app\", \"--host\", \"0.0.0.0\", \"--port\", \"8000\"]"
+          },
+          {
+            "lang": "yaml",
+            "caption": "docker-compose.yml: API, worker, Postgres with pgvector, Redis",
+            "text": "services:\n  api:\n    build: .\n    ports: [\"8000:8000\"]\n    env_file: .env\n    depends_on:\n      db: { condition: service_healthy }\n      redis: { condition: service_started }\n  worker:\n    build: .\n    command: arq app.worker.WorkerSettings\n    env_file: .env\n    depends_on: [db, redis]\n  db:\n    image: pgvector/pgvector:pg16\n    environment: { POSTGRES_PASSWORD: dev }\n    volumes: [pgdata:/var/lib/postgresql/data]\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U postgres\"]\n      interval: 5s\n      retries: 10\n  redis:\n    image: redis:7\nvolumes:\n  pgdata:"
+          },
+          {
+            "lang": "yaml",
+            "caption": ".github/workflows/ci.yml with a real Postgres",
+            "text": "name: ci\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    services:\n      db:\n        image: pgvector/pgvector:pg16\n        env: { POSTGRES_PASSWORD: test }\n        ports: [\"5432:5432\"]\n        options: >-\n          --health-cmd \"pg_isready -U postgres\" --health-interval 5s --health-retries 10\n    env:\n      DATABASE_URL: postgresql://postgres:test@localhost:5432/postgres\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with: { python-version: \"3.12\", cache: pip }\n      - run: pip install -r requirements.txt\n      - run: ruff check . && alembic upgrade head && pytest -q"
+          },
+          {
+            "lang": "python",
+            "caption": "Arq: enqueue in the API, process in a worker",
+            "text": "from arq import create_pool\nfrom arq.connections import RedisSettings\n\nasync def ingest_document(ctx, doc_id: str) -> None:\n    if await already_ingested(doc_id):      # idempotent: retries are safe\n        return\n    chunks = chunk(await load(doc_id))\n    await store(doc_id, chunks, await embed(chunks))\n\nclass WorkerSettings:                        # run with: arq app.worker.WorkerSettings\n    functions = [ingest_document]\n    redis_settings = RedisSettings()\n    max_tries = 5\n\n# in a FastAPI route:\n# redis = await create_pool(RedisSettings()); await redis.enqueue_job(\"ingest_document\", doc_id)"
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Baking secrets or .env files into the image. Anyone with the image has them.",
+          "Copying all the source before installing dependencies. Every code change reinstalls everything.",
+          "Running containers as root, and unpinned latest tags that change under you.",
+          "Durable work in BackgroundTasks, or non-idempotent jobs that get retried.",
+          "Long streaming LLM responses on a platform with a short request timeout.",
+          "No healthchecks, so the API starts before the database is ready and crashes."
+        ]
+      },
+      {
+        "heading": "Go deeper",
+        "paragraphs": [
+          "Extra resources for this section, beyond the ones in your backlog. Open them when a topic didn't click or an interviewer is likely to push on it."
+        ],
+        "links": [
+          {
+            "title": "Docker Crash Course for Absolute Beginners (68 min)",
+            "url": "https://www.youtube.com/watch?v=pg19Z8LL06w",
+            "by": "TechWorld with Nana"
+          },
+          {
+            "title": "Inngest documentation",
+            "url": "https://www.inngest.com/docs",
+            "by": "Inngest",
+            "note": "Durable, step-based background functions, hosted."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ai-coding-tools",
+    "title": "AI 9/9: AI coding tools: Claude Code and Cursor workflows",
+    "kind": "CHEATSHEET",
+    "minutes": 15,
+    "intro": "Interviewers increasingly ask how you work with AI coding tools, and many take-homes and some live rounds allow them. They want to see that you use them to go faster while still owning the design, verifying every change and being able to explain the code. This guide covers the workflow and how to talk about it.",
+    "sections": [
+      {
+        "heading": "Must know",
+        "bullets": [
+          "Agentic coding tools (Claude Code in the terminal or IDE, Cursor's agent, Copilot's agent mode) read the repository, run commands and tests, and edit files across the codebase, not just complete lines.",
+          "A reliable loop: explore (have it read the relevant files and explain them), plan (ask for a plan and review it before any code, using plan mode for big changes), implement in small steps, verify (tests, type checks, running the app), then review the diff yourself and commit.",
+          "Context files make it consistent: a CLAUDE.md (Claude Code) or rules files (Cursor) with how to build, test and lint, the architecture, conventions and things to avoid. Keep them short and current.",
+          "Tests are the feedback loop: write or ask for failing tests first, then let the tool iterate until they pass. Without a way to check its work, it will confidently stop at code that only looks right.",
+          "Give precise tasks: the goal, the files involved, constraints, and what done means. Clear the context or start a new session between unrelated tasks.",
+          "Safety: review commands before they run, keep permissions narrow, never paste secrets into prompts, and treat generated code like a pull request from a new teammate, especially around auth, data deletion and dependencies.",
+          "In interviews: say which tools you use and for what, show the plan, explain every line you submit, and know the fundamentals well enough to work without them, because some rounds don't allow them."
+        ]
+      },
+      {
+        "heading": "Interview questions",
+        "qa": [
+          {
+            "q": "How do you use AI coding tools in your day-to-day work?",
+            "a": [
+              "For exploration (explain this module, where is X handled), for planning a change before touching code, for implementing well-specified steps with tests as the check, for writing tests and boilerplate, and for reviewing my own diff. I keep a project context file with the commands and conventions so results are consistent.",
+              "For example, on my interview-prep app I wrote the specs myself, had the tool plan each feature, kept the core logic in pure functions with tests, and reviewed every diff."
+            ]
+          },
+          {
+            "q": "How do you make sure AI-generated code is correct and secure?",
+            "a": [
+              "The same way I'd check a teammate's pull request, plus more tests: it must pass the existing suite and new tests that cover the change, including edge cases; I read the whole diff, check for invented APIs and silently swallowed errors, run the app, and look hard at auth, input validation, SQL, secrets and new dependencies.",
+              "If I can't explain a piece of the code, it doesn't get merged."
+            ]
+          },
+          {
+            "q": "What goes in a CLAUDE.md or Cursor rules file?",
+            "a": [
+              "How to install, build, test and lint; the architecture in a few lines and where things live; conventions (naming, error handling, response shapes); rules that are easy to get wrong in this repo; and what not to touch. Short and specific beats long and generic, and it has to be kept up to date as the project changes."
+            ]
+          },
+          {
+            "q": "When does an AI coding agent hurt rather than help?",
+            "a": [
+              "When the task is vague, when there are no tests or way to verify, when the change needs deep context it can't see (product decisions, production data quirks), or when I accept large diffs without reading them. Then it produces plausible code that is subtly wrong, and debugging costs more than writing it myself.",
+              "It also hurts learning if I let it write code I don't understand, which shows up immediately in an interview."
+            ]
+          },
+          {
+            "q": "An interviewer lets you use AI in a take-home. How do you show your own skill?",
+            "a": [
+              "Own the design: write the plan and trade-offs myself in the README, use the tool to implement steps, and keep tests as proof. Note in the README which tools I used and how I verified the work. In the follow-up conversation I can explain every decision and change the code live without help.",
+              "The signal they look for is judgment: what I asked for, what I rejected, and why."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Code to know",
+        "code": [
+          {
+            "lang": "markdown",
+            "caption": "A short CLAUDE.md for the AI project",
+            "text": "# docs-copilot\n\n## Commands\n- Run: docker compose up\n- Test: pytest -q (unit) · pytest evals/ (evals, needs API keys)\n- Lint and types: ruff check . && mypy app\n\n## Architecture\n- app/api: FastAPI routes, thin. app/rag: chunking, retrieval, reranking. app/agent: LangGraph graph.\n- All LLM calls go through app/llm.py (retries, tracing, fallback). Never call SDKs directly.\n\n## Rules\n- Pydantic models for every request, response and LLM output.\n- New behaviour needs a test; prompt changes need an eval case.\n- Never log raw user documents."
+          }
+        ]
+      },
+      {
+        "heading": "Traps",
+        "bullets": [
+          "Accepting large diffs without reading them.",
+          "Vague prompts (make it better). Say the goal, the files, the constraints and what done means.",
+          "No tests, so the tool has no way to check its own work.",
+          "Letting it run commands you haven't read, especially deletes, migrations and deploys.",
+          "Submitting code you can't explain. Interviewers will ask."
+        ]
+      },
+      {
+        "heading": "Go deeper",
+        "paragraphs": [
+          "Extra resources for this section, beyond the ones in your backlog. Open them when a topic didn't click or an interviewer is likely to push on it."
+        ],
+        "links": [
+          {
+            "title": "Claude Code overview",
+            "url": "https://code.claude.com/docs/en/overview",
+            "by": "Claude Code docs"
+          }
+        ]
+      }
+    ]
+  }
+]

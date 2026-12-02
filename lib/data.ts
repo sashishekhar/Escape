@@ -5,12 +5,12 @@ import { CALIBRATION_DAYS, calibrated, calibrationFactors } from "./calibration"
 import { restDays } from "./day-mode";
 import { buildRevisionSheet } from "./revision";
 import { REAL_NOTE, isMockNote, isRealNote, mockStats, type MockCandidate } from "./mock";
-import { PROGRAM_START, PROGRAM_WEEKS } from "./program";
+import { PROGRAM_START, programEnd } from "./program";
 import { projectTrack, type Projection } from "./projection";
 import { patternKey, patternStrength } from "./strength";
 import { PROBLEM_KIND, type Result, type Track } from "./types";
 
-export const TRACKS: Track[] = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"];
+export const TRACKS: Track[] = ["DSA", "HLD", "LLD", "WEBDEV", "AI", "CAREER"];
 
 // ---------- Pipeline ----------
 
@@ -300,7 +300,7 @@ export async function getProgress(today: ISODate) {
     getCalibration(today),
   ]);
   const est = (i: { track: string; kind: string; estMinutes: number }) => calibrated(i.estMinutes, i.track, i.kind, calibration);
-  const endDate = addDays(setting ? fromDbDate(setting.startDate) : PROGRAM_START, PROGRAM_WEEKS * 7 - 1);
+  const endDate = programEnd(setting ? fromDbDate(setting.startDate) : PROGRAM_START);
   const rest = restDays(setting?.lowEnergyDates ?? []);
   const trackOf = new Map(items.map((i) => [i.id, i.track]));
   // Follow-ups of a skipped parent can never unlock (skips made before skipping cascaded): not remaining work

@@ -3,7 +3,7 @@ import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaClient } from "../generated/prisma/client";
 import { fromDbDate, toDbDate } from "../lib/dates";
 import { PROGRAM_START } from "../lib/program";
-import { buildSeedItems, newItemOrders, seedUpdate, staleSeedKeys } from "./seed-items";
+import { buildSeedItems, newItemOrders, seedUpdate, staleSeedKeys, untouchedStaleKeys } from "./seed-items";
 
 const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL! }) });
 
@@ -53,9 +53,16 @@ async function main() {
   });
 
   if (!sync) {
-    // A plain seed only adds and refreshes: say what it left behind, so the backlog isn't half-applied silently
+    // Dropped syllabus items you never touched (open, nothing logged) are removed; the rest are kept
+    const rows = await prisma.item.findMany({ select: { key: true, status: true, _count: { select: { attempts: true } } } });
+    const untouched = untouchedStaleKeys(seeds, rows.map((r) => ({ key: r.key, status: r.status, attempts: r._count.attempts })));
+    if (untouched.length) {
+      const { count } = await prisma.item.deleteMany({ where: { key: { in: untouched } } });
+      console.log(`Removed ${count} dropped syllabus items you hadn't started:`, untouched);
+    }
+    // Say what it left behind, so the backlog isn't half-applied silently
     const stale = staleSeedKeys(seeds, (await prisma.item.findMany({ select: { key: true } })).map((i) => i.key));
-    if (stale.length) console.warn(`Warning: ${stale.length} items are no longer in the syllabus and were kept:`, stale, "Run SEED_SYNC=1 (before logging anything) to remove them.");
+    if (stale.length) console.warn(`Warning: ${stale.length} items are no longer in the syllabus but were started, so they were kept:`, stale, "Skip them in the Backlog if you don't want them.");
     const setting = await prisma.setting.findUnique({ where: { id: 1 } });
     if (setting && fromDbDate(setting.startDate) !== PROGRAM_START) {
       console.warn(`Warning: start date is ${fromDbDate(setting.startDate)}, the syllabus expects ${PROGRAM_START}. SEED_SYNC=1 updates it.`);

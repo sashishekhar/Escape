@@ -9,7 +9,7 @@ import { APPLICATION_KIND } from "@/lib/pipeline";
 import { prisma } from "@/lib/prisma";
 import { hasSession } from "@/lib/session";
 
-const TRACKS = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"] as const;
+const TRACKS = ["DSA", "HLD", "LLD", "WEBDEV", "AI", "CAREER"] as const;
 
 async function run(fn: () => Promise<void>, fallback: string): Promise<ActionResult> {
   if (!(await hasSession())) return { success: false, error: "Session expired. Log in again.", code: "AUTH" };
@@ -143,7 +143,7 @@ export async function addItem(input: AddItemInput): Promise<ActionResult> {
   }, "Could not add item");
 }
 
-/** Starts another 8-week cycle tomorrow (Stats, once the program is over). Backlogs and history carry on. */
+/** Starts another program cycle tomorrow (Stats, once the program is over). Backlogs and history carry on. */
 export async function startNewCycle(): Promise<ActionResult> {
   return run(async () => {
     await prisma.setting.update({ where: { id: 1 }, data: { startDate: toDbDate(addDays(todayIST(), 1)) } });

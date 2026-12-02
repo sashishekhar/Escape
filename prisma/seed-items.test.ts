@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { fromDbDate, type ISODate } from "../lib/dates";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
-import { CHEATSHEETS, GUIDES, REFRESHERS, WALKTHROUGHS, walkthroughProject } from "../lib/guides";
+import { AI_GUIDES, CHEATSHEETS, GUIDES, REFRESHERS, WALKTHROUGHS, walkthroughProject } from "../lib/guides";
 import { JS_WRITEUPS, PREMIUM_WRITEUPS, STUDY_WRITEUPS, WRITEUPS } from "../lib/problems";
 import { PROGRAM_START } from "../lib/program";
 import { buildToday, type QueueItem } from "../lib/queue";
 import { planRoadmap } from "../lib/roadmap";
 import type { Track } from "../lib/types";
-import { buildSeedItems, isSeedKey, videoMinutes, newItemOrders, seedUpdate, staleSeedKeys } from "./seed-items";
+import { buildSeedItems, isSeedKey, videoMinutes, newItemOrders, seedUpdate, staleSeedKeys, untouchedStaleKeys, type AiSection } from "./seed-items";
 
 const seeds = buildSeedItems();
 const slugify = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -49,6 +49,20 @@ describe("seed data", () => {
   });
 });
 
+describe("plain re-seed pruning", () => {
+  it("removes dropped syllabus items only if you never touched them", () => {
+    const existing = [
+      { key: seeds[0].key, status: "TODO", attempts: 0 },          // still in the syllabus
+      { key: "webdev:guide-ai-engineering", status: "TODO", attempts: 0 }, // dropped, untouched
+      { key: "dsa:old-done", status: "DONE", attempts: 1 },           // dropped, but you did it
+      { key: "dsa:old-skipped", status: "SKIPPED", attempts: 0 },     // dropped, but you decided
+      { key: "dsa:old-logged", status: "TODO", attempts: 1 },         // dropped, logged then undone
+      { key: "custom:abc", status: "TODO", attempts: 0 },             // yours, never touched by the seed
+    ];
+    expect(untouchedStaleKeys(seeds, existing)).toEqual(["webdev:guide-ai-engineering"]);
+  });
+});
+
 describe("SEED_SYNC", () => {
   it("finds dropped syllabus items, never custom items or applications", () => {
     const stale = staleSeedKeys(seeds, [seeds[0].key, "dsa:hand-of-straights", "hld:old-topic:recall", "custom:abc", "app:xyz"]);
@@ -78,7 +92,7 @@ describe("video time", () => {
     expect(videoMinutes(60)).toBe(2);
   });
 
-  it("pins every video row to a specific video with its real length, and fits a commute", () => {
+  it("pins every video row to a specific video with its real length, at most half a weekday", () => {
     for (const f of ["hld", "lld", "webdev"]) {
       const rows = JSON.parse(readFileSync(`seed/${f}.json`, "utf8")) as { title: string; query?: string; video?: string; playlist?: string; seconds?: number }[];
       for (const r of rows.filter((r) => r.query || r.video || r.playlist)) {
@@ -181,6 +195,63 @@ describe("WebDev guides", () => {
   });
 });
 
+describe("AI engineering syllabus (seed/ai.json)", () => {
+  const sections = JSON.parse(readFileSync("seed/ai.json", "utf8")) as AiSection[];
+  const ai = seeds.filter((x) => x.track === "AI").sort((a, b) => a.order - b.order);
+
+  it("keeps your section order: each section's resources, then its guide, then its build", () => {
+    expect(sections.map((x) => x.section)).toEqual([
+      "LLM fundamentals", "Python backend", "Tool calling, structured output, streaming", "RAG", "Agents",
+      "Evals", "Production", "DevOps", "AI coding tools",
+    ]);
+    // Items come in section order, and within a section: commute reading, the guide, then desk builds
+    expect([...new Set(ai.map((x) => x.pattern))]).toEqual(sections.map((x) => x.section));
+    for (const sec of sections) {
+      const own = ai.filter((x) => x.pattern === sec.section);
+      const kinds = own.map((x) => (x.kind === "BUILD" ? "B" : x.kind === "CHEATSHEET" ? "G" : "R")).join("");
+      expect(kinds, sec.section).toMatch(/^R+GB+$/);
+    }
+  });
+
+  it("chains each build: part 1 the day after the guide, every later part after the one before", () => {
+    for (const sec of sections) {
+      const own = ai.filter((x) => x.pattern === sec.section);
+      const guide = own.find((x) => x.kind === "CHEATSHEET")!;
+      const builds = own.filter((x) => x.kind === "BUILD");
+      builds.forEach((b, i) => expect(b.afterKey, b.key).toBe(i ? builds[i - 1].key : guide.key));
+      for (const b of builds) expect(b.estMinutes, b.key).toBeLessThanOrEqual(60); // fits the weekday AI slot
+    }
+  });
+
+  it("pins videos by ID with their real length, and links every article and paper", () => {
+    for (const r of sections.flatMap((x) => x.topics.flatMap((t) => t.resources))) {
+      expect(r.by, r.title).toBeTruthy();
+      if (r.type === "video") {
+        expect(r.video, r.title).toMatch(/^[\w-]{11}$/);
+        expect(r.seconds, r.title).toBeGreaterThan(120);
+      } else {
+        expect(r.url, r.title).toMatch(/^https:\/\//);
+        expect(r.minutes, r.title).toBeGreaterThan(0);
+      }
+      if (r.type === "paper") expect(r.url, r.title).toMatch(/^https:\/\/arxiv\.org\/abs\/\d{4}\.\d{4,5}$/);
+    }
+  });
+
+  it("gives every section an in-app guide with interview questions and links to go deeper", () => {
+    expect(AI_GUIDES.map((g) => g.slug)).toEqual(sections.map((x) => x.guide));
+    for (const g of AI_GUIDES) {
+      expect(g.kind, g.slug).toBe("CHEATSHEET");
+      expect(g.sections.flatMap((x) => x.qa ?? []).length, g.slug).toBeGreaterThanOrEqual(5);
+      for (const l of g.sections.flatMap((x) => x.links ?? [])) expect(l.url, g.slug).toMatch(/^https:\/\//);
+    }
+  });
+
+  it("replaced the old WebDev AI video and cheat sheet", () => {
+    expect(seeds.some((x) => x.key === "webdev:guide-ai-engineering")).toBe(false);
+    expect(seeds.some((x) => x.key.startsWith("webdev:ai-engineering"))).toBe(false);
+  });
+});
+
 describe("re-seeding", () => {
   const dsa = seeds.find((s) => s.track === "DSA")!;
 
@@ -211,8 +282,11 @@ describe("re-seeding", () => {
   });
 });
 
-/** Simulates a user who finishes everything Today shows, every day of the program. */
-function simulate() {
+/**
+ * Simulates a user who finishes everything Today shows, every day from `from` to the program's last
+ * day, starting with every syllabus item still open (lib/roadmap.ts plays the planner forward).
+ */
+function simulate(from: ISODate = PROGRAM_START) {
   const seeded: QueueItem[] = seeds.map((s) => ({
     id: s.key,
     priority: (s.priority ?? "CORE") as "CORE" | "STRETCH",
@@ -227,18 +301,18 @@ function simulate() {
     afterId: s.afterKey ?? null,
   }));
   // Every third attempt needs a hint, to exercise re-solves
-  const { days, items, plannedOn } = planRoadmap({ items: seeded, startDate: PROGRAM_START, resultFor: (n) => (n % 3 === 0 ? "HINTED" : "CLEAN") });
+  const { days, items, plannedOn } = planRoadmap({ items: seeded, startDate: PROGRAM_START, from, resultFor: (n) => (n % 3 === 0 ? "HINTED" : "CLEAN") });
   const finished = new Map<Track, ISODate>();
-  for (const t of ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"] as Track[]) {
+  for (const t of ["DSA", "HLD", "LLD", "WEBDEV", "AI", "CAREER"] as Track[]) {
     const core = items.filter((i) => i.track === t && i.priority !== "STRETCH");
     if (core.every((i) => plannedOn.has(i.id))) finished.set(t, core.map((i) => plannedOn.get(i.id)!).sort().at(-1)!);
   }
   return { items, days, finished };
 }
 
-export function summarize() {
-  const sim = simulate();
-  const tracks = ["DSA", "HLD", "LLD", "WEBDEV", "CAREER"] as Track[];
+export function summarize(from?: ISODate) {
+  const sim = simulate(from);
+  const tracks = ["DSA", "HLD", "LLD", "WEBDEV", "AI", "CAREER"] as Track[];
   return {
     finished: Object.fromEntries(sim.finished),
     done: Object.fromEntries(tracks.map((t) => {
@@ -246,23 +320,21 @@ export function summarize() {
       const core = all.filter((i) => i.priority !== "STRETCH");
       return [t, `core ${core.filter((i) => i.status === "DONE").length}/${core.length}, all ${all.filter((i) => i.status === "DONE").length}/${all.length}`];
     })),
-    avgDesk: Math.round(sim.days.reduce((n, d) => n + d.desk, 0) / sim.days.length),
-    avgCommute: Math.round(sim.days.reduce((n, d) => n + d.commute, 0) / sim.days.length),
-    weekly: Array.from({ length: 8 }, (_, w) => sim.days.slice(w * 7, w * 7 + 7).map((d) => `${d.commute}/${d.desk}`).join(" ")),
+    avgMinutes: Math.round(sim.days.reduce((n, d) => n + d.minutes, 0) / sim.days.length),
+    weekly: Array.from({ length: Math.ceil(sim.days.length / 7) }, (_, w) => sim.days.slice(w * 7, w * 7 + 7).map((d) => d.minutes).join(" ")),
   };
 }
 
-describe("8-week simulation on the real syllabus", () => {
+describe("whole-program simulation on the real syllabus (from day 1)", () => {
   const sim = simulate();
 
   it("never plans more than the available time", () => {
     for (const d of sim.days) {
-      expect(d.commutePlanned, d.date).toBeLessThanOrEqual(180);
-      expect(d.deskPlanned, d.date).toBeLessThanOrEqual(new Date(`${d.date}T00:00:00Z`).getUTCDay() === 0 ? 600 : 180);
+      expect(d.planned, d.date).toBeLessThanOrEqual(new Date(`${d.date}T00:00:00Z`).getUTCDay() === 0 ? 720 : 360);
     }
   });
 
-  it("starts day 1 with diagnostics and a commute video list", () => {
+  it("starts day 1 with diagnostics and videos in one list", () => {
     const t = buildToday({
       date: PROGRAM_START,
       startDate: PROGRAM_START,
@@ -272,19 +344,44 @@ describe("8-week simulation on the real syllabus", () => {
       })),
       reviews: [],
     });
-    expect(t.desk.find((s) => s.key === "dsa")!.entries.length).toBeGreaterThanOrEqual(3);
-    expect(t.commute.find((s) => s.key === "watch")!.entries.length).toBeGreaterThanOrEqual(3);
+    expect(t.sections.find((x) => x.key === "dsa")!.entries.length).toBeGreaterThanOrEqual(3);
+    const learning = t.sections.flatMap((x) => x.entries).filter((e) => seeds.find((x) => x.key === e.id)?.mode === "COMMUTE");
+    expect(learning.length).toBeGreaterThanOrEqual(3);
   });
 
-  it("uses most of the weekday desk time while backlogs last", () => {
-    const firstMonth = sim.days.slice(0, 28).filter((d) => d.commute > 0 || d.desk < 200);
-    const avg = firstMonth.reduce((n, d) => n + d.desk, 0) / firstMonth.length;
-    expect(avg).toBeGreaterThanOrEqual(160);
+  it("uses most of each weekday's 6 hours while backlogs last", () => {
+    const weekdays = sim.days.slice(0, 28).filter((d) => new Date(`${d.date}T00:00:00Z`).getUTCDay() !== 0);
+    const avg = weekdays.reduce((n, d) => n + d.minutes, 0) / weekdays.length;
+    expect(avg).toBeGreaterThanOrEqual(330);
   });
 
-  it("finishes every CORE item in DSA, HLD, LLD and WebDev within the 8 weeks", () => {
-    for (const t of ["DSA", "HLD", "LLD", "WEBDEV"] as Track[]) {
+  it("finishes every CORE item in DSA, HLD, LLD, WebDev and AI by the last day", () => {
+    for (const t of ["DSA", "HLD", "LLD", "WEBDEV", "AI"] as Track[]) {
       expect(sim.finished.get(t), t).toBeDefined();
     }
+  });
+});
+
+/**
+ * Worst case for the extension: restarting on 3 Dec as if nothing had been done (about 30 items were
+ * done by then, so reality is a little ahead of this), on 6-hour weekdays and 12-hour Sundays.
+ */
+describe("restarting on 3 Dec with everything still open (the extension to 31 Jan)", () => {
+  const sim = simulate("2026-12-03");
+  const coreDone = (t: Track) => {
+    const core = sim.items.filter((i) => i.track === t && i.priority !== "STRETCH");
+    return core.filter((i) => i.status === "DONE").length / core.length;
+  };
+
+  it("plans within the day's time", () => {
+    for (const d of sim.days) {
+      expect(d.planned, d.date).toBeLessThanOrEqual(new Date(`${d.date}T00:00:00Z`).getUTCDay() === 0 ? 720 : 360);
+    }
+  });
+
+  it("finishes DSA, HLD and AI core by 31 Jan, and at least 90% of LLD and WebDev core", () => {
+    for (const t of ["DSA", "HLD", "AI"] as Track[]) expect(sim.finished.get(t), t).toBeDefined();
+    expect(coreDone("LLD")).toBeGreaterThanOrEqual(0.9);
+    expect(coreDone("WEBDEV")).toBeGreaterThanOrEqual(0.9);
   });
 });

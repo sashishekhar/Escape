@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Escape",
     short_name: "Escape",
-    description: "8-week interview prep: today's list, decided for you.",
+    description: "Interview prep: today's list, decided for you.",
     start_url: "/",
     display: "standalone",
     background_color: "#0b0b16",

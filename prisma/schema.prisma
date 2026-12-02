@@ -13,6 +13,8 @@ enum Track {
   LLD
   WEBDEV
   CAREER
+  /// AI engineering (added 2 Dec 2026, with the extension to 31 Jan)
+  AI
 }
 
 enum Mode {

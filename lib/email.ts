@@ -1,7 +1,7 @@
 import type { TrackProgress } from "./data";
 import { addDays } from "./dates";
 import { DAY_MODE_LABEL } from "./day-mode";
-import { PHASE_LABEL, PROGRAM_WEEKS } from "./program";
+import { PHASE_LABEL, PROGRAM_DAYS } from "./program";
 import type { TodayView, ViewSection } from "./today";
 import { formatMinutes } from "./track-style";
 import { TRACK_LABEL } from "./types";
@@ -57,11 +57,12 @@ export function renderMorningEmail(args: {
   const modeNote = view.dayMode === "NORMAL" ? "" : ` · ${DAY_MODE_LABEL[view.dayMode]} day`;
   const header =
     (view.phase === "KEEP_WARM"
-      ? `${PHASE_LABEL[view.phase]}: the 8 weeks are done, staying sharp for interviews`
+      ? `${PHASE_LABEL[view.phase]}: the program is done, staying sharp for interviews`
       : view.day >= 1
-      ? `Week ${view.week} · Day ${view.day}/${PROGRAM_WEEKS * 7} · ${PHASE_LABEL[view.phase]}`
+      ? `Week ${view.week} · Day ${view.day}/${PROGRAM_DAYS} · ${PHASE_LABEL[view.phase]}`
       : `Starts in ${1 - view.day} day${view.day === 0 ? "" : "s"}`) + modeNote;
-  const total = minutes(view.commute) + minutes(view.desk);
+  const sections = view.sections;
+  const total = minutes(sections);
   const subject =
     view.dayMode === "OFF"
       ? `${dayLabel}: day off`
@@ -114,8 +115,7 @@ export function renderMorningEmail(args: {
 <p style="color:#71717a;margin:0">${esc(header)}</p>
 <p style="margin:4px 0 0">${esc(yesterdayLine)}</p>
 ${pipelineHtml}
-${htmlSection("Commute", view.commute)}
-${htmlSection("Desk", view.desk)}
+${htmlSection("Today", sections)}
 ${lines.length ? `<h2 style="font-size:15px;margin:20px 0 4px">Projection</h2><ul style="margin:0;padding-left:18px">${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
 <p style="margin:24px 0 0"><a href="${esc(appUrl)}" style="background:#6366f1;color:#fff;padding:8px 14px;border-radius:8px;text-decoration:none">Open Today</a></p>
 </div>`;
@@ -127,7 +127,7 @@ ${lines.length ? `<h2 style="font-size:15px;margin:20px 0 4px">Projection</h2><u
           .map((s) => `  ${s.title}\n` + [s.block?.title, ...s.cards.map(cardLabel)].filter(Boolean).map((t) => `   - ${t}`).join("\n"))
           .join("\n")
       : "";
-  const text = [header, yesterdayLine, pipelineText, textSection("Commute", view.commute), textSection("Desk", view.desk), lines.length ? `\nPROJECTION\n${lines.map((l) => `  - ${l}`).join("\n")}` : "", `\n${appUrl}`]
+  const text = [header, yesterdayLine, pipelineText, textSection("Today", sections), lines.length ? `\nPROJECTION\n${lines.map((l) => `  - ${l}`).join("\n")}` : "", `\n${appUrl}`]
     .filter(Boolean)
     .join("\n");
 

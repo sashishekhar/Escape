@@ -29,7 +29,7 @@ const RESULT_LABELS: Record<string, [string, string, string]> = {
 function resultLabels(card: Card) {
   if (card.review) return card.review.mode === "DESK" ? RESULT_LABELS.solve : RESULT_LABELS.learn;
   if (["PROBLEM", "IMPLEMENT", "RECALL", "EXERCISE"].includes(card.item.kind)) return RESULT_LABELS.solve;
-  if (["WATCH", "CONCEPT", "MOCK_WATCH", "STUDY", "CHEATSHEET", "READ", "REVISE"].includes(card.item.kind)) return RESULT_LABELS.learn;
+  if (["WATCH", "CONCEPT", "MOCK_WATCH", "STUDY", "CHEATSHEET", "READ", "REVISE", "PAPER"].includes(card.item.kind)) return RESULT_LABELS.learn;
   return RESULT_LABELS.task;
 }
 
@@ -38,6 +38,7 @@ const NOTE_PROMPT: Record<string, string> = {
   HLD: "Requirements → core components → bottleneck → tradeoffs",
   LLD: "Entities → pattern(s) used → GitHub link",
   WEBDEV: "5-line summary, or a STAR story for walkthroughs",
+  AI: "Key idea → when you'd use it → one tradeoff or failure mode (builds: repo link)",
   CAREER: "What you did, what's next",
 };
 

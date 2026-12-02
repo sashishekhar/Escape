@@ -1,0 +1,1156 @@
+[
+  {
+    "section": "LLM fundamentals",
+    "guide": "ai-llm-fundamentals",
+    "topics": [
+      {
+        "topic": "Tokens, context windows, temperature",
+        "resources": [
+          {
+            "type": "video",
+            "title": "Large Language Models explained briefly",
+            "video": "LPZh9BOjkQs",
+            "seconds": 478,
+            "by": "3Blue1Brown",
+            "note": "Warm-up: what a model actually computes, in 8 minutes."
+          },
+          {
+            "type": "video",
+            "title": "Transformers, the tech behind LLMs",
+            "video": "wjZofJX0v4M",
+            "seconds": 1634,
+            "by": "3Blue1Brown",
+            "note": "Tokens, embeddings, and how softmax with a temperature turns scores into probabilities."
+          },
+          {
+            "type": "video",
+            "title": "[1hr Talk] Intro to Large Language Models",
+            "video": "zjkBMFhNj_g",
+            "seconds": 3588,
+            "by": "Andrej Karpathy",
+            "note": "The whole picture: pretraining, fine-tuning, tools, and the security section at the end."
+          },
+          {
+            "type": "paper",
+            "title": "Attention Is All You Need",
+            "url": "https://arxiv.org/abs/1706.03762",
+            "minutes": 40,
+            "by": "Vaswani et al., 2017",
+            "note": "Read the abstract, section 3 and figure 1, and skim the rest. Be able to say what self-attention and positional encoding do."
+          }
+        ]
+      },
+      {
+        "topic": "Why models hallucinate, and grounding",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Extrinsic Hallucinations in LLMs",
+            "url": "https://lilianweng.github.io/posts/2024-07-07-hallucination/",
+            "minutes": 35,
+            "by": "Lilian Weng",
+            "note": "Causes, how to detect them, and grounding methods. Skim the benchmark tables."
+          },
+          {
+            "type": "paper",
+            "title": "Why Language Models Hallucinate",
+            "url": "https://arxiv.org/abs/2509.04664",
+            "minutes": 30,
+            "by": "Kalai et al. (OpenAI), 2025",
+            "note": "Abstract, introduction and the argument that evaluations reward guessing over saying I don't know."
+          }
+        ]
+      },
+      {
+        "topic": "Token pricing, latency, picking the right model size",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Choosing the right model",
+            "url": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model",
+            "minutes": 15,
+            "by": "Anthropic docs",
+            "note": "How to trade capability, speed and cost, and test before switching."
+          },
+          {
+            "type": "read",
+            "title": "Numbers every LLM developer should know",
+            "url": "https://github.com/ray-project/llm-numbers",
+            "minutes": 15,
+            "by": "Anyscale",
+            "note": "The prices are dated; the ratios and the way of reasoning still hold."
+          }
+        ]
+      },
+      {
+        "topic": "OpenAI, Anthropic and Gemini APIs",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Get started with Claude",
+            "url": "https://platform.claude.com/docs/en/get-started",
+            "minutes": 15,
+            "by": "Anthropic docs",
+            "note": "Make a first call. Note max_tokens, the system parameter and content blocks."
+          },
+          {
+            "type": "read",
+            "title": "Developer quickstart (Responses API)",
+            "url": "https://developers.openai.com/api/docs/quickstart",
+            "minutes": 15,
+            "by": "OpenAI docs"
+          },
+          {
+            "type": "read",
+            "title": "Gemini API: getting started",
+            "url": "https://aistudio.google.com/docs/get-started",
+            "minutes": 15,
+            "by": "Google docs",
+            "note": "The google-genai SDK."
+          }
+        ]
+      },
+      {
+        "topic": "Prompting: system prompts, few-shot examples, delimiters",
+        "resources": [
+          {
+            "type": "video",
+            "title": "AI prompt engineering: A deep dive",
+            "video": "T9aRN5JkmL8",
+            "seconds": 4602,
+            "by": "Anthropic",
+            "note": "Anthropic's prompt engineers on what actually works and why."
+          },
+          {
+            "type": "read",
+            "title": "Prompt engineering overview",
+            "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview",
+            "minutes": 20,
+            "by": "Anthropic docs",
+            "note": "Follow its pages on examples (multishot), XML tags and system prompts."
+          },
+          {
+            "type": "paper",
+            "title": "Language Models are Few-Shot Learners (GPT-3)",
+            "url": "https://arxiv.org/abs/2005.14165",
+            "minutes": 30,
+            "by": "Brown et al. (OpenAI), 2020",
+            "note": "Abstract, introduction and figures 1.2 and 2.1: where few-shot prompting comes from. Skip the long results sections."
+          }
+        ]
+      }
+    ],
+    "builds": [
+      {
+        "title": "Same prompt, three providers",
+        "minutes": 45,
+        "url": "https://platform.claude.com/docs/en/get-started",
+        "steps": "Start a new repo, ai-portfolio: one project grows through every section. Write a small script (Python or TypeScript) that sends the same prompt to the OpenAI, Anthropic and Gemini APIs and logs each answer with input and output tokens, latency and cost. Run it at temperature 0 and 1, three times each.",
+        "done": "a table of tokens, latency, cost and how much the answers varied is committed, with a note on which model you'd pick and why."
+      },
+      {
+        "title": "Prompt iteration on a labelled set",
+        "minutes": 45,
+        "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview",
+        "steps": "Download your Escape backup (Stats), take 20 Journal notes and label each with its pattern. Classify them with a plain prompt, then add a system prompt, delimiters and 3 varied few-shot examples, measuring accuracy after each change.",
+        "done": "the README shows accuracy for each prompt version and the failures you couldn't fix."
+      }
+    ]
+  },
+  {
+    "section": "Python backend",
+    "guide": "ai-python-backend",
+    "topics": [
+      {
+        "topic": "Python basics for a TypeScript developer",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Learn Python in Y Minutes",
+            "url": "https://learnxinyminutes.com/python/",
+            "minutes": 45,
+            "by": "learnxinyminutes.com",
+            "note": "Type anything unfamiliar into a Python REPL as you go."
+          }
+        ]
+      },
+      {
+        "topic": "Type hints and Pydantic",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Type hints cheat sheet",
+            "url": "https://mypy.readthedocs.io/en/stable/cheat_sheet_py3.html",
+            "minutes": 15,
+            "by": "mypy docs"
+          },
+          {
+            "type": "video",
+            "title": "Do We Still Need Dataclasses? // PYDANTIC Tutorial",
+            "video": "Vj-iU-8_xLs",
+            "seconds": 992,
+            "by": "ArjanCodes"
+          },
+          {
+            "type": "read",
+            "title": "Pydantic: Models",
+            "url": "https://pydantic.dev/docs/validation/latest/concepts/models/",
+            "minutes": 25,
+            "by": "Pydantic docs",
+            "note": "model_validate, model_dump, Field constraints and validators: Zod, in Python."
+          }
+        ]
+      },
+      {
+        "topic": "asyncio: async/await, timeouts, rate limits",
+        "resources": [
+          {
+            "type": "video",
+            "title": "Intro to async Python | Writing a Web Crawler",
+            "video": "ftmdDlwMwwQ",
+            "seconds": 863,
+            "by": "mCoding"
+          },
+          {
+            "type": "video",
+            "title": "Next-Level Concurrent Programming In Python With Asyncio",
+            "video": "GpqAQxH1Afc",
+            "seconds": 1158,
+            "by": "ArjanCodes"
+          },
+          {
+            "type": "read",
+            "title": "Coroutines and tasks",
+            "url": "https://docs.python.org/3/library/asyncio-task.html",
+            "minutes": 25,
+            "by": "Python docs",
+            "note": "gather, TaskGroup, timeout, Semaphore (in Synchronization Primitives) and to_thread."
+          }
+        ]
+      },
+      {
+        "topic": "FastAPI: routes, dependencies, background tasks",
+        "resources": [
+          {
+            "type": "video",
+            "title": "How to Use FastAPI: A Detailed Python Tutorial",
+            "video": "SORiTsvnU28",
+            "seconds": 1238,
+            "by": "ArjanCodes"
+          },
+          {
+            "type": "read",
+            "title": "FastAPI: Dependencies",
+            "url": "https://fastapi.tiangolo.com/tutorial/dependencies/",
+            "minutes": 20,
+            "by": "FastAPI docs"
+          },
+          {
+            "type": "read",
+            "title": "FastAPI: Background Tasks",
+            "url": "https://fastapi.tiangolo.com/tutorial/background-tasks/",
+            "minutes": 10,
+            "by": "FastAPI docs",
+            "note": "And its caveat: use a real queue for heavy or must-not-lose work."
+          }
+        ]
+      },
+      {
+        "topic": "SQLAlchemy or psycopg with Postgres, plus Alembic migrations",
+        "resources": [
+          {
+            "type": "read",
+            "title": "SQLAlchemy Unified Tutorial",
+            "url": "https://docs.sqlalchemy.org/en/20/tutorial/index.html",
+            "minutes": 45,
+            "by": "SQLAlchemy docs",
+            "note": "The ORM path: declaring mapped classes, the Session, select()."
+          },
+          {
+            "type": "read",
+            "title": "Alembic tutorial",
+            "url": "https://alembic.sqlalchemy.org/en/latest/tutorial.html",
+            "minutes": 20,
+            "by": "Alembic docs",
+            "note": "Autogenerate, and what it can't detect."
+          }
+        ]
+      },
+      {
+        "topic": "pytest, and mocking LLM calls",
+        "resources": [
+          {
+            "type": "read",
+            "title": "pytest: Get started",
+            "url": "https://docs.pytest.org/en/stable/getting-started.html",
+            "minutes": 15,
+            "by": "pytest docs"
+          },
+          {
+            "type": "video",
+            "title": "Mastering API Testing with FastAPI: Databases, Dependencies, and More!",
+            "video": "9gC3Ot0LoUQ",
+            "seconds": 1488,
+            "by": "ArjanCodes",
+            "note": "dependency_overrides is how you swap in a fake LLM."
+          }
+        ]
+      }
+    ],
+    "builds": [
+      {
+        "title": "FastAPI service skeleton with Pydantic",
+        "minutes": 60,
+        "url": "https://fastapi.tiangolo.com/tutorial/",
+        "steps": "In ai-portfolio, start the backend: a virtual environment (uv or venv), FastAPI, a /health route and /notes CRUD with Pydantic request and response models, settings from environment variables, ruff and mypy configured.",
+        "done": "uvicorn runs, /docs shows the typed schemas, and invalid input returns a 422."
+      },
+      {
+        "title": "Postgres with SQLAlchemy and Alembic",
+        "minutes": 60,
+        "url": "https://docs.sqlalchemy.org/en/20/tutorial/index.html",
+        "steps": "Add Postgres (local Docker or a Neon branch), SQLAlchemy 2.0 models for documents and notes, a session dependency, and Alembic. Generate the first migration, read it, apply it, and import your Journal notes from the backup JSON.",
+        "done": "alembic upgrade head builds the schema from scratch and your notes are queryable through the API."
+      },
+      {
+        "title": "Async LLM endpoint with timeouts and a concurrency limit",
+        "minutes": 45,
+        "url": "https://docs.python.org/3/library/asyncio-task.html",
+        "steps": "Add POST /summarise: the async LLM client, a 30-second timeout, a semaphore of 5, retries on 429 and 5xx, and a background task that logs token usage.",
+        "done": "20 concurrent requests never have more than 5 in flight, and a forced timeout returns a clean error."
+      },
+      {
+        "title": "pytest with a fake LLM",
+        "minutes": 45,
+        "url": "https://docs.pytest.org/en/stable/getting-started.html",
+        "steps": "Put the LLM behind a small interface injected with Depends, and write tests with dependency_overrides and a fake that returns good, malformed and slow responses.",
+        "done": "pytest passes with the network off and covers the retry and error paths."
+      }
+    ]
+  },
+  {
+    "section": "Tool calling, structured output, streaming",
+    "guide": "ai-tools-structured-streaming",
+    "topics": [
+      {
+        "topic": "JSON or schema output, validating it, retrying when it's invalid",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Structured model outputs",
+            "url": "https://developers.openai.com/api/docs/guides/structured-outputs",
+            "minutes": 20,
+            "by": "OpenAI docs",
+            "note": "Also read the same feature in Anthropic's docs (linked in the guide)."
+          },
+          {
+            "type": "read",
+            "title": "Instructor: structured outputs in Python",
+            "url": "https://python.useinstructor.com/",
+            "minutes": 15,
+            "by": "Instructor",
+            "note": "The validate-and-retry loop, packaged."
+          },
+          {
+            "type": "paper",
+            "title": "Let Me Speak Freely? A Study on the Impact of Format Restrictions on Performance of LLMs",
+            "url": "https://arxiv.org/abs/2408.02442",
+            "minutes": 25,
+            "by": "Tam et al., 2024",
+            "note": "Strict formats can hurt reasoning: why you let the model think, then structure the answer."
+          }
+        ]
+      },
+      {
+        "topic": "Function and tool calling, including parallel calls",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Tool use with Claude",
+            "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview",
+            "minutes": 25,
+            "by": "Anthropic docs",
+            "note": "The loop, tool_result blocks and parallel tool use."
+          },
+          {
+            "type": "read",
+            "title": "Function calling",
+            "url": "https://developers.openai.com/api/docs/guides/function-calling",
+            "minutes": 20,
+            "by": "OpenAI docs"
+          },
+          {
+            "type": "paper",
+            "title": "Toolformer: Language Models Can Teach Themselves to Use Tools",
+            "url": "https://arxiv.org/abs/2302.04761",
+            "minutes": 30,
+            "by": "Schick et al. (Meta), 2023",
+            "note": "Abstract, introduction and figure 1: the idea behind tool calling."
+          }
+        ]
+      },
+      {
+        "topic": "SSE streaming into React (Vercel AI SDK)",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Using server-sent events",
+            "url": "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events",
+            "minutes": 15,
+            "by": "MDN"
+          },
+          {
+            "type": "read",
+            "title": "AI SDK: Chatbot (useChat)",
+            "url": "https://ai-sdk.dev/docs/ai-sdk-ui/chatbot",
+            "minutes": 20,
+            "by": "Vercel AI SDK docs",
+            "note": "Check the version you install: the API changes between majors."
+          }
+        ]
+      }
+    ],
+    "builds": [
+      {
+        "title": "Structured extraction with validation and retry",
+        "minutes": 45,
+        "url": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
+        "steps": "Extract pattern, key insight, complexity and edge case from each Journal note into a Pydantic model using a provider's structured output feature, with a repair loop on validation errors.",
+        "done": "every note yields a valid object or a logged failure, and you know the failure rate."
+      },
+      {
+        "title": "Tool-calling loop with parallel calls",
+        "minutes": 60,
+        "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview",
+        "steps": "Give the model two tools, search_notes and get_note, and run the loop with a step limit: validate arguments, run parallel calls concurrently, return errors as tool results.",
+        "done": "a question that needs both tools works end to end, and a broken tool doesn't crash the loop."
+      },
+      {
+        "title": "Stream answers into a Next.js chat page",
+        "minutes": 60,
+        "url": "https://ai-sdk.dev/docs/ai-sdk-ui/chatbot",
+        "steps": "Add an SSE /chat endpoint to the FastAPI service and a small Next.js page that streams it (a fetch reader or the AI SDK's useChat), with a Stop button that aborts.",
+        "done": "text appears as it's generated, and Stop ends the stream on both client and server."
+      }
+    ]
+  },
+  {
+    "section": "RAG",
+    "guide": "ai-rag",
+    "topics": [
+      {
+        "topic": "Embeddings and cosine similarity",
+        "resources": [
+          {
+            "type": "video",
+            "title": "RAG From Scratch: Part 1 (Overview)",
+            "video": "wd7TZ4w1mSw",
+            "seconds": 313,
+            "by": "LangChain",
+            "note": "The whole pipeline in 5 minutes before the details."
+          },
+          {
+            "type": "video",
+            "title": "Word Embedding and Word2Vec, Clearly Explained!!!",
+            "video": "viZrOnJclY0",
+            "seconds": 971,
+            "by": "StatQuest with Josh Starmer"
+          },
+          {
+            "type": "video",
+            "title": "Cosine Similarity, Clearly Explained!!!",
+            "video": "e9U0QAFbfLI",
+            "seconds": 613,
+            "by": "StatQuest with Josh Starmer"
+          },
+          {
+            "type": "read",
+            "title": "Embeddings: What they are and why they matter",
+            "url": "https://simonwillison.net/2023/Oct/23/embeddings/",
+            "minutes": 30,
+            "by": "Simon Willison"
+          }
+        ]
+      },
+      {
+        "topic": "Chunking strategies and metadata",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Chunking Strategies for LLM Applications",
+            "url": "https://www.pinecone.io/learn/chunking-strategies/",
+            "minutes": 20,
+            "by": "Pinecone"
+          }
+        ]
+      },
+      {
+        "topic": "pgvector (and knowing Qdrant and Pinecone exist)",
+        "resources": [
+          {
+            "type": "read",
+            "title": "pgvector README",
+            "url": "https://github.com/pgvector/pgvector",
+            "minutes": 25,
+            "by": "pgvector",
+            "note": "Distance operators, HNSW versus IVFFlat, and filtering with approximate indexes."
+          }
+        ]
+      },
+      {
+        "topic": "Hybrid search, reranking, query rewriting",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Contextual retrieval",
+            "url": "https://www.anthropic.com/research/contextual-retrieval",
+            "minutes": 20,
+            "by": "Anthropic",
+            "note": "Embeddings plus BM25 plus reranking, with measured gains for each step."
+          },
+          {
+            "type": "read",
+            "title": "Rerankers and Two-Stage Retrieval",
+            "url": "https://www.pinecone.io/learn/series/rag/rerankers/",
+            "minutes": 20,
+            "by": "Pinecone"
+          },
+          {
+            "type": "paper",
+            "title": "Precise Zero-Shot Dense Retrieval without Relevance Labels (HyDE)",
+            "url": "https://arxiv.org/abs/2212.10496",
+            "minutes": 25,
+            "by": "Gao et al., 2022",
+            "note": "Query rewriting by embedding a hypothetical answer. Abstract, method and figure 1."
+          }
+        ]
+      },
+      {
+        "topic": "Citations and grounding",
+        "resources": [
+          {
+            "type": "paper",
+            "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+            "url": "https://arxiv.org/abs/2005.11401",
+            "minutes": 30,
+            "by": "Lewis et al. (Meta), 2020",
+            "note": "The paper that named RAG. Abstract, introduction, figure 1 and the model section."
+          },
+          {
+            "type": "paper",
+            "title": "Lost in the Middle: How Language Models Use Long Contexts",
+            "url": "https://arxiv.org/abs/2307.03172",
+            "minutes": 25,
+            "by": "Liu et al., 2023",
+            "note": "Why fewer, better-ranked chunks beat stuffing the context."
+          },
+          {
+            "type": "read",
+            "title": "Citations",
+            "url": "https://platform.claude.com/docs/en/build-with-claude/citations",
+            "minutes": 10,
+            "by": "Anthropic docs"
+          }
+        ]
+      },
+      {
+        "topic": "Recall@k and MRR",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Evaluation Measures in Information Retrieval",
+            "url": "https://www.pinecone.io/learn/offline-evaluation/",
+            "minutes": 20,
+            "by": "Pinecone",
+            "note": "Recall@k, MRR, MAP and NDCG, with worked examples."
+          }
+        ]
+      }
+    ],
+    "builds": [
+      {
+        "title": "Ingest: chunk, embed, store in pgvector",
+        "minutes": 60,
+        "url": "https://github.com/pgvector/pgvector",
+        "steps": "Enable pgvector, add a chunks table with metadata (source, title, track, date), chunk your notes and a few long documents by structure, embed them, and build an HNSW index.",
+        "done": "nearest-neighbour search returns sensible chunks for 5 test questions."
+      },
+      {
+        "title": "Hybrid retrieval with reranking",
+        "minutes": 60,
+        "url": "https://www.pinecone.io/learn/series/rag/rerankers/",
+        "steps": "Add Postgres full-text search, merge it with vector search using Reciprocal Rank Fusion, then rerank the top 30 with a reranker model or an LLM.",
+        "done": "a query with an exact term (a problem name) and a paraphrased query both find the right chunk."
+      },
+      {
+        "title": "Grounded answers with checked citations",
+        "minutes": 45,
+        "url": "https://platform.claude.com/docs/en/build-with-claude/citations",
+        "steps": "POST /ask: retrieve, answer only from the chunks, cite chunk ids, verify the citations in code, and refuse when nothing relevant is found.",
+        "done": "answers cite real chunks, and an off-topic question gets a clean I couldn't find that."
+      },
+      {
+        "title": "Measure retrieval: Recall@5 and MRR",
+        "minutes": 45,
+        "url": "https://www.pinecone.io/learn/offline-evaluation/",
+        "steps": "Label 30 questions with the chunk ids that answer them and compute Recall@5 and MRR for vector-only, hybrid, and hybrid plus reranking.",
+        "done": "the README has a table of the three setups and says which one you shipped."
+      }
+    ]
+  },
+  {
+    "section": "Agents",
+    "guide": "ai-agents",
+    "topics": [
+      {
+        "topic": "The agent loop, stop conditions, step limits",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Building effective agents",
+            "url": "https://www.anthropic.com/research/building-effective-agents",
+            "minutes": 25,
+            "by": "Anthropic",
+            "note": "Workflows versus agents, and the five workflow patterns."
+          },
+          {
+            "type": "video",
+            "title": "How We Build Effective Agents: Barry Zhang, Anthropic",
+            "video": "D7_ipDqhtwk",
+            "seconds": 909,
+            "by": "AI Engineer"
+          },
+          {
+            "type": "paper",
+            "title": "ReAct: Synergizing Reasoning and Acting in Language Models",
+            "url": "https://arxiv.org/abs/2210.03629",
+            "minutes": 30,
+            "by": "Yao et al., 2022",
+            "note": "The reason, act, observe loop behind most agents. Abstract, introduction and figure 1."
+          }
+        ]
+      },
+      {
+        "topic": "When to use a plain workflow instead of an agent",
+        "resources": [
+          {
+            "type": "read",
+            "title": "12-Factor Agents",
+            "url": "https://github.com/humanlayer/12-factor-agents",
+            "minutes": 30,
+            "by": "HumanLayer",
+            "note": "Own your control flow; small, focused agents. Read the factor list and 3 or 4 factors in full."
+          }
+        ]
+      },
+      {
+        "topic": "LangGraph: state, nodes, checkpoints, human-in-the-loop",
+        "resources": [
+          {
+            "type": "read",
+            "title": "LangGraph overview",
+            "url": "https://docs.langchain.com/oss/python/langgraph/overview",
+            "minutes": 15,
+            "by": "LangChain docs"
+          },
+          {
+            "type": "read",
+            "title": "LangGraph: Persistence",
+            "url": "https://docs.langchain.com/oss/python/langgraph/persistence",
+            "minutes": 20,
+            "by": "LangChain docs",
+            "note": "Checkpointers, threads, and resuming."
+          },
+          {
+            "type": "read",
+            "title": "LangGraph: Interrupts",
+            "url": "https://docs.langchain.com/oss/python/langgraph/interrupts",
+            "minutes": 15,
+            "by": "LangChain docs",
+            "note": "interrupt() and Command(resume=...)."
+          }
+        ]
+      },
+      {
+        "topic": "Memory",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Memory overview",
+            "url": "https://docs.langchain.com/oss/python/concepts/memory",
+            "minutes": 15,
+            "by": "LangChain docs",
+            "note": "Short-term versus long-term memory."
+          },
+          {
+            "type": "paper",
+            "title": "MemGPT: Towards LLMs as Operating Systems",
+            "url": "https://arxiv.org/abs/2310.08560",
+            "minutes": 30,
+            "by": "Packer et al., 2023",
+            "note": "Memory tiers and paging: abstract, introduction and figure 1."
+          }
+        ]
+      },
+      {
+        "topic": "MCP: building a small server",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Build an MCP server",
+            "url": "https://modelcontextprotocol.io/docs/develop/build-server",
+            "minutes": 25,
+            "by": "Model Context Protocol docs",
+            "note": "Follow the Python path."
+          }
+        ]
+      },
+      {
+        "topic": "Guardrails and recovering from errors",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Writing effective tools for AI agents",
+            "url": "https://www.anthropic.com/research/writing-tools-for-agents",
+            "minutes": 25,
+            "by": "Anthropic"
+          },
+          {
+            "type": "read",
+            "title": "A practical guide to building agents",
+            "url": "https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf",
+            "minutes": 40,
+            "by": "OpenAI",
+            "note": "Read the guardrails and human intervention sections closely."
+          }
+        ]
+      }
+    ],
+    "builds": [
+      {
+        "title": "An agent loop from scratch",
+        "minutes": 45,
+        "url": "https://www.anthropic.com/research/building-effective-agents",
+        "steps": "Write the tool loop yourself, no framework: tools for search, read and save-note, a step limit, a token budget, a stop on repeated errors, and a log of every step.",
+        "done": "it answers a multi-step question and stops cleanly when a limit is hit."
+      },
+      {
+        "title": "The same agent in LangGraph, with approval",
+        "minutes": 60,
+        "url": "https://docs.langchain.com/oss/python/langgraph/interrupts",
+        "steps": "Rebuild it as a LangGraph graph with typed state, a Postgres checkpointer, and an interrupt before save-note that is resumed with Command.",
+        "done": "you can stop the process mid-task, restart it, approve, and the same thread continues."
+      },
+      {
+        "title": "An MCP server for your notes",
+        "minutes": 45,
+        "url": "https://modelcontextprotocol.io/docs/develop/build-server",
+        "steps": "Expose search_notes and get_note through an MCP server built with the Python SDK, and connect it to Claude Desktop or Claude Code.",
+        "done": "the client answers questions about your notes through your tools."
+      }
+    ]
+  },
+  {
+    "section": "Evals",
+    "guide": "ai-evals",
+    "topics": [
+      {
+        "topic": "Golden test sets",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Your AI Product Needs Evals",
+            "url": "https://hamel.dev/blog/posts/evals/",
+            "minutes": 30,
+            "by": "Hamel Husain"
+          },
+          {
+            "type": "video",
+            "title": "LLM Evals: Common Mistakes",
+            "video": "GL0XhAj5LPE",
+            "seconds": 1695,
+            "by": "Hamel Husain",
+            "note": "With Shreya Shankar: error analysis first, binary labels, look at your data."
+          }
+        ]
+      },
+      {
+        "topic": "LLM-as-judge with a rubric",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Using LLM-as-a-Judge For Evaluation: A Complete Guide",
+            "url": "https://hamel.dev/blog/posts/llm-judge/",
+            "minutes": 35,
+            "by": "Hamel Husain"
+          },
+          {
+            "type": "paper",
+            "title": "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena",
+            "url": "https://arxiv.org/abs/2306.05685",
+            "minutes": 30,
+            "by": "Zheng et al., 2023",
+            "note": "Section 3: agreement with humans, and position, verbosity and self-preference biases."
+          }
+        ]
+      },
+      {
+        "topic": "Regression evals in CI",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Testing Prompts with GitHub Actions",
+            "url": "https://www.promptfoo.dev/docs/integrations/github-action/",
+            "minutes": 15,
+            "by": "promptfoo docs"
+          }
+        ]
+      },
+      {
+        "topic": "Offline vs online metrics",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Task-Specific LLM Evals that Do & Don't Work",
+            "url": "https://eugeneyan.com/writing/evals",
+            "minutes": 30,
+            "by": "Eugene Yan"
+          },
+          {
+            "type": "paper",
+            "title": "Who Validates the Validators? Aligning LLM-Assisted Evaluation of LLM Outputs with Human Preferences",
+            "url": "https://arxiv.org/abs/2404.12272",
+            "minutes": 25,
+            "by": "Shankar et al., 2024",
+            "note": "Criteria drift: why judges must be checked against your own labels."
+          }
+        ]
+      },
+      {
+        "topic": "promptfoo, Langfuse, or a pytest harness",
+        "resources": [
+          {
+            "type": "read",
+            "title": "promptfoo: Intro",
+            "url": "https://www.promptfoo.dev/docs/intro/",
+            "minutes": 15,
+            "by": "promptfoo docs"
+          },
+          {
+            "type": "read",
+            "title": "Langfuse: Evaluation",
+            "url": "https://langfuse.com/docs/evaluation/overview",
+            "minutes": 15,
+            "by": "Langfuse docs",
+            "note": "Datasets, scores and judges on production traces."
+          }
+        ]
+      }
+    ],
+    "builds": [
+      {
+        "title": "Golden set and a pytest eval harness",
+        "minutes": 45,
+        "url": "https://hamel.dev/blog/posts/evals/",
+        "steps": "Read 30 of your /ask traces, note each failure, group them, and turn them into a golden set (JSONL) with code checks: valid citations, refusal when expected, required facts present.",
+        "done": "pytest evals/ prints a pass rate per failure mode."
+      },
+      {
+        "title": "An LLM judge, checked against your labels",
+        "minutes": 60,
+        "url": "https://hamel.dev/blog/posts/llm-judge/",
+        "steps": "Write one binary judge for faithfulness, label 40 answers yourself, and compare agreement on passes and on fails. Fix the rubric until they agree.",
+        "done": "the README has the judge's agreement numbers and one example it still gets wrong."
+      },
+      {
+        "title": "Evals in CI",
+        "minutes": 45,
+        "url": "https://www.promptfoo.dev/docs/integrations/github-action/",
+        "steps": "Run the fast eval suite in GitHub Actions on pull requests that touch prompts or retrieval, failing below a threshold, with the results summarised on the pull request.",
+        "done": "a deliberately worse prompt fails the check."
+      }
+    ]
+  },
+  {
+    "section": "Production",
+    "guide": "ai-production",
+    "topics": [
+      {
+        "topic": "Tracing with Langfuse or OpenTelemetry",
+        "resources": [
+          {
+            "type": "read",
+            "title": "LLM observability and tracing",
+            "url": "https://langfuse.com/docs/observability/overview",
+            "minutes": 15,
+            "by": "Langfuse docs",
+            "note": "Traces, spans and generations; Langfuse also accepts OpenTelemetry."
+          }
+        ]
+      },
+      {
+        "topic": "Prompt caching, Redis caching, model routing",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Prompt caching",
+            "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+            "minutes": 20,
+            "by": "Anthropic docs"
+          },
+          {
+            "type": "read",
+            "title": "Cache LLM responses",
+            "url": "https://redis.io/docs/latest/develop/ai/redisvl/user_guide/how_to_guides/llmcache/",
+            "minutes": 15,
+            "by": "Redis docs (RedisVL)",
+            "note": "Semantic caching, and when its false hits hurt."
+          },
+          {
+            "type": "paper",
+            "title": "RouteLLM: Learning to Route LLMs with Preference Data",
+            "url": "https://arxiv.org/abs/2406.18665",
+            "minutes": 25,
+            "by": "Ong et al. (LMSYS), 2024",
+            "note": "Routing between a strong and a weak model: abstract, introduction and results figure."
+          }
+        ]
+      },
+      {
+        "topic": "Retries, fallbacks, rate limits",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Exponential Backoff and Jitter",
+            "url": "https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/",
+            "minutes": 15,
+            "by": "AWS Architecture Blog"
+          },
+          {
+            "type": "read",
+            "title": "Rate limits",
+            "url": "https://platform.claude.com/docs/en/api/rate-limits",
+            "minutes": 10,
+            "by": "Anthropic docs",
+            "note": "Requests and tokens per minute, and the retry-after header."
+          }
+        ]
+      },
+      {
+        "topic": "Prompt injection, OWASP Top 10, secrets",
+        "resources": [
+          {
+            "type": "read",
+            "title": "OWASP Top 10 for LLM Applications",
+            "url": "https://genai.owasp.org/llm-top-10/",
+            "minutes": 30,
+            "by": "OWASP Gen AI Security Project",
+            "note": "Know all ten by name, and two mitigations for each of the first five."
+          },
+          {
+            "type": "read",
+            "title": "The lethal trifecta for AI agents",
+            "url": "https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/",
+            "minutes": 10,
+            "by": "Simon Willison"
+          },
+          {
+            "type": "paper",
+            "title": "Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection",
+            "url": "https://arxiv.org/abs/2302.12173",
+            "minutes": 30,
+            "by": "Greshake et al., 2023",
+            "note": "Indirect prompt injection: abstract, introduction and the attack taxonomy."
+          },
+          {
+            "type": "read",
+            "title": "Secrets Management Cheat Sheet",
+            "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
+            "minutes": 15,
+            "by": "OWASP"
+          }
+        ]
+      }
+    ],
+    "builds": [
+      {
+        "title": "Trace every call",
+        "minutes": 45,
+        "url": "https://langfuse.com/docs/observability/overview",
+        "steps": "Add Langfuse (or OpenTelemetry) tracing to /ask and the agent: retrieval, each LLM call with tokens and cost, and each tool call.",
+        "done": "you can follow one bad answer end to end in the trace view."
+      },
+      {
+        "title": "Caching, retries and a fallback model",
+        "minutes": 60,
+        "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+        "steps": "Put the stable prompt prefix first with prompt caching, add an exact-match Redis cache, retries with backoff and jitter on transient errors, and a fallback to a second model.",
+        "done": "cache-read tokens show in usage, repeat questions skip the LLM, and with the primary model disabled answers still come back."
+      },
+      {
+        "title": "Prompt-injection tests",
+        "minutes": 45,
+        "url": "https://genai.owasp.org/llm-top-10/",
+        "steps": "Add a poisoned document telling the model to reveal other notes or call save-note, write eval cases for it, and contain it: delimiting, least-privilege tools, confirmation for writes, output checks.",
+        "done": "the injection cases pass in CI and the README explains the mitigations."
+      }
+    ]
+  },
+  {
+    "section": "DevOps",
+    "guide": "ai-devops",
+    "topics": [
+      {
+        "topic": "Docker and docker compose",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Get started with Docker containers",
+            "url": "https://docs.docker.com/learn/paths/get-started-with-docker-containers/",
+            "minutes": 30,
+            "by": "Docker docs",
+            "note": "Images, containers, volumes, and running an app with a database in Compose."
+          },
+          {
+            "type": "read",
+            "title": "Docker Compose quickstart",
+            "url": "https://docs.docker.com/compose/gettingstarted/",
+            "minutes": 20,
+            "by": "Docker docs"
+          }
+        ]
+      },
+      {
+        "topic": "GitHub Actions CI/CD",
+        "resources": [
+          {
+            "type": "video",
+            "title": "GitHub Actions Tutorial - Basic Concepts and CI/CD Pipeline with Docker",
+            "video": "R8_veQiYBjI",
+            "seconds": 1950,
+            "by": "TechWorld with Nana"
+          },
+          {
+            "type": "read",
+            "title": "Quickstart for GitHub Actions",
+            "url": "https://docs.github.com/en/actions/get-started/quickstart",
+            "minutes": 10,
+            "by": "GitHub docs"
+          }
+        ]
+      },
+      {
+        "topic": "AWS basics or Railway/Render",
+        "resources": [
+          {
+            "type": "read",
+            "title": "Deploy a FastAPI app",
+            "url": "https://render.com/docs/deploy-fastapi",
+            "minutes": 10,
+            "by": "Render docs"
+          },
+          {
+            "type": "read",
+            "title": "Railway quick start",
+            "url": "https://docs.railway.com/quick-start",
+            "minutes": 10,
+            "by": "Railway docs"
+          },
+          {
+            "type": "read",
+            "title": "Getting started with AWS cloud essentials",
+            "url": "https://aws.amazon.com/getting-started/cloud-essentials/",
+            "minutes": 20,
+            "by": "AWS",
+            "note": "Enough to name EC2, ECS and Fargate, Lambda, RDS, S3 and IAM and say when you'd use each."
+          }
+        ]
+      },
+      {
+        "topic": "Job queues (Celery, Arq, Inngest)",
+        "resources": [
+          {
+            "type": "read",
+            "title": "arq documentation",
+            "url": "https://arq-docs.helpmanual.io/",
+            "minutes": 15,
+            "by": "arq docs",
+            "note": "asyncio jobs on Redis: the simplest fit for a FastAPI app."
+          },
+          {
+            "type": "read",
+            "title": "First steps with Celery",
+            "url": "https://docs.celeryq.dev/en/stable/getting-started/first-steps-with-celery.html",
+            "minutes": 20,
+            "by": "Celery docs"
+          }
+        ]
+      }
+    ],
+    "builds": [
+      {
+        "title": "Docker and docker compose",
+        "minutes": 60,
+        "url": "https://docs.docker.com/compose/gettingstarted/",
+        "steps": "Write the API's Dockerfile (slim, non-root, cached dependency layer) and a compose file with Postgres plus pgvector, Redis and a worker.",
+        "done": "docker compose up on a clean machine runs the whole app."
+      },
+      {
+        "title": "CI pipeline",
+        "minutes": 45,
+        "url": "https://docs.github.com/en/actions/get-started/quickstart",
+        "steps": "GitHub Actions: lint, type-check, tests against a pgvector service container, migrations, the eval suite, and an image build.",
+        "done": "main is green, and a pull request with a broken test is red."
+      },
+      {
+        "title": "Deploy, with a job queue",
+        "minutes": 60,
+        "url": "https://render.com/docs/deploy-fastapi",
+        "steps": "Move document ingestion into an Arq worker, then deploy the API, worker, Postgres and Redis on Railway or Render with environment variables and a health check.",
+        "done": "there's a public URL where you can upload a document and ask about it once ingestion finishes."
+      }
+    ]
+  },
+  {
+    "section": "AI coding tools",
+    "guide": "ai-coding-tools",
+    "topics": [
+      {
+        "topic": "Cursor or Claude Code workflows",
+        "resources": [
+          {
+            "type": "video",
+            "title": "Mastering Claude Code in 30 minutes",
+            "video": "6eBSHbLKuN0",
+            "seconds": 1687,
+            "by": "Anthropic"
+          },
+          {
+            "type": "read",
+            "title": "Best practices for Claude Code",
+            "url": "https://code.claude.com/docs/en/best-practices",
+            "minutes": 20,
+            "by": "Claude Code docs",
+            "note": "Explore, plan, implement, verify; CLAUDE.md; giving it a way to check its work."
+          }
+        ]
+      }
+    ],
+    "builds": [
+      {
+        "title": "Ship one feature with an AI coding tool",
+        "minutes": 45,
+        "url": "https://code.claude.com/docs/en/best-practices",
+        "steps": "Write a CLAUDE.md (or Cursor rules) for ai-portfolio, then add one feature (for example answer feedback buttons stored in Postgres) with the explore, plan, implement, verify loop, reviewing every diff.",
+        "done": "the feature is merged with tests, plus a note on what you kept, changed or rejected from the tool's output."
+      },
+      {
+        "title": "Portfolio polish: README, diagram, demo",
+        "minutes": 60,
+        "url": "https://code.claude.com/docs/en/best-practices",
+        "steps": "Write the README: the problem, an architecture diagram, retrieval and eval numbers, the trade-offs and what you'd do next. Record a 3-minute demo.",
+        "done": "the repo is pinned on GitHub and linked from your resume."
+      }
+    ]
+  }
+]

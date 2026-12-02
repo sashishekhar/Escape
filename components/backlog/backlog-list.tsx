@@ -67,7 +67,7 @@ export function BacklogList({ track, items }: { track: Track; items: BacklogItem
                 <div className="flex flex-wrap items-center gap-1.5 text-sm">
                   {item.pattern && <span className="text-dim">{item.pattern}</span>}
                   {item.difficulty && <span className="text-coin">{STARS[item.difficulty as keyof typeof STARS]}</span>}
-                  <PixelTag className="border-edge text-dim">{item.mode === "COMMUTE" ? "Commute" : "Desk"}</PixelTag>
+                  <PixelTag className="border-edge text-dim">{item.mode === "COMMUTE" ? "Learn" : "Do"}</PixelTag>
                   {item.priority === "STRETCH" && <PixelTag className="border-lld text-lld">Bonus</PixelTag>}
                   {item.diagnostic && <PixelTag className="border-coin text-coin">Diagnostic</PixelTag>}
                   {item.lastResult && <PixelTag className={RESULT_STYLE[item.lastResult]}>{item.lastResult}</PixelTag>}

@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Prisma } from "../generated/prisma/client";
 import { addDays, toDbDate } from "../lib/dates";
-import { CHEATSHEETS, REFRESHERS, WALKTHROUGHS, guidePath, walkthroughProject, type Guide } from "../lib/guides";
+import { AI_GUIDES, CHEATSHEETS, REFRESHERS, WALKTHROUGHS, guidePath, walkthroughProject, type Guide } from "../lib/guides";
 import { JS_WRITEUPS, STUDY_WRITEUPS, getWriteup, problemPath } from "../lib/problems";
-import { CHEATSHEET_KIND, EXERCISE_KIND, PROBLEM_KIND, READ_KIND, REVISE_KIND, STUDY_KIND } from "../lib/types";
+import { BUILD_KIND, CHEATSHEET_KIND, EXERCISE_KIND, PAPER_KIND, PROBLEM_KIND, READ_KIND, REVISE_KIND, STUDY_KIND } from "../lib/types";
 import { PROGRAM_START } from "../lib/program";
 
 const load = <T>(name: string): T[] => JSON.parse(readFileSync(join(process.cwd(), "seed", `${name}.json`), "utf8"));
@@ -178,7 +178,7 @@ function lldItems(): Seed[] {
 }
 
 /**
- * Important problems with no desk time in the 8 weeks: worked solutions to read on the commute
+ * Important problems with no practice time in the program: worked solutions to read
  * (lib/problems.ts). They come after the DSA problems and never enter the desk list.
  */
 function studyItems(): Seed[] {
@@ -309,9 +309,97 @@ function careerItems(): Seed[] {
   }));
 }
 
+/** One resource in seed/ai.json: a verified video, an article or docs page, or a research paper. */
+export interface AiResource {
+  type: "video" | "read" | "paper";
+  title: string;
+  /** video: YouTube ID, checked against the channel in `by` (seed/README.md) */
+  video?: string;
+  seconds?: number;
+  /** read / paper: a link confirmed live */
+  url?: string;
+  minutes?: number;
+  by: string;
+  /** What to focus on */
+  note?: string;
+}
+
+export interface AiSection {
+  section: string;
+  /** Slug of this section's in-app guide (seed/ai-guides.json) */
+  guide: string;
+  topics: { topic: string; resources: AiResource[] }[];
+  /** Hands-on parts at the desk, in order; one project grows through every section */
+  builds: { title: string; minutes: number; url: string; steps: string; done: string }[];
+}
+
+const AI_PREFIX = { video: "Watch", read: "Read", paper: "Paper" } as const;
+const AI_KIND = { video: "WATCH", read: READ_KIND, paper: PAPER_KIND } as const;
+
+/**
+ * AI engineering (seed/ai.json), sections in your order. Each section: its resources on the commute,
+ * topic by topic; then its guide (self-test, revised by flashcards); then its build at the desk. The
+ * first build part unlocks the day after the guide is done, each later part the day after the one before.
+ */
+function aiItems(): Seed[] {
+  const out: Seed[] = [];
+  const push = (seed: Omit<Seed, "order">) => out.push({ ...seed, order: out.length * 10 });
+  for (const s of load<AiSection>("ai")) {
+    for (const { topic, resources } of s.topics) {
+      for (const r of resources) {
+        push({
+          key: `ai:${slugify(r.title)}`,
+          track: "AI",
+          kind: AI_KIND[r.type],
+          title: `${AI_PREFIX[r.type]}: ${r.title}`,
+          url: r.video ? watchUrl({ query: r.title, video: r.video }) : r.url!,
+          pattern: s.section,
+          mode: "COMMUTE",
+          estMinutes: r.type === "video" ? videoMinutes(r.seconds!) : r.minutes!,
+          priority: "CORE",
+          hint: [`${topic}.`, `${r.type === "paper" ? "Paper" : r.type === "video" ? "Video" : "By"}: ${r.by}.`, r.note].filter(Boolean).join(" "),
+        });
+      }
+    }
+    const guide = AI_GUIDES.find((g) => g.slug === s.guide)!;
+    const guideKey = `ai:guide-${guide.slug}`;
+    push({
+      key: guideKey,
+      track: "AI",
+      kind: CHEATSHEET_KIND,
+      title: guide.title,
+      url: guidePath(guide.slug),
+      pattern: s.section,
+      mode: "COMMUTE",
+      estMinutes: guide.minutes,
+      priority: "CORE",
+      hint: "This section's self-test. Answer each question out loud before you tap it open; log the ones you missed. The build unlocks tomorrow.",
+    });
+    let afterKey = guideKey;
+    for (const b of s.builds) {
+      const key = `ai:build-${slugify(b.title)}`;
+      push({
+        key,
+        afterKey,
+        track: "AI",
+        kind: BUILD_KIND,
+        title: `Build: ${b.title}`,
+        url: b.url,
+        pattern: s.section,
+        mode: "DESK",
+        estMinutes: b.minutes,
+        priority: "CORE",
+        hint: `${b.steps} Done when: ${b.done}`,
+      });
+      afterKey = key;
+    }
+  }
+  return out;
+}
+
 /** All syllabus items in seed order: parents always precede their follow-ups. */
 export function buildSeedItems(): Seed[] {
-  return [...dsaItems(), ...striverItems(), ...studyItems(), ...hldItems(), ...lldItems(), ...webdevItems(), ...careerItems()];
+  return [...dsaItems(), ...striverItems(), ...studyItems(), ...hldItems(), ...lldItems(), ...webdevItems(), ...aiItems(), ...careerItems()];
 }
 
 /**
@@ -358,7 +446,7 @@ export function newItemOrders(seeds: Seed[], existing: { key: string; track: str
 }
 
 /** Keys the seed owns: syllabus items. Custom items (custom:) and job applications (app:) are yours. */
-export const isSeedKey = (key: string) => /^(dsa|hld|lld|webdev|career):/.test(key);
+export const isSeedKey = (key: string) => /^(dsa|hld|lld|webdev|ai|career):/.test(key);
 
 /**
  * SEED_SYNC (only before anything is logged): syllabus items in the database that the seed files no
@@ -367,4 +455,16 @@ export const isSeedKey = (key: string) => /^(dsa|hld|lld|webdev|career):/.test(k
 export function staleSeedKeys(seeds: Pick<Seed, "key">[], existingKeys: string[]): string[] {
   const current = new Set(seeds.map((s) => s.key));
   return existingKeys.filter((k) => isSeedKey(k) && !current.has(k));
+}
+
+/**
+ * A plain seed may remove a dropped syllabus item only if you never touched it: still open and nothing
+ * logged on it. Anything you finished, skipped or logged stays (and is reported), so history is never lost.
+ */
+export function untouchedStaleKeys(
+  seeds: Pick<Seed, "key">[],
+  existing: { key: string; status: string; attempts: number }[]
+): string[] {
+  const stale = new Set(staleSeedKeys(seeds, existing.map((i) => i.key)));
+  return existing.filter((i) => stale.has(i.key) && i.status === "TODO" && i.attempts === 0).map((i) => i.key);
 }

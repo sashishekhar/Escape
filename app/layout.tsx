@@ -21,7 +21,7 @@ const pressStart = Press_Start_2P({
 
 export const metadata: Metadata = {
   title: "Escape",
-  description: "8-week interview prep: today's DSA, system design and WebDev list, decided for you.",
+  description: "Interview prep: today's DSA, system design, WebDev and AI engineering list, decided for you.",
   appleWebApp: { capable: true, title: "Escape", statusBarStyle: "black-translucent" },
   icons: { apple: "/apple-touch-icon.png" },
 };

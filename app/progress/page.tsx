@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 export default function ProgressPage() {
   return (
-    <PageShell title="Stats" subtitle="Projected against the last day of week 8">
+    <PageShell title="Stats" subtitle="Projected against the program's last day">
       <Suspense fallback={<ListSkeleton rows={5} />}>
         <ProgressView />
       </Suspense>
@@ -86,7 +86,7 @@ async function ProgressView() {
         <section className="space-y-2">
           <PixelTitle as="h2">▸ Bonus stage</PixelTitle>
           <p className="text-sm text-dim">
-            The 8 weeks ended {fmtDate(endDate)}. Quests now runs the keep-warm plan: due reviews, two DSA problems
+            The program ended {fmtDate(endDate)}. Quests now runs the keep-warm plan: due reviews, two DSA problems
             (weakest first), 30 min of system design and your pipeline. Want the full plan again?
           </p>
           <NewCycleButton />

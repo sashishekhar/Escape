@@ -32,9 +32,8 @@ export interface Card {
   review: { id: string; mode: Mode; step: number; total: number } | null;
 }
 
-export interface TodayView extends Omit<Today, "commute" | "desk"> {
-  commute: ViewSection[];
-  desk: ViewSection[];
+export interface TodayView extends Omit<Today, "sections"> {
+  sections: ViewSection[];
   /** Interview steps due today/tomorrow (or missed): shown above everything else */
   pipeline: DueStep[];
   /** Interview day only: solved-clean problems for the warm-up section */
@@ -151,5 +150,5 @@ export async function getTodayView(date: ISODate): Promise<TodayView> {
   const view = (sections: Section[]): ViewSection[] =>
     sections.map(({ entries, ...rest }) => ({ ...rest, cards: entries.map(toCard) }));
 
-  return { ...today, commute: view(today.commute), desk: view(today.desk), pipeline, warmup };
+  return { ...today, sections: view(today.sections), pipeline, warmup };
 }

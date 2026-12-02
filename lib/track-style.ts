@@ -6,6 +6,7 @@ export const TRACK_STYLE: Record<Track, { bar: string; badge: string; text: stri
   HLD: { bar: "bg-hld", badge: "border-hld bg-hld/10 text-hld", text: "text-hld", fill: "bg-hld" },
   LLD: { bar: "bg-lld", badge: "border-lld bg-lld/10 text-lld", text: "text-lld", fill: "bg-lld" },
   WEBDEV: { bar: "bg-web", badge: "border-web bg-web/10 text-web", text: "text-web", fill: "bg-web" },
+  AI: { bar: "bg-ai", badge: "border-ai bg-ai/10 text-ai", text: "text-ai", fill: "bg-ai" },
   CAREER: { bar: "bg-career", badge: "border-career bg-career/10 text-career", text: "text-career", fill: "bg-career" },
 };
 

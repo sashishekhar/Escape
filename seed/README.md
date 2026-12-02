@@ -51,9 +51,17 @@ Important problems with no desk time in the 8 weeks (many were cut from `dsa.jso
 - The weekday WebDev slot takes the next exercise that fits (long tasks used to block it, so its time went unused); Sunday's 90-minute block takes long tasks first and fills the rest with exercises.
 - Content rule: prose is plain text (no Markdown); code blocks can hold anything.
 
+## AI engineering (`ai.json`, `ai-guides.json`), added 2 Dec 2026
+
+- Nine sections in a fixed order: LLM fundamentals, Python backend, tool calling and structured output and streaming, RAG, agents, evals, production, DevOps, AI coding tools. All core.
+- Each topic lists its resources: `video` rows are pinned by ID with their real `seconds` (YouTube oEmbed checks that the ID exists and belongs to the channel in `by`); `read` and `paper` rows are links that returned HTTP 200 with the expected title when added (2 Dec 2026). Papers are arXiv abstract pages, with a note on which parts to read. Each becomes a commute item: `Watch:`, `Read:` or `Paper:`.
+- After a section's resources comes its guide (`/learn/ai-…`): must-know facts, interview questions with hidden answers, code in the Python and TypeScript stack these roles use, traps, and Go deeper links. Flashcards bring it back at 7, 21 and 45 days.
+- Then the section's build parts at the desk (45–60 min each, chained a day apart, the first the day after the guide). Together they build one portfolio project, ai-portfolio: three-provider script → FastAPI + Postgres service → structured output, tools and streaming → RAG over your own Journal notes with Recall@k and MRR → an agent in plain code, LangGraph and MCP → evals in CI → tracing, caching and injection tests → Docker, CI and a deploy → polish.
+- The WebDev "AI engineering basics" video and its cheat sheet were replaced by this track; their interview Q&As live on in the AI guides.
+
 ## Applying a new syllabus
 
-- `npx prisma db seed` is safe at any time. Existing items only get content updates (titles, links, hints); new items are appended; your order, bonus/core choices and progress are kept.
+- `npx prisma db seed` is safe at any time. Existing items only get content updates (titles, links, hints); new items are appended; your order, bonus/core choices and progress are kept. Items dropped from these files are removed only if you never touched them (still open, nothing logged); anything you finished, skipped or logged is kept and listed.
 - `SEED_SYNC=1 npx prisma db seed` makes the backlogs match these files **exactly**: it removes dropped syllabus items and resets order and core/bonus. It also sets the program start date to `PROGRAM_START` in `lib/program.ts` (13 Oct 2026). It only runs while nothing has been logged, and never touches custom items or job applications.
 - Keep a row's `title` unchanged when editing it: the database key comes from the title.
 - After changing the syllabus, `npx vitest run` must pass. The 8-week simulation checks that everything still fits.

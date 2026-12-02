@@ -1,6 +1,7 @@
 import cheatsheets from "../seed/cheatsheets.json";
 import refreshers from "../seed/refreshers.json";
 import walkthroughs from "../seed/walkthroughs.json";
+import aiGuides from "../seed/ai-guides.json";
 
 /**
  * WebDev reading in the app, at `/learn/<slug>` (no schema change: the content ships with the code).
@@ -23,6 +24,8 @@ export interface GuideSection {
   bullets?: string[];
   code?: GuideCode[];
   qa?: { q: string; a: string[]; code?: GuideCode }[];
+  /** "Go deeper": extra resources, rendered as links (AI guides) */
+  links?: { title: string; url: string; by?: string; note?: string }[];
 }
 
 export interface Guide {
@@ -40,7 +43,9 @@ export interface Guide {
 export const CHEATSHEETS = cheatsheets as Guide[];
 export const WALKTHROUGHS = walkthroughs as Guide[];
 export const REFRESHERS = refreshers as Guide[];
-export const GUIDES = [...CHEATSHEETS, ...WALKTHROUGHS, ...REFRESHERS];
+/** AI engineering (seed/ai-guides.json): one per section of seed/ai.json, read after its resources */
+export const AI_GUIDES = aiGuides as Guide[];
+export const GUIDES = [...CHEATSHEETS, ...WALKTHROUGHS, ...REFRESHERS, ...AI_GUIDES];
 
 export const guidePath = (slug: string) => `/learn/${slug}`;
 

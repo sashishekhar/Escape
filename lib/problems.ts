@@ -6,7 +6,7 @@ import study from "../seed/study.json";
  * Problems written up in the app, so they never need leetcode.com. Two kinds:
  * - Premium (seed/premium.json): LeetCode Premium problems you solve yourself. Statement, examples,
  *   constraints and a C++ signature.
- * - Study (seed/study.json): important problems the 8 weeks have no desk time for. Read on the commute
+ * - Study (seed/study.json): important problems the program has no desk time for. Read on the commute
  *   as worked solutions: the statement, then the key idea, steps, complexity, pitfalls and tested C++.
  * - JS exercises (seed/js-exercises.json): hands-on JavaScript for the weekday WebDev desk slot, with a
  *   solution behind the toggle and tests that run in the test suite.

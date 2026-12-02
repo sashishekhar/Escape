@@ -10,7 +10,7 @@ import { RESULT_STYLE } from "@/lib/track-style";
 import { TRACK_LABEL, type Track } from "@/lib/types";
 import { ItemLink } from "@/components/item-link";
 
-const FILTERS: (Track | "ALL")[] = ["ALL", "DSA", "HLD", "LLD", "WEBDEV", "CAREER"];
+const FILTERS: (Track | "ALL")[] = ["ALL", "DSA", "HLD", "LLD", "WEBDEV", "AI", "CAREER"];
 
 /** Searchable notes, newest note per item, grouped by track → pattern (UiUx §3.5). */
 export function NotesBrowser({ notes }: { notes: NoteEntry[] }) {

@@ -7,7 +7,7 @@ import { DayModePicker } from "./day-mode-picker";
 
 /** Game-style heads-up display: world/level, date, and how much of today's run is cleared. */
 export function TodayHud({ view }: { view: TodayView }) {
-  const cards = [...view.commute, ...view.desk].flatMap((s) => s.cards);
+  const cards = view.sections.flatMap((s) => s.cards);
   const cleared = cards.filter((c) => c.entry.done);
   const total = cards.reduce((n, c) => n + c.entry.estMinutes, 0);
   const done = cleared.reduce((n, c) => n + c.entry.estMinutes, 0);

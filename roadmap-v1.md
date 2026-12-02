@@ -138,7 +138,7 @@ If a Sunday item doesn't fit in its block, it slips to the next free Sunday. **I
 
 - **No schema changes.** New features fit the existing tables (see the notes on 1.2 and 1.3). If one ever truly needs a new column, that's a decision to make explicitly, not a side effect of a feature.
 - **Download a backup (Stats) before each deploy.**
-- Before each deploy: `npm run build`, `npx vitest run`, `npm run lint`, as in `claude.md`.
+- Before each deploy: `npm run build`, `npx vitest run`, `npm run lint`.
 - **Deploy on Sunday evening, never on a weekday morning.** If a deploy breaks Today, use Vercel's "Instant Rollback" to the previous deployment first, and debug next Sunday.
 - Every new piece of logic goes in a pure function in `lib/` with tests, like `buildToday`.
 

@@ -2,7 +2,7 @@
 
 ## 1. Principles
 - **Zero decisions on open.** The first screen is always Today (the quest log), with the next item first.
-- **Mobile-first for Commute, desktop-first for Desk.** The same app shows a different emphasis depending on the slot.
+- **One list, any device.** Today shows a single list on phone and laptop alike. The planner still budgets commute (watch/read) and desk (do) time separately, but the screen doesn't split them.
 - **Calm, even in a game.** No red, no "GAME OVER", no overdue badges. Being behind is shown in amber as information. Unfinished quests just appear again.
 - **Retro game theme ("8-bit quest log").** Game language is flavour, not a barrier: every game term sits next to a plain one (e.g. "Rematch 1/3" = timed re-solve).
 - Plain shadcn/ui and Tailwind, restyled through tokens and a few utilities. No canvas, shader or animation libraries.
@@ -21,6 +21,7 @@ Defined in `app/globals.css` as Tailwind theme colours, so classes like `bg-pane
 | HLD | `hld` | `#29adff` |
 | LLD | `lld` | `#8b7dff` |
 | WebDev | `web` | `#ff77a8` |
+| AI engineering | `ai` | `#ffccaa` |
 | Career | `career` | `#c2c3c7` |
 | Reviews due / needs work / behind | `rematch` | `#ffa300` |
 
@@ -46,7 +47,7 @@ Result colours: Clean = `dsa`, Hinted = `coin`, Failed = `rematch` (`RESULT_STYL
 
 ### 3.1 Quests: Today (`/`)
 - **HUD panel:** `World 3-4 · Build` (week–day of week), date, **Easy mode** switch (low-energy day), and a segmented bar showing today's progress (`Cleared 2/10 · 1h 10m / 5h 43m`).
-- **Tabs:** `Commute` | `Desk`; the active tab is coin yellow. The default tab depends on the time of day and the device width (phone before 10:00 or after 18:00 shows Commute).
+- **One list, no tabs** (`mergeSlots` in `lib/queue.ts`): Quick cards (due flashcards) first, then the desk sections in planner order, then Watch & learn and Free listening.
 - **Sections** get a `▸` title that turns into a green `★` once every quest in it is cleared. Fixed blocks have game names: Boss fight (contest), Save point (retro), Side quest (free listening), Quick cards (flashcards), Rematches (review catch-up).
 - **Quest card:**
   - track colour stripe, a `[TRACK]` tag (or `Rematch 1/3` / `Card 1/2` for reviews), pattern, difficulty as ★/★★/★★★, and minutes;

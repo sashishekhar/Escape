@@ -13,7 +13,7 @@ export function NewCycleButton() {
       disabled={pending}
       className={PX_BTN.secondary}
       onClick={() => {
-        if (!confirm("Start a new 8-week cycle tomorrow? Backlogs, reviews and history all carry on.")) return;
+        if (!confirm("Start a new cycle of the full program tomorrow? Backlogs, reviews and history all carry on.")) return;
         startTransition(async () => {
           const res = await startNewCycle();
           if (res.success) toast.success("New cycle starts tomorrow");

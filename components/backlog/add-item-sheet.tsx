@@ -105,13 +105,13 @@ function AddItemForm({ track, onDone }: { track: Track; onDone: () => void }) {
           </div>
         ) : (
           <div className="space-y-2">
-            <Label>Where</Label>
+            <Label>Type</Label>
             <ToggleGroup variant="outline" value={[mode]} onValueChange={(v) => v[0] && setMode(v[0] as "COMMUTE" | "DESK")} className="w-full">
               <ToggleGroupItem value="COMMUTE" className={`flex-1 ${PX_TOGGLE}`}>
-                Commute (watch)
+                Learn (watch/read)
               </ToggleGroupItem>
               <ToggleGroupItem value="DESK" className={`flex-1 ${PX_TOGGLE}`}>
-                Desk (do)
+                Do (hands-on)
               </ToggleGroupItem>
             </ToggleGroup>
           </div>

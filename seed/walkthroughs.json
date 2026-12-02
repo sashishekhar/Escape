@@ -1440,7 +1440,7 @@
         "paragraphs": [
           "Escape is a single-user interview-prep planner I built for my move from core electrical engineering into software. Its one job, as AppDescription.md puts it, is to remove the daily decision of what to practise, revise or learn today. You open the app and Today is already built: a commute list for the phone and a desk list for the laptop, each item with a link, a timer and a one-tap log.",
           "The program is fixed: 8 weeks from Tuesday 13 Oct 2026 to Monday 7 Dec 2026 (PROGRAM_START and PROGRAM_WEEKS in lib/program.ts). The time budget is fixed too: 3 hours of commute and 3 hours at a desk Monday to Saturday, and a 10-hour Sunday. Work is split across five tracks: DSA, HLD, LLD, WEBDEV and CAREER (lib/types.ts).",
-          "The key product decision is backlogs, not a calendar. Each track is an ordered list, and Today is generated on demand from the front of each list. Nothing is pinned to a date, so nothing is ever overdue and no rollover logic exists. Unfinished work simply stays first in line tomorrow. The UI rules in claude.md say the same thing from the design side: no red or overdue states, and Today needs zero decisions."
+          "The key product decision is backlogs, not a calendar. Each track is an ordered list, and Today is generated on demand from the front of each list. Nothing is pinned to a date, so nothing is ever overdue and no rollover logic exists. Unfinished work simply stays first in line tomorrow. The project's UI rules say the same thing from the design side: no red or overdue states, and Today needs zero decisions."
         ],
         "bullets": [
           "Commute vs desk: every Item has a mode, COMMUTE (watch, read, flashcards on the phone) or DESK (timed DSA, LLD coding, HLD design from memory, WebDev hands-on on the laptop). Today shows them as two tabs, and on a phone outside 10:00 to 18:00 it opens on Commute (components/today/today-tabs.tsx).",
@@ -1633,7 +1633,7 @@
       {
         "heading": "Why a pure function",
         "paragraphs": [
-          "The planner is the product, and it has many interacting rules. Keeping it free of I/O means I can call it with any date and any backlog state in a unit test, in milliseconds, and assert exactly what Today would show. No database, no clock, no Next.js. claude.md makes it a project rule: business logic lives in pure, framework-free functions in lib/ with Vitest tests. lib/types.ts even mirrors the Prisma enums so the pure code does not import the generated client.",
+          "The planner is the product, and it has many interacting rules. Keeping it free of I/O means I can call it with any date and any backlog state in a unit test, in milliseconds, and assert exactly what Today would show. No database, no clock, no Next.js. It's a project rule: business logic lives in pure, framework-free functions in lib/ with Vitest tests. lib/types.ts even mirrors the Prisma enums so the pure code does not import the generated client.",
           "Purity also gives three practical properties. Determinism: the same inputs always give the same list, so reloading Today never reshuffles your day. Reuse: the morning email calls the same getTodayView, so the email and the screen can never disagree. Simulation: because it is cheap and deterministic, a test can call it for all 56 days of the program in a loop, playing a user who finishes everything. All the I/O lives in one impure wrapper, getTodayView in lib/today.ts.",
           "One more subtlety: Today is not stored anywhere. It is recomputed on every request from current state. Items finished today stay in the list (marked done) because the planner puts doneToday items first in each candidate list and counts them against the budget, so clearing a card does not pull in a new one mid-day."
         ]
@@ -2011,7 +2011,7 @@
       {
         "heading": "Test strategy",
         "paragraphs": [
-          "The rule from claude.md is that every piece of logic goes into a pure function in lib/ with Vitest tests, and roadmap-v1.md repeats it for every new feature. In practice almost every lib module has a sibling test file, and the database-facing code is kept thin enough that most bugs would live in the tested part."
+          "The project rule is that every piece of logic goes into a pure function in lib/ with Vitest tests, and roadmap-v1.md repeats it for every new feature. In practice almost every lib module has a sibling test file, and the database-facing code is kept thin enough that most bugs would live in the tested part."
         ],
         "bullets": [
           "lib/queue.test.ts: the planner by named behaviour, for weekdays, Sundays, phases, follow-ups, day modes, week-7 mocks, the week-8 sweep and keep-warm.",

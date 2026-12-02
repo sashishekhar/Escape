@@ -1,5 +1,5 @@
 import { addDays, type ISODate } from "./dates";
-import { PROGRAM_WEEKS } from "./program";
+import { programEnd } from "./program";
 import { buildToday, type QueueItem, type QueueReview } from "./queue";
 import { isReviewSuccess, nextReview, planReviews } from "./review";
 import type { Result } from "./types";
@@ -7,32 +7,35 @@ import type { Result } from "./types";
 export interface RoadmapDay {
   date: ISODate;
   /** Minutes of items and reviews planned */
-  commute: number;
-  desk: number;
+  minutes: number;
   /** Including fixed blocks (contest, retro, mock) that have no entries */
-  commutePlanned: number;
-  deskPlanned: number;
+  planned: number;
 }
 
 type PlannedReview = QueueReview & { gaps: number[]; step: number };
 
 /**
- * The roadmap as the planner would serve it: plays buildToday forward day by day from `startDate`,
- * finishing everything each day's list holds, and records the day each item is served. Pure.
+ * The roadmap as the planner would serve it: plays buildToday forward day by day from `from`
+ * (default: the start date) to the program's last day, finishing everything each day's list holds,
+ * and records the day each item is served. Pure.
  *
  * Used for the Library (the order you'll meet each quest, and "Backlog" for what the roadmap expected
- * done before today) and by the 8-week simulation test. Every item starts as not done, so the plan is
- * the same however far along you are; skipped items stay skipped.
+ * done before today) and by the program simulation tests. Every item starts as not done, so the plan
+ * is the same however far along you are; skipped items stay skipped.
  */
 export function planRoadmap({
   items,
   startDate,
-  days = PROGRAM_WEEKS * 7,
+  from = startDate,
+  until = programEnd(startDate),
   resultFor = () => "CLEAN",
 }: {
   items: QueueItem[];
   startDate: ISODate;
-  days?: number;
+  /** First day to play; a later date replays the rest of the program as if nothing were done yet */
+  from?: ISODate;
+  /** Last day to play (inclusive) */
+  until?: ISODate;
   /** Result of the n-th attempt in the plan (reviews depend on it) */
   resultFor?: (n: number) => Result;
 }): { plannedOn: Map<string, ISODate>; days: RoadmapDay[]; items: QueueItem[] } {
@@ -43,14 +46,14 @@ export function planRoadmap({
   const out: RoadmapDay[] = [];
   let n = 0;
 
-  for (let d = 0; d < days; d++) {
-    const date = addDays(startDate, d);
+  for (let date = from; date <= until; date = addDays(date, 1)) {
     const today = buildToday({ date, startDate, items: plan, reviews });
-    const mins = (part: "commute" | "desk") => today[part].flatMap((s) => s.entries).reduce((m, e) => m + e.estMinutes, 0);
-    const blocks = (part: "commute" | "desk") => today[part].filter((s) => s.block && !s.entries.length).reduce((m, s) => m + s.budget, 0);
-    out.push({ date, commute: mins("commute"), desk: mins("desk"), commutePlanned: mins("commute") + blocks("commute"), deskPlanned: mins("desk") + blocks("desk") });
+    const minutes = today.sections.flatMap((s) => s.entries).reduce((m, e) => m + e.estMinutes, 0);
+    // Free time is an offer, not planned work
+    const blocks = today.sections.filter((s) => s.block && !s.entries.length && s.key !== "free").reduce((m, s) => m + s.budget, 0);
+    out.push({ date, minutes, planned: minutes + blocks });
 
-    for (const entry of [...today.commute, ...today.desk].flatMap((s) => s.entries)) {
+    for (const entry of today.sections.flatMap((s) => s.entries)) {
       const result = resultFor(++n);
       if (entry.type === "item") {
         const item = byId.get(entry.id)!;
