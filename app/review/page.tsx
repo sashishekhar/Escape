@@ -6,6 +6,7 @@ import { PixelTitle } from "@/components/retro";
 import { FlashcardDeck } from "@/components/review/flashcard-deck";
 import { getReviewDeck } from "@/lib/data";
 import { todayIST } from "@/lib/dates";
+import { requirePageScope } from "@/lib/identity";
 
 export default function ReviewPage() {
   return (
@@ -20,8 +21,9 @@ export default function ReviewPage() {
 async function Review() {
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
+  const { db } = await requirePageScope();
   const today = todayIST();
-  const { flashcards, deskDue, upcoming } = await getReviewDeck(today);
+  const { flashcards, deskDue, upcoming } = await getReviewDeck(db, today);
 
   return (
     <div className="space-y-8">

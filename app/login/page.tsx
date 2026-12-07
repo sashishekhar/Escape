@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { LoginForm } from "@/components/login-form";
 import { PageShell } from "@/components/page-shell";
 import { HudLabel } from "@/components/retro";
@@ -18,6 +19,9 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           </Suspense>
         </div>
         <p className="animate-blink font-pixel text-[10px] uppercase text-dim">Press start</p>
+        <p className="text-base text-dim">
+          Not the owner? <Link href="/demo" className="text-coin underline">Try the live demo</Link>
+        </p>
       </div>
     </PageShell>
   );

@@ -5,21 +5,27 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action";
 import { toDbDate } from "@/lib/dates";
 import { APPLICATION_KIND, STAGES, applicationTitle } from "@/lib/pipeline";
-import { prisma } from "@/lib/prisma";
-import { hasSession } from "@/lib/session";
+import { assertDemoCapacity } from "@/lib/demo/session";
+import { actionScope, failure, writeTx } from "@/lib/identity";
+import type { Db } from "@/lib/workspace";
 
 // Applications are stored as CAREER items (see lib/pipeline.ts), so no schema change was needed.
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-async function run(fn: () => Promise<void>, fallback: string): Promise<ActionResult> {
-  if (!(await hasSession())) return { success: false, error: "Session expired. Log in again.", code: "AUTH" };
+/** One transaction on the caller's own workspace (lib/identity.ts); `adds` is capped in a demo. */
+async function run(fn: (db: Db) => Promise<void>, fallback: string, adds = false): Promise<ActionResult> {
+  const scope = await actionScope();
+  if ("success" in scope) return scope;
   try {
-    await fn();
+    await writeTx(scope, async (db) => {
+      if (adds && scope.kind === "demo") await assertDemoCapacity(db, scope.workspaceId, "item");
+      await fn(db);
+    });
     revalidatePath("/", "layout");
     return { success: true };
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : fallback };
+    return failure(e, fallback);
   }
 }
 
@@ -37,8 +43,8 @@ export async function addApplication(input: AddApplicationInput): Promise<Action
   const parsed = addSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
   const { company, role, url, stage, nextStepOn } = parsed.data;
-  return run(async () => {
-    await prisma.item.create({
+  return run(async (db) => {
+    await db.item.create({
       data: {
         key: `app:${crypto.randomUUID()}`,
         track: "CAREER",
@@ -52,7 +58,7 @@ export async function addApplication(input: AddApplicationInput): Promise<Action
         availableOn: nextStepOn ? toDbDate(nextStepOn) : null,
       },
     });
-  }, "Could not add application");
+  }, "Could not add application", true);
 }
 
 const updateSchema = z.object({
@@ -67,8 +73,8 @@ export async function updateApplication(input: z.input<typeof updateSchema>): Pr
   const parsed = updateSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
   const { id, stage, nextStepOn, notes } = parsed.data;
-  return run(async () => {
-    const { count } = await prisma.item.updateMany({
+  return run(async (db) => {
+    const { count } = await db.item.updateMany({
       where: { id, kind: APPLICATION_KIND },
       data: {
         ...(stage !== undefined && { pattern: stage }),
@@ -82,8 +88,9 @@ export async function updateApplication(input: z.input<typeof updateSchema>): Pr
 
 /** For typos and duplicates. A rejection is a stage, not a delete, so the history stays. */
 export async function deleteApplication(id: string): Promise<ActionResult> {
-  return run(async () => {
-    const { count } = await prisma.item.deleteMany({ where: { id, kind: APPLICATION_KIND } });
+  if (typeof id !== "string" || !id) return { success: false, error: "Application not found" };
+  return run(async (db) => {
+    const { count } = await db.item.deleteMany({ where: { id, kind: APPLICATION_KIND } });
     if (!count) throw new Error("Application not found");
   }, "Could not delete application");
 }

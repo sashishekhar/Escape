@@ -72,3 +72,4 @@ Preview the morning email: `curl -H "Authorization: Bearer $CRON_SECRET" "localh
 1. Import the repo. Set `DATABASE_URL`, `APP_PASSWORD`, `RESEND_API_KEY`, `EMAIL_TO`, `CRON_SECRET` (and optionally `APP_URL`, `EMAIL_FROM`).
 2. `vercel.json` schedules the cron at `30 1 * * *` UTC (07:00 IST).
 3. Open the site on your phone → *Add to Home Screen*.
+4. Optional: the public demo at `/demo` (a temporary sample workspace for visitors, no login). Setup, migration and limits are in [DEMO.md](DEMO.md).

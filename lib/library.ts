@@ -1,7 +1,7 @@
 import { fromDbDate, type ISODate } from "./dates";
 import { isRealNote } from "./mock";
 import { APPLICATION_KIND } from "./pipeline";
-import { prisma } from "./prisma";
+import type { Db } from "./workspace";
 import { PROGRAM_START, programEnd } from "./program";
 import { planRoadmap } from "./roadmap";
 import type { CardItem } from "./today";
@@ -29,16 +29,16 @@ export interface Library {
 }
 
 /** Every quest in every track, in the order the roadmap serves them (lib/roadmap.ts). */
-export async function getLibrary(today: ISODate): Promise<Library> {
+export async function getLibrary(db: Db, today: ISODate): Promise<Library> {
   const [rows, setting] = await Promise.all([
-    prisma.item.findMany({
+    db.item.findMany({
       where: { kind: { not: APPLICATION_KIND } },
       include: {
         attempts: { orderBy: { createdAt: "desc" }, take: 5, select: { note: true, result: true, reviewId: true } },
         after: { select: { title: true, status: true } },
       },
     }),
-    prisma.setting.findUnique({ where: { id: 1 } }),
+    db.setting.findFirst(),
   ]);
   const startDate = setting ? fromDbDate(setting.startDate) : PROGRAM_START;
   const { plannedOn } = planRoadmap({

@@ -6,6 +6,7 @@ import { HudLabel } from "@/components/retro";
 import { getPipeline } from "@/lib/data";
 import { todayIST } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { requirePageScope } from "@/lib/identity";
 
 export default function PipelinePage() {
   return (
@@ -20,7 +21,8 @@ export default function PipelinePage() {
 async function Pipeline() {
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
-  const { applications, counts } = await getPipeline(todayIST());
+  const { db } = await requirePageScope();
+  const { applications, counts } = await getPipeline(db, todayIST());
   const tiles: [string, string, boolean][] = [
     ["This week", `${counts.thisWeek}/${counts.weeklyTarget}`, counts.thisWeek >= counts.weeklyTarget],
     ["Total", `${counts.total}/${counts.totalTarget}`, counts.total >= counts.totalTarget],

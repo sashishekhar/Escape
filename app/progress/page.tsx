@@ -13,6 +13,7 @@ import { MIN_ACTIVE_DAYS } from "@/lib/projection";
 import { TRACK_STYLE, formatMinutes } from "@/lib/track-style";
 import { TRACK_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { requirePageScope } from "@/lib/identity";
 
 export default function ProgressPage() {
   return (
@@ -29,8 +30,9 @@ const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en
 async function ProgressView() {
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
+  const { db, kind } = await requirePageScope();
   const today = todayIST();
-  const { tracks, patterns, totals, calibration, endDate, mocks } = await getProgress(today);
+  const { tracks, patterns, totals, calibration, endDate, mocks } = await getProgress(db, today);
 
   return (
     <div className="space-y-10">
@@ -93,6 +95,8 @@ async function ProgressView() {
         </section>
       )}
 
+      {/* Backups are the owner's off-site copy of the live database; a demo has nothing worth keeping */}
+      {kind === "owner" && (
       <section className="space-y-2">
         <PixelTitle as="h2">▸ Save file</PixelTitle>
         <p className="text-sm text-dim">
@@ -103,6 +107,7 @@ async function ProgressView() {
           <DownloadIcon /> Download backup
         </a>
       </section>
+      )}
     </div>
   );
 }

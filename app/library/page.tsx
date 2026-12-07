@@ -4,6 +4,7 @@ import { LibraryView } from "@/components/library/library-view";
 import { ListSkeleton, MissingDb, PageShell } from "@/components/page-shell";
 import { todayIST } from "@/lib/dates";
 import { getLibrary } from "@/lib/library";
+import { requirePageScope } from "@/lib/identity";
 
 export default function LibraryPage() {
   return (
@@ -18,5 +19,6 @@ export default function LibraryPage() {
 async function LibraryContent() {
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
-  return <LibraryView library={await getLibrary(todayIST())} />;
+  const { db } = await requirePageScope();
+  return <LibraryView library={await getLibrary(db, todayIST())} />;
 }

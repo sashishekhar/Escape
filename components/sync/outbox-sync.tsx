@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { PixelTag } from "@/components/retro";
+import { clearStaleDemoStorage } from "@/lib/storage-key";
 import { replayOutbox, useOutbox } from "./outbox";
 
 const RETRY_MS = 60_000;
@@ -16,7 +17,14 @@ export function OutboxSync() {
   const pathname = usePathname();
 
   useEffect(() => {
-    if (pathname === "/login") return;
+    // Local data of demos that are over (this browser's, or a previous visitor's) goes
+    try {
+      clearStaleDemoStorage(window.localStorage);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (pathname === "/login" || pathname.startsWith("/demo")) return;
     const sync = async () => {
       const { sent, dropped } = await replayOutbox();
       if (sent) toast.success(`Synced ${sent} offline log${sent > 1 ? "s" : ""}`);

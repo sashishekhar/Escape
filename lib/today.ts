@@ -3,7 +3,7 @@ import { calibrated } from "./calibration";
 import { getCalibration, getDsaStrength, toApplication } from "./data";
 import { pickWarmup, resolveDayMode, type WarmupCandidate } from "./day-mode";
 import { dueSteps, hasInterviewOn, isApplication, type DueStep } from "./pipeline";
-import { prisma } from "./prisma";
+import type { Db } from "./workspace";
 import { PROGRAM_START } from "./program";
 import { isMockNote, isRealNote } from "./mock";
 import { weakBefore } from "./review";
@@ -44,21 +44,21 @@ export interface ViewSection extends Omit<Section, "entries"> {
   cards: Card[];
 }
 
-export async function getTodayView(date: ISODate): Promise<TodayView> {
+export async function getTodayView(db: Db, date: ISODate): Promise<TodayView> {
   const [allItems, reviews, setting, dsaStrength, calibration] = await Promise.all([
-    prisma.item.findMany({
+    db.item.findMany({
       // Latest few: [0] gives the latest result; the note is the latest real one (a bare [Mock] tag isn't)
       include: { attempts: { orderBy: { createdAt: "desc" }, take: 5, select: { note: true, result: true, doneOn: true, reviewId: true } } },
     }),
-    prisma.review.findMany({
+    db.review.findMany({
       // All pending reviews: buildToday decides what's due (the week-8 sweep pulls weak ones forward)
       where: { OR: [{ status: "PENDING" }, { completedOn: new Date(`${date}T00:00:00Z`) }] },
       include: { item: { select: { track: true } } },
     }),
-    prisma.setting.findUnique({ where: { id: 1 } }),
+    db.setting.findFirst(),
     // Solves before today only, so the list doesn't reshuffle while you work through it
-    getDsaStrength(date),
-    getCalibration(date),
+    getDsaStrength(db, date),
+    getCalibration(db, date),
   ]);
   // Applications live in the Item table but are never study quests
   const items = allItems.filter((i) => !isApplication(i));
