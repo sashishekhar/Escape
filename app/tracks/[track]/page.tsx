@@ -7,6 +7,7 @@ import { ListSkeleton, MissingDb, PageShell } from "@/components/page-shell";
 import { TRACKS, getBacklog } from "@/lib/data";
 import { TRACK_LABEL, type Track } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { requirePageScope } from "@/lib/identity";
 
 export function generateStaticParams() {
   return TRACKS.map((track) => ({ track }));
@@ -28,7 +29,8 @@ async function Backlog({ params }: { params: PageProps<"/tracks/[track]">["param
   const track = raw as Track;
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
-  const items = await getBacklog(track);
+  const { db } = await requirePageScope();
+  const items = await getBacklog(db, track);
 
   return (
     <div className="space-y-5">

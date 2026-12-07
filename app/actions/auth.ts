@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE, SESSION_DAYS, checkPassword, createSession, safeNextPath } from "@/lib/auth";
+import { DEMO_COOKIE, DEMO_NS_COOKIE } from "@/lib/demo/token";
 
 export type LoginState = { error?: string };
 
@@ -16,7 +17,11 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
     return { error: "Wrong password." };
   }
 
-  (await cookies()).set(SESSION_COOKIE, createSession(password), {
+  const jar = await cookies();
+  // One identity per browser: logging in as the owner ends any demo cookie here
+  jar.delete(DEMO_COOKIE);
+  jar.delete(DEMO_NS_COOKIE);
+  jar.set(SESSION_COOKIE, createSession(password), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

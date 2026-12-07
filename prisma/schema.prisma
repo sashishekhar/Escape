@@ -50,10 +50,58 @@ enum ReviewStatus {
   DONE
 }
 
+/// Demo sessions (lib/demo): ACTIVE until it expires, is ended, or the cleanup sweep finds it past its time.
+enum DemoStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+/**
+ * Owner of every user-owned row. The live database holds exactly one, id "owner" (OWNER_WORKSPACE_ID in
+ * lib/workspace.ts). The demo database (DEMO_DATABASE_URL) holds one per demo session and never an "owner" row,
+ * so a demo write that somehow lost its workspaceId falls back to "owner" and fails its foreign key.
+ */
+model Workspace {
+  id          String       @id @default(cuid())
+  createdAt   DateTime     @default(now())
+  items       Item[]
+  attempts    Attempt[]
+  reviews     Review[]
+  setting     Setting?
+  demoSession DemoSession?
+}
+
+/// A visitor's temporary demo (lib/demo/session.ts). Only the SHA-256 of the cookie token is stored.
+model DemoSession {
+  id           String     @id @default(cuid())
+  /// Nulled once the workspace is deleted, so an old cookie can never match again
+  tokenHash    String?    @unique
+  /// Nulled (SetNull) when the workspace is deleted; the row stays as a short-lived tombstone
+  workspaceId  String?    @unique
+  workspace    Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  status       DemoStatus @default(ACTIVE)
+  /// Keyed HMAC of the client IP, for the creation rate limit only; nulled with the tombstone
+  ipHash       String?
+  createdAt    DateTime   @default(now())
+  lastActiveAt DateTime   @default(now())
+  /// Absolute end; activity never moves it
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  /// When the sweep deleted the workspace
+  cleanedAt    DateTime?
+
+  @@index([status, expiresAt])
+  @@index([ipHash, createdAt])
+  @@index([cleanedAt])
+}
+
 model Item {
   id          String      @id @default(cuid())
-  /// Stable seed key, e.g. "dsa:lru-cache" or "hld:consistent-hashing:recall"
-  key         String      @unique
+  workspaceId String      @default("owner")
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Stable seed key, e.g. "dsa:lru-cache" or "hld:consistent-hashing:recall" (unique per workspace)
+  key         String
   track       Track
   /// WATCH | RECALL | IMPLEMENT | CONCEPT | WALKTHROUGH | HANDS_ON | MOCK_WATCH | PROBLEM | TASK
   kind        String
@@ -81,30 +129,37 @@ model Item {
   reviews     Review[]
   createdAt   DateTime    @default(now())
 
-  @@index([track, status, order])
+  @@unique([workspaceId, key])
+  /// Target of the composite foreign keys below: an attempt or review can't point at another workspace's item
+  @@unique([id, workspaceId])
+  @@index([workspaceId, track, status, order])
 }
 
 model Attempt {
-  id         String   @id @default(cuid())
-  itemId     String
-  item       Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  reviewId   String?
-  review     Review?  @relation(fields: [reviewId], references: [id], onDelete: SetNull)
+  id          String    @id @default(cuid())
+  workspaceId String    @default("owner")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  itemId      String
+  item        Item      @relation(fields: [itemId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  reviewId    String?
+  review      Review?   @relation(fields: [reviewId], references: [id], onDelete: SetNull)
   /// IST calendar date of the attempt
-  doneOn     DateTime @db.Date
-  result     Result
-  minutes    Int
-  confidence Int
-  note       String?
-  createdAt  DateTime @default(now())
+  doneOn      DateTime  @db.Date
+  result      Result
+  minutes     Int
+  confidence  Int
+  note        String?
+  createdAt   DateTime  @default(now())
 
-  @@index([doneOn])
+  @@index([workspaceId, doneOn])
 }
 
 model Review {
   id          String       @id @default(cuid())
+  workspaceId String       @default("owner")
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   itemId      String
-  item        Item         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  item        Item         @relation(fields: [itemId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
   mode        Mode
   estMinutes  Int
   dueOn       DateTime     @db.Date
@@ -116,12 +171,15 @@ model Review {
   attempts    Attempt[]
   createdAt   DateTime     @default(now())
 
-  @@index([status, dueOn])
+  @@index([workspaceId, status, dueOn])
 }
 
+/// One per workspace (the live database's row is id 1, workspace "owner")
 model Setting {
-  id             Int      @id @default(1)
-  startDate      DateTime @db.Date
+  id             Int       @id @default(autoincrement())
+  workspaceId    String    @unique @default("owner")
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  startDate      DateTime  @db.Date
   /// IST dates (YYYY-MM-DD) where low-energy mode is on
   lowEnergyDates String[]
 }

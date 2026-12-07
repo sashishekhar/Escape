@@ -6,6 +6,7 @@ import { PipelineDue } from "@/components/today/pipeline-due";
 import { TodayList } from "@/components/today/today-list";
 import { todayIST } from "@/lib/dates";
 import { getTodayView } from "@/lib/today";
+import { requirePageScope } from "@/lib/identity";
 
 export default function TodayPage() {
   return (
@@ -22,8 +23,9 @@ async function Today() {
   await connection();
 
   if (!process.env.DATABASE_URL) return <MissingDb />;
+  const { db } = await requirePageScope();
 
-  const view = await getTodayView(todayIST());
+  const view = await getTodayView(db, todayIST());
   return (
     <>
       <TodayHud view={view} />

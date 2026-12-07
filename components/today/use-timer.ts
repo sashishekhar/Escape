@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { storageKey } from "@/lib/storage-key";
 
-const key = (id: string) => `escape:timer:${id}`;
+// Per identity (lib/storage-key.ts): a demo's timers never mix with the owner's
+const key = (id: string) => storageKey(`escape:timer:${id}`);
 
 /** Start/stop timer per card, persisted in localStorage so it survives reloads and tab switches. */
 export function useTimer(id: string) {

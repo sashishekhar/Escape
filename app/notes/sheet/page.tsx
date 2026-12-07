@@ -8,6 +8,7 @@ import { getRevisionSheet } from "@/lib/data";
 import { RESULT_STYLE } from "@/lib/track-style";
 import { TRACK_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { requirePageScope } from "@/lib/identity";
 
 export default function RevisionSheetPage() {
   return (
@@ -22,7 +23,8 @@ export default function RevisionSheetPage() {
 async function Sheet() {
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
-  const tracks = await getRevisionSheet();
+  const { db } = await requirePageScope();
+  const tracks = await getRevisionSheet(db);
 
   return (
     <div className="print-sheet space-y-8">

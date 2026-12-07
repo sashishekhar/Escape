@@ -33,19 +33,19 @@ export const OUTBOX_KEY = "escape:outbox:v1";
 /** How far back a replayed log may keep its original date (the server enforces the same limit). */
 export const MAX_REPLAY_DAYS = 3;
 
-export function readOutbox(storage: KeyValue | null): OutboxLog[] {
+export function readOutbox(storage: KeyValue | null, key: string = OUTBOX_KEY): OutboxLog[] {
   if (!storage) return [];
   try {
-    const parsed = JSON.parse(storage.getItem(OUTBOX_KEY) ?? "[]");
+    const parsed = JSON.parse(storage.getItem(key) ?? "[]");
     return Array.isArray(parsed) ? parsed.filter(isLog) : [];
   } catch {
     return [];
   }
 }
 
-export function writeOutbox(storage: KeyValue | null, logs: OutboxLog[]): void {
+export function writeOutbox(storage: KeyValue | null, logs: OutboxLog[], key: string = OUTBOX_KEY): void {
   try {
-    storage?.setItem(OUTBOX_KEY, JSON.stringify(logs));
+    storage?.setItem(key, JSON.stringify(logs));
   } catch {
     // Storage full or blocked: nothing more we can do on this device
   }
@@ -77,6 +77,7 @@ export type ReplayOutcome = "sent" | "drop" | "keep";
 
 /**
  * - Network failure (thrown) or an expired session: keep it and stop; a later try can succeed.
+ * - An ended demo (DEMO_EXPIRED): drop, the workspace it belonged to is gone.
  * - Any other refusal ("already logged" by an earlier send or another device, item deleted): retrying can't help, drop it.
  */
 export function replayOutcome(res: { success: boolean; code?: string } | "network-error"): ReplayOutcome {

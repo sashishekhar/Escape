@@ -8,7 +8,8 @@ import { HudLabel, PX_BTN, PixelBar, PixelTag } from "@/components/retro";
 import { discardQueued, submitLog } from "@/components/sync/outbox";
 import { Button } from "@/components/ui/button";
 import type { Flashcard } from "@/lib/data";
-import { flashcardLog, pendingIds, readOutbox } from "@/lib/outbox";
+import { OUTBOX_KEY, flashcardLog, pendingIds, readOutbox } from "@/lib/outbox";
+import { storageKey } from "@/lib/storage-key";
 import { TRACK_STYLE } from "@/lib/track-style";
 import { TRACK_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -33,7 +34,7 @@ export function FlashcardDeck({ cards: initial }: { cards: Flashcard[] }) {
     try {
       local = window.localStorage;
     } catch {}
-    const pending = pendingIds(readOutbox(local));
+    const pending = pendingIds(readOutbox(local, storageKey(OUTBOX_KEY)));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- outbox lives in localStorage, read after hydration
     if (pending.size) setCards((cs) => cs.filter((c) => !pending.has(c.reviewId)));
   }, []);

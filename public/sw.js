@@ -28,7 +28,7 @@ self.addEventListener("message", (event) => {
             hit
               ? null
               : fetch(u, { credentials: "same-origin" })
-                  .then((res) => (res.ok && !res.redirected ? cache.put(u, res) : null))
+                  .then((res) => (res.ok && !res.redirected && !res.headers.has("x-escape-demo") ? cache.put(u, res) : null))
                   .catch(() => null)
           )
         )
@@ -64,7 +64,8 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res.ok) {
+          // Demo pages (proxy.ts sets x-escape-demo) are temporary and never kept for offline use
+          if (res.ok && !res.headers.has("x-escape-demo")) {
             const copy = res.clone();
             caches.open(PAGES).then((c) => c.put(request, copy));
           }

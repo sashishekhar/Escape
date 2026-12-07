@@ -1,6 +1,6 @@
 import { addDays, fromDbDate, toDbDate, todayIST, type ISODate } from "./dates";
 import { APPLICATION_KIND, applicationCounts, sortApplications, toStage, type Application } from "./pipeline";
-import { prisma } from "./prisma";
+import type { Db } from "./workspace";
 import { CALIBRATION_DAYS, calibrated, calibrationFactors } from "./calibration";
 import { restDays } from "./day-mode";
 import { buildRevisionSheet } from "./revision";
@@ -28,13 +28,13 @@ export function toApplication(i: ApplicationRow): Application {
   };
 }
 
-export async function getApplications(): Promise<Application[]> {
-  const rows = await prisma.item.findMany({ where: { kind: APPLICATION_KIND } });
+export async function getApplications(db: Db): Promise<Application[]> {
+  const rows = await db.item.findMany({ where: { kind: APPLICATION_KIND } });
   return rows.map(toApplication);
 }
 
-export async function getPipeline(today: ISODate) {
-  const [applications, setting] = await Promise.all([getApplications(), prisma.setting.findUnique({ where: { id: 1 } })]);
+export async function getPipeline(db: Db, today: ISODate) {
+  const [applications, setting] = await Promise.all([getApplications(db), db.setting.findFirst()]);
   const startDate = setting ? fromDbDate(setting.startDate) : PROGRAM_START;
   return { applications: sortApplications(applications), counts: applicationCounts(applications, today, startDate) };
 }
@@ -42,8 +42,8 @@ export async function getPipeline(today: ISODate) {
 // ---------- Estimate calibration ----------
 
 /** Actual vs estimated time per track + kind over the last two weeks (lib/calibration.ts). Mocks don't count. */
-export async function getCalibration(today: ISODate): Promise<Map<string, number>> {
-  const attempts = await prisma.attempt.findMany({
+export async function getCalibration(db: Db, today: ISODate): Promise<Map<string, number>> {
+  const attempts = await db.attempt.findMany({
     where: {
       reviewId: null,
       doneOn: { gte: toDbDate(addDays(today, -CALIBRATION_DAYS)), lt: toDbDate(today) },
@@ -62,8 +62,8 @@ export async function getCalibration(today: ISODate): Promise<Map<string, number
 // ---------- Mock interviews ----------
 
 /** Solved DSA problems with the last day you touched them, for lib/mock.ts pickMock. */
-export async function getMockPool(): Promise<MockCandidate[]> {
-  const items = await prisma.item.findMany({
+export async function getMockPool(db: Db): Promise<MockCandidate[]> {
+  const items = await db.item.findMany({
     // Problems you solved, not worked solutions you read, revision blocks or videos
     where: { track: "DSA", kind: PROBLEM_KIND, status: "DONE" },
     include: { attempts: { orderBy: { doneOn: "desc" }, take: 1, select: { doneOn: true } } },
@@ -84,8 +84,8 @@ export async function getMockPool(): Promise<MockCandidate[]> {
  * Pattern strength from DSA solves logged before `before` (lib/strength.ts). Counts first solves
  * and timed rematches; phone flashcards are recall checks, not solves, so they're left out.
  */
-export async function getDsaStrength(before: ISODate): Promise<Map<string, number>> {
-  const attempts = await prisma.attempt.findMany({
+export async function getDsaStrength(db: Db, before: ISODate): Promise<Map<string, number>> {
+  const attempts = await db.attempt.findMany({
     where: {
       doneOn: { lt: toDbDate(before) },
       item: { track: "DSA", kind: PROBLEM_KIND },
@@ -118,9 +118,9 @@ export interface Flashcard {
   total: number;
 }
 
-export async function getReviewDeck(today: ISODate) {
+export async function getReviewDeck(db: Db, today: ISODate) {
   const [due, upcoming] = await Promise.all([
-    prisma.review.findMany({
+    db.review.findMany({
       where: { status: "PENDING", dueOn: { lte: toDbDate(today) } },
       orderBy: { dueOn: "asc" },
       include: {
@@ -135,7 +135,7 @@ export async function getReviewDeck(today: ISODate) {
         },
       },
     }),
-    prisma.review.groupBy({
+    db.review.groupBy({
       by: ["dueOn"],
       where: { status: "PENDING", dueOn: { gt: toDbDate(today), lte: toDbDate(addDays(today, 7)) } },
       _count: true,
@@ -178,8 +178,8 @@ export interface NoteEntry {
   isReview: boolean;
 }
 
-export async function getNotes(): Promise<NoteEntry[]> {
-  const attempts = await prisma.attempt.findMany({
+export async function getNotes(db: Db): Promise<NoteEntry[]> {
+  const attempts = await db.attempt.findMany({
     where: REAL_NOTE,
     orderBy: { createdAt: "desc" },
     include: { item: { select: { title: true, track: true, pattern: true, url: true } } },
@@ -198,8 +198,8 @@ export async function getNotes(): Promise<NoteEntry[]> {
   }));
 }
 
-export async function getRevisionSheet() {
-  const items = await prisma.item.findMany({
+export async function getRevisionSheet(db: Db) {
+  const items = await db.item.findMany({
     where: { kind: { not: APPLICATION_KIND }, attempts: { some: {} } },
     include: { attempts: { orderBy: { createdAt: "desc" }, select: { note: true, result: true } } },
   });
@@ -237,8 +237,8 @@ export interface BacklogItem {
   pinned: boolean;
 }
 
-export async function getBacklog(track: Track): Promise<BacklogItem[]> {
-  const items = await prisma.item.findMany({
+export async function getBacklog(db: Db, track: Track): Promise<BacklogItem[]> {
+  const items = await db.item.findMany({
     where: { track, kind: { not: APPLICATION_KIND } },
     orderBy: { order: "asc" },
     include: {
@@ -285,19 +285,19 @@ export interface PatternStat {
   avgMinutes: number | null;
 }
 
-export async function getProgress(today: ISODate) {
+export async function getProgress(db: Db, today: ISODate) {
   // Includes today's solves; Today's list picks them up from tomorrow
   const [items, attempts, reviewsDone, strength, setting, calibration] = await Promise.all([
-    prisma.item.findMany({
+    db.item.findMany({
       where: { kind: { not: APPLICATION_KIND } },
       select: { id: true, track: true, kind: true, pattern: true, priority: true, status: true, estMinutes: true, order: true, afterId: true },
       orderBy: { order: "desc" },
     }),
-    prisma.attempt.findMany({ select: { itemId: true, reviewId: true, result: true, minutes: true, doneOn: true, createdAt: true, note: true } }),
-    prisma.review.count({ where: { status: "DONE" } }),
-    getDsaStrength(addDays(today, 1)),
-    prisma.setting.findUnique({ where: { id: 1 } }),
-    getCalibration(today),
+    db.attempt.findMany({ select: { itemId: true, reviewId: true, result: true, minutes: true, doneOn: true, createdAt: true, note: true } }),
+    db.review.count({ where: { status: "DONE" } }),
+    getDsaStrength(db, addDays(today, 1)),
+    db.setting.findFirst(),
+    getCalibration(db, today),
   ]);
   const est = (i: { track: string; kind: string; estMinutes: number }) => calibrated(i.estMinutes, i.track, i.kind, calibration);
   const endDate = programEnd(setting ? fromDbDate(setting.startDate) : PROGRAM_START);

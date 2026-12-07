@@ -5,9 +5,9 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action";
 import { addDays, fromDbDate, toDbDate, todayIST } from "@/lib/dates";
 import { replayDate } from "@/lib/outbox";
-import { prisma } from "@/lib/prisma";
+import { assertDemoCapacity } from "@/lib/demo/session";
+import { actionScope, failure, writeTx } from "@/lib/identity";
 import { isReviewSuccess, nextReview, planReviews } from "@/lib/review";
-import { hasSession } from "@/lib/session";
 
 const logSchema = z
   .object({
@@ -24,11 +24,10 @@ const logSchema = z
 
 export type LogInput = z.infer<typeof logSchema>;
 
-const SESSION_EXPIRED = { success: false, error: "Session expired. Log in again.", code: "AUTH" } as const;
-
 /** Logs an attempt on an item or a review and schedules the next spaced review. */
 export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDueOn: string | null }>> {
-  if (!(await hasSession())) return SESSION_EXPIRED;
+  const scope = await actionScope();
+  if ("success" in scope) return scope;
   const parsed = logSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
   const { itemId, reviewId, result, minutes, confidence } = parsed.data;
@@ -37,7 +36,8 @@ export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDu
   const doneOn = toDbDate(today);
 
   try {
-    const nextDueOn = await prisma.$transaction(async (tx) => {
+    const nextDueOn = await writeTx(scope, async (tx) => {
+      if (scope.kind === "demo") await assertDemoCapacity(tx, scope.workspaceId, "attempt");
       if (reviewId) {
         const review = await tx.review.findUnique({ where: { id: reviewId } });
         if (!review) throw new Error("Review not found");
@@ -81,16 +81,17 @@ export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDu
     revalidatePath("/", "layout");
     return { success: true, data: { nextDueOn: nextDueOn } };
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "Could not save" };
+    return failure(e, "Could not save");
   }
 }
 
 /** Reverts a mis-tapped completion from today: removes today's attempt and the review it scheduled. */
 export async function undoItem(itemId: string): Promise<ActionResult> {
-  if (!(await hasSession())) return SESSION_EXPIRED;
+  const scope = await actionScope();
+  if ("success" in scope) return scope;
   const today = toDbDate(todayIST());
   try {
-    await prisma.$transaction(async (tx) => {
+    await writeTx(scope, async (tx) => {
       const item = await tx.item.findUnique({ where: { id: itemId } });
       if (!item || item.status !== "DONE" || fromDbDate(item.completedOn) !== todayIST()) {
         throw new Error("Only items finished today can be undone");
@@ -103,7 +104,7 @@ export async function undoItem(itemId: string): Promise<ActionResult> {
     revalidatePath("/", "layout");
     return { success: true };
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "Could not undo" };
+    return failure(e, "Could not undo");
   }
 }
 
@@ -112,10 +113,11 @@ export async function undoItem(itemId: string): Promise<ActionResult> {
  * attempt, the follow-up review it scheduled, and makes the review due again.
  */
 export async function undoReview(reviewId: string): Promise<ActionResult> {
-  if (!(await hasSession())) return SESSION_EXPIRED;
+  const scope = await actionScope();
+  if ("success" in scope) return scope;
   const today = toDbDate(todayIST());
   try {
-    await prisma.$transaction(async (tx) => {
+    await writeTx(scope, async (tx) => {
       const review = await tx.review.findUnique({ where: { id: reviewId } });
       if (!review || review.status !== "DONE" || fromDbDate(review.completedOn) !== todayIST()) {
         throw new Error("Only reviews finished today can be undone");
@@ -131,6 +133,6 @@ export async function undoReview(reviewId: string): Promise<ActionResult> {
     revalidatePath("/", "layout");
     return { success: true };
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "Could not undo" };
+    return failure(e, "Could not undo");
   }
 }

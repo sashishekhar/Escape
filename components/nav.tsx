@@ -29,7 +29,7 @@ export function NavFallback() {
 }
 
 function NavBar({ pathname }: { pathname: string }) {
-  if (pathname === "/login") return null;
+  if (pathname === "/login" || pathname.startsWith("/demo")) return null;
   return (
     <>
       <nav className="sticky top-0 z-40 hidden border-b-2 border-black bg-panel md:block">

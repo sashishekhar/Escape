@@ -8,6 +8,7 @@ import { PX_BTN } from "@/components/retro";
 import { buttonVariants } from "@/components/ui/button";
 import { getNotes } from "@/lib/data";
 import { cn } from "@/lib/utils";
+import { requirePageScope } from "@/lib/identity";
 
 export default function NotesPage() {
   return (
@@ -22,12 +23,13 @@ export default function NotesPage() {
 async function Notes() {
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
+  const { db } = await requirePageScope();
   return (
     <div className="space-y-5">
       <Link href="/notes/sheet" className={cn(buttonVariants(), PX_BTN.secondary)}>
         <PrinterIcon /> Revision sheet
       </Link>
-      <NotesBrowser notes={await getNotes()} />
+      <NotesBrowser notes={await getNotes(db)} />
     </div>
   );
 }

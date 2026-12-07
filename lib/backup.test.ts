@@ -28,7 +28,21 @@ function fakeDb(existing = { items: 0, attempts: 0 }) {
       calls.push(`${name}.update(${where.id}→${data.afterId})`);
     },
   });
-  const db = { item: model("item", existing.items), attempt: model("attempt", existing.attempts), review: model("review"), setting: model("setting") };
+  const db = {
+    item: model("item", existing.items),
+    attempt: model("attempt", existing.attempts),
+    review: model("review"),
+    setting: model("setting"),
+    workspace: {
+      upsert: async ({ where }: { where: { id: string } }) => {
+        calls.push(`workspace.upsert(${where.id})`);
+      },
+    },
+    $executeRaw: async () => {
+      calls.push("setting sequence");
+      return 0;
+    },
+  };
   return { db: db as unknown as Parameters<typeof restoreBackup>[0], calls };
 }
 
@@ -47,13 +61,24 @@ describe("backup", () => {
     const { db, calls } = fakeDb();
     const counts = await restoreBackup(db, backup());
     expect(calls).toEqual([
+      // Backups from before workspaces carry no workspaceId: their rows belong to the owner
+      "workspace.upsert(owner)",
       "item.createMany(2)",
       "item.update(recall→watch)",
       "review.createMany(1)",
       "attempt.createMany(1)",
       "setting.createMany(1)",
+      "setting sequence",
     ]);
     expect(counts).toEqual({ items: 2, attempts: 1, reviews: 1, settings: 1 });
+  });
+
+  it("creates the workspace a newer backup's rows name", async () => {
+    const { db, calls } = fakeDb();
+    const b = backup();
+    b.items = b.items.map((i) => ({ ...i, workspaceId: "owner" }));
+    await restoreBackup(db, b);
+    expect(calls.filter((c) => c.startsWith("workspace"))).toEqual(["workspace.upsert(owner)"]);
   });
 
   it("refuses to restore over existing data", async () => {

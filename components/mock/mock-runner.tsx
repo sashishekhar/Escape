@@ -13,8 +13,10 @@ import { MOCK_SPEC, type MockCandidate, type MockKind } from "@/lib/mock";
 import type { Result } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ItemLink, isInApp } from "@/components/item-link";
+import { storageKey } from "@/lib/storage-key";
 
-const KEY = "escape:mock:v1";
+// Per identity (lib/storage-key.ts), read at call time
+const KEY = () => storageKey("escape:mock:v1");
 
 interface Running {
   kind: MockKind;
@@ -27,7 +29,7 @@ interface Running {
 
 function load(): Running | null {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "null");
+    return JSON.parse(localStorage.getItem(KEY()) ?? "null");
   } catch {
     return null;
   }
@@ -35,8 +37,8 @@ function load(): Running | null {
 
 function save(r: Running | null) {
   try {
-    if (r) localStorage.setItem(KEY, JSON.stringify(r));
-    else localStorage.removeItem(KEY);
+    if (r) localStorage.setItem(KEY(), JSON.stringify(r));
+    else localStorage.removeItem(KEY());
   } catch {}
 }
 

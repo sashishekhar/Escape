@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { logAttempt } from "@/app/actions/log";
+import { storageKey } from "@/lib/storage-key";
 import { todayIST } from "@/lib/dates";
 import {
   OUTBOX_KEY,
@@ -15,6 +16,7 @@ import {
 
 // Device-local store for logs waiting to sync (see lib/outbox.ts). One module-level cache, shared by
 // every component through useSyncExternalStore, and kept in step across tabs via the storage event.
+// The key is per identity (lib/storage-key.ts): a demo's queue is kept apart from the owner's.
 
 const EMPTY: OutboxLog[] = [];
 const listeners = new Set<() => void>();
@@ -29,20 +31,20 @@ function storage(): Storage | null {
 }
 
 function snapshot(): OutboxLog[] {
-  cache ??= readOutbox(storage());
+  cache ??= readOutbox(storage(), storageKey(OUTBOX_KEY));
   return cache;
 }
 
 function save(logs: OutboxLog[]) {
   cache = logs;
-  writeOutbox(storage(), logs);
+  writeOutbox(storage(), logs, storageKey(OUTBOX_KEY));
   listeners.forEach((l) => l());
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
   const onStorage = (e: StorageEvent) => {
-    if (e.key !== OUTBOX_KEY) return;
+    if (e.key !== storageKey(OUTBOX_KEY)) return;
     cache = null;
     listener();
   };
@@ -86,6 +88,12 @@ export async function submitLog(input: Omit<OutboxLog, "clientId" | "doneOn">): 
     const res = await logAttempt(log);
     if (res.success) return { status: "sent", nextDueOn: res.data?.nextDueOn ?? null };
     if (res.code === "AUTH") return queue("Saved on this device. Log in again to sync it.");
+    if (res.code === "DEMO_EXPIRED") {
+      // A full load on purpose: every client cache of the ended demo goes with it
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/demo/ended");
+      return { status: "error", error: res.error };
+    }
     return { status: "error", error: res.error };
   } catch {
     return queue("No connection. Saved offline, it syncs automatically.");

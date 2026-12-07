@@ -10,12 +10,14 @@ export const BACKUP_VERSION = 1;
 
 type Db = Pick<PrismaClient, "item" | "attempt" | "review" | "setting">;
 
-export async function exportBackup(db: Db, now = new Date()) {
+/** One workspace's rows (the owner's: the live database holds no other). */
+export async function exportBackup(db: Db, workspaceId: string, now = new Date()) {
+  const where = { workspaceId };
   const [items, attempts, reviews, settings] = await Promise.all([
-    db.item.findMany({ orderBy: { createdAt: "asc" } }),
-    db.attempt.findMany({ orderBy: { createdAt: "asc" } }),
-    db.review.findMany({ orderBy: { createdAt: "asc" } }),
-    db.setting.findMany(),
+    db.item.findMany({ where, orderBy: { createdAt: "asc" } }),
+    db.attempt.findMany({ where, orderBy: { createdAt: "asc" } }),
+    db.review.findMany({ where, orderBy: { createdAt: "asc" } }),
+    db.setting.findMany({ where }),
   ]);
   return { app: "escape" as const, version: BACKUP_VERSION, exportedAt: now.toISOString(), items, attempts, reviews, settings };
 }
@@ -47,16 +49,23 @@ export function parseBackup(json: unknown): Backup {
   return parsed.data;
 }
 
-type TxDb = Pick<Prisma.TransactionClient, "item" | "attempt" | "review" | "setting">;
+type TxDb = Pick<Prisma.TransactionClient, "item" | "attempt" | "review" | "setting" | "workspace" | "$executeRaw">;
 
 /**
  * Writes a backup into an empty database. Items go in first without their `afterId` links
  * (they point at each other), then the links, then reviews, attempts (which reference reviews) and settings.
  * Dates arrive as ISO strings, which Prisma accepts for DateTime columns.
+ * Backups from before workspaces (Dec 2026) have no workspaceId: their rows take the column default, "owner".
  */
 export async function restoreBackup(db: TxDb, backup: Backup): Promise<Record<string, number>> {
   const [items, attempts] = await Promise.all([db.item.count(), db.attempt.count()]);
   if (items || attempts) throw new Error(`Target database isn't empty (${items} items, ${attempts} attempts). Restore into an empty database.`);
+
+  // Every row belongs to a workspace; backups only ever hold the owner's
+  const workspaceIds = new Set(
+    [...backup.items, ...backup.attempts, ...backup.reviews, ...backup.settings].map((r) => (r.workspaceId as string | undefined) ?? "owner")
+  );
+  for (const id of workspaceIds) await db.workspace.upsert({ where: { id }, create: { id }, update: {} });
 
   const links = backup.items.filter((i) => i.afterId).map((i) => ({ id: i.id as string, afterId: i.afterId as string }));
   await db.item.createMany({ data: backup.items.map((i) => ({ ...i, afterId: null })) as Prisma.ItemCreateManyInput[] });
@@ -64,6 +73,8 @@ export async function restoreBackup(db: TxDb, backup: Backup): Promise<Record<st
   await db.review.createMany({ data: backup.reviews as Prisma.ReviewCreateManyInput[] });
   await db.attempt.createMany({ data: backup.attempts as Prisma.AttemptCreateManyInput[] });
   await db.setting.createMany({ data: backup.settings as Prisma.SettingCreateManyInput[] });
+  // Settings keep their ids: move the id sequence past them so a later insert can't collide
+  await db.$executeRaw`SELECT setval(pg_get_serial_sequence('"Setting"', 'id'), GREATEST((SELECT COALESCE(MAX("id"), 0) FROM "Setting"), 1))`;
 
   return { items: backup.items.length, attempts: backup.attempts.length, reviews: backup.reviews.length, settings: backup.settings.length };
 }
