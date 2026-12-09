@@ -1,16 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { after } from "next/server";
 import type { ActionResult } from "@/lib/action";
-import { SESSION_COOKIE, verifySession } from "@/lib/auth";
 import { DEMO } from "@/lib/demo/config";
 import { DemoError, createDemoSession, endDemoSession, resetDemoWorkspace, sweepDemoSessions } from "@/lib/demo/session";
 import { DEMO_COOKIE, DEMO_NS_COOKIE, newNamespace } from "@/lib/demo/token";
 import { getScope, isDenied } from "@/lib/identity";
 import { demoEnabled, getDemoPrisma } from "@/lib/prisma";
-import { authEnabled } from "@/lib/session";
+import { clientIp } from "@/lib/client-ip";
 
 /**
  * Demo lifecycle actions (DEMO.md). Server Actions, so Next.js checks the Origin header against the
@@ -26,24 +25,18 @@ async function clearDemoCookies() {
   jar.delete(DEMO_NS_COOKIE);
 }
 
-/** Client IP as Vercel reports it (it overwrites these headers, so the client can't choose them). */
-async function clientIp(): Promise<string> {
-  const h = await headers();
-  return h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-}
-
 export async function startDemo(): Promise<ActionResult> {
   if (!demoEnabled()) return { success: false, error: "The demo isn't available right now." };
   const ipSecret = process.env.DEMO_SECRET ?? process.env.CRON_SECRET;
   if (!ipSecret) return { success: false, error: "The demo isn't available right now." };
 
   const jar = await cookies();
-  // One identity per browser: the owner previews the demo in a private window
-  if (authEnabled() && verifySession(jar.get(SESSION_COOKIE)?.value, process.env.APP_PASSWORD)) {
-    return { success: false, error: "You're logged in as the owner. Open the demo in a private window." };
+  const current = await getScope();
+  // One identity per browser: a signed-in account previews the demo in a private window
+  if (!isDenied(current) && current.kind === "user") {
+    return { success: false, error: "You're logged in. Open the demo in a private window." };
   }
   // Already in a live demo: carry on with it rather than starting another
-  const current = await getScope();
   if (!isDenied(current) && current.kind === "demo") return { success: true };
 
   try {

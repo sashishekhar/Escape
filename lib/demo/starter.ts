@@ -1,17 +1,18 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "../../generated/prisma/client";
-import { buildSeedItems, type Seed } from "../../prisma/seed-items";
 import { addDays, toDbDate, type ISODate } from "../dates";
 import { APPLICATION_KIND } from "../pipeline";
 import { planReviews } from "../review";
+import { buildWorkspaceItems } from "../starter";
 import { PROBLEM_KIND, type Result, type Track } from "../types";
+
+export { isPersonalSeed } from "../starter";
 
 /**
  * The starter workspace every demo begins with, and returns to on reset.
  *
- * - Content: the public syllabus from seed/*.json (the same curriculum the app ships with), minus
- *   anything about the owner: the owner's career plan (CAREER seed tasks) and the walkthroughs of the
- *   owner's own projects. Nothing is read from the owner's database.
+ * - Content: the generic syllabus every new account gets (lib/starter.ts), so nothing about the owner.
+ *   Nothing is read from any database.
  * - Progress: fictional and deterministic. The program started 20 days ago; a handful of items per track
  *   are done with made-up notes; spaced reviews follow from the real review planner; three fictional job
  *   applications. Dates are relative to the day the demo starts, so it always looks mid-program.
@@ -20,6 +21,8 @@ import { PROBLEM_KIND, type Result, type Track } from "../types";
  */
 
 export const DEMO_START_DAYS_AGO = 20;
+/** A demo runs the original 16-week plan */
+const DEMO_WEEKS = 16;
 
 /** How many items per track start out done (in syllabus order, respecting follow-up chains). */
 const DONE_PER_TRACK: Partial<Record<Track, number>> = { DSA: 12, HLD: 4, LLD: 4, WEBDEV: 4, AI: 4 };
@@ -36,25 +39,12 @@ const NOTES = [
 /** Results by position: mostly clean, a few hinted, one miss, so every review path shows up. */
 const RESULTS: Result[] = ["CLEAN", "CLEAN", "HINTED", "CLEAN", "CLEAN", "FAILED", "CLEAN", "HINTED", "CLEAN", "CLEAN", "CLEAN", "HINTED"];
 
-const FICTIONAL_CAREER_TASKS = [
-  { title: "Tighten the resume's project section (impact first, one line each)", estMinutes: 60 },
-  { title: "Write a 2-minute 'tell me about yourself' and say it out loud", estMinutes: 30 },
-  { title: "Shortlist 10 companies that hire remotely for this stack", estMinutes: 45 },
-];
-
 /** Fictional companies only. */
 const APPLICATIONS = [
   { company: "Lumenfield Labs", role: "Frontend Engineer", stage: "ROUND_1", appliedDaysAgo: 9, nextStepIn: 1, notes: "Round 1: live coding, 45 min. Revise arrays and hash maps." },
   { company: "Quarrybyte", role: "Full-stack Developer", stage: "APPLIED", appliedDaysAgo: 4, nextStepIn: 3, notes: null },
   { company: "Bluefin Health", role: "Software Engineer", stage: "REJECTED", appliedDaysAgo: 15, nextStepIn: null, notes: "Rejected after the OA. Ask for feedback." },
 ];
-
-/** Seed items that are about the owner rather than the curriculum. */
-export function isPersonalSeed(seed: Pick<Seed, "track" | "kind" | "url" | "key">): boolean {
-  if (seed.track === "CAREER") return true;
-  if (seed.kind === "WALKTHROUGH") return true;
-  return /walkthrough/i.test(seed.url ?? "") || /walkthrough/i.test(seed.key);
-}
 
 export interface Starter {
   items: Prisma.ItemCreateManyInput[];
@@ -68,39 +58,8 @@ const at = (date: ISODate, minute: number) => new Date(new Date(`${date}T04:30:0
 export function buildStarter(workspaceId: string, today: ISODate, newId: () => string = randomUUID): Starter {
   const startDate = addDays(today, -DEMO_START_DAYS_AGO);
 
-  // Curriculum without the owner's material; follow-ups of a dropped item go too
-  const kept: Seed[] = [];
-  const keptKeys = new Set<string>();
-  for (const seed of buildSeedItems()) {
-    if (isPersonalSeed(seed)) continue;
-    if (seed.afterKey && !keptKeys.has(seed.afterKey)) continue;
-    kept.push(seed);
-    keptKeys.add(seed.key);
-  }
-
-  const idOf = new Map(kept.map((s) => [s.key, newId()]));
-  const items: Prisma.ItemCreateManyInput[] = kept.map(({ afterKey, ...seed }) => ({
-    ...seed,
-    id: idOf.get(seed.key)!,
-    workspaceId,
-    afterId: afterKey ? idOf.get(afterKey)! : null,
-  }));
-
-  // Fictional career tasks and applications in place of the owner's
-  const careerOrder = Math.max(0, ...items.filter((i) => i.track === "CAREER").map((i) => i.order)) + 10;
-  FICTIONAL_CAREER_TASKS.forEach((t, n) =>
-    items.push({
-      id: newId(),
-      workspaceId,
-      key: `demo:career:${n + 1}`,
-      track: "CAREER",
-      kind: "TASK",
-      title: t.title,
-      mode: "DESK",
-      estMinutes: t.estMinutes,
-      order: careerOrder + n * 10,
-    })
-  );
+  // The generic syllabus, plus fictional applications
+  const items = buildWorkspaceItems(workspaceId, startDate, DEMO_WEEKS, newId);
   APPLICATIONS.forEach((a, n) =>
     items.push({
       id: newId(),
@@ -171,7 +130,7 @@ export function buildStarter(workspaceId: string, today: ISODate, newId: () => s
     }
   });
 
-  return { items, attempts, reviews, setting: { workspaceId, startDate: toDbDate(startDate), lowEnergyDates: [] } };
+  return { items, attempts, reviews, setting: { workspaceId, startDate: toDbDate(startDate), lowEnergyDates: [], studyMode: "SCHEDULER" } };
 }
 
 /** Writes the starter into an empty workspace. Every row carries the workspaceId explicitly. */

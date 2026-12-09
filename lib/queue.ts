@@ -1,16 +1,6 @@
 import { weekday, type ISODate } from "./dates";
-import {
-  DAILY_BUDGET,
-  DSA_REVIEW_SHARE,
-  FLASHCARD_CAP,
-  PROGRAM_WEEKS,
-  MAX_OPEN_FOLLOWUPS,
-  isKeepWarm,
-  phaseFor,
-  programDay,
-  programWeek,
-  type Phase,
-} from "./program";
+import { DSA_REVIEW_SHARE, FLASHCARD_CAP, MAX_OPEN_FOLLOWUPS, type Phase } from "./program";
+import { ORIGINAL_PLAN, dailyBudget, isPlanOver, planDay, planPhase, planWeek, programWeeks, sundayTemplate, type PlanConfig } from "./plan";
 import type { DayMode } from "./day-mode";
 import { patternKey, rankDsa } from "./strength";
 import { REVISE_KIND, type ItemStatus, type Mode, type Track } from "./types";
@@ -31,6 +21,8 @@ export interface QueueItem {
   diagnostic?: boolean;
   /** Bonus items are served after core ones where order would otherwise mix them */
   priority?: "CORE" | "STRETCH";
+  /** Finished in the Study section: extra work, so it never counts toward today's plan */
+  studyDone?: boolean;
 }
 
 export interface QueueReview {
@@ -70,6 +62,8 @@ export interface Section {
 export interface Today {
   date: ISODate;
   day: number;
+  /** Program length in days (the user's plan) */
+  days: number;
   week: number;
   phase: Phase;
   dayType: "WEEKDAY" | "SUNDAY";
@@ -88,6 +82,10 @@ const CONTEST: StaticBlock = {
 const RETRO: StaticBlock = {
   title: "Weekly retro",
   note: "Check Progress, pick next week's weak patterns, reorder backlogs.",
+};
+const REST_SUNDAY: StaticBlock = {
+  title: "Sunday off. Your plan keeps Sundays free.",
+  note: "Nothing planned. Due flashcards are here if you want them; everything else waits for Monday.",
 };
 const DAY_OFF: StaticBlock = {
   title: "Day off. Nothing planned.",
@@ -127,15 +125,19 @@ export function buildToday(args: {
   dayMode?: DayMode;
   /** Pattern → strength 0–1 from solves before today (lib/strength.ts). Empty keeps backlog order. */
   dsaStrength?: Map<string, number>;
+  /** The user's program (lib/plan.ts); unset parts are the original plan */
+  plan?: Partial<Omit<PlanConfig, "startDate">>;
 }): Today {
   const { date, startDate, items, reviews, dsaStrength = new Map<string, number>() } = args;
+  const plan: PlanConfig = { startDate, ...ORIGINAL_PLAN, ...args.plan };
+  const inPlan = (t: Track) => plan.tracks.includes(t);
   const dayMode: DayMode = args.dayMode ?? (args.lowEnergy ? "EASY" : "NORMAL");
   const lowEnergy = dayMode === "EASY";
-  const week = programWeek(date, startDate);
-  const keepWarm = isKeepWarm(date, startDate);
-  const phase: Phase = keepWarm ? "KEEP_WARM" : phaseFor(week);
+  const week = planWeek(date, plan);
+  const keepWarm = isPlanOver(date, plan);
+  const phase: Phase = keepWarm ? "KEEP_WARM" : planPhase(week, programWeeks(plan));
   // Final week (roadmap-v1 §1.5): every FAILED/HINTED problem comes back as a rematch, due or not
-  const sweep = !keepWarm && phase === "PERFORM" && week === PROGRAM_WEEKS;
+  const sweep = !keepWarm && phase === "PERFORM" && week === programWeeks(plan) && inPlan("DSA");
   // Only while weak rematches are actually waiting do they get the whole DSA block
   const sweeping = sweep && reviews.some((r) => r.weak && r.status === "PENDING" && r.track === "DSA" && r.mode === "DESK");
   // Keep-warm Sundays are ordinary light days, not the 12-hour template
@@ -145,7 +147,7 @@ export function buildToday(args: {
   const byId = new Map(items.map((i) => [i.id, i]));
   const used = new Set<string>();
 
-  const doneToday = (i: QueueItem) => i.status === "DONE" && i.completedOn === date;
+  const doneToday = (i: QueueItem) => i.status === "DONE" && i.completedOn === date && !i.studyDone;
   const available = (i: QueueItem) => {
     if (i.status !== "TODO") return false;
     if (i.availableOn && i.availableOn > date) return false;
@@ -177,7 +179,7 @@ export function buildToday(args: {
    * who goes first every other day, so a short budget doesn't always go to practice, and a long lecture
    * (which may only run over as the first item) gets its day too.
    */
-  const learnFirst = programDay(date, startDate) % 2 === 0;
+  const learnFirst = planDay(date, plan) % 2 === 0;
   const queuesOf = (track: Track, sunday = false): { queues: QueueItem[][]; firstFit: boolean[] } => {
     const doing =
       track === "DSA"
@@ -247,7 +249,7 @@ export function buildToday(args: {
     block,
   });
 
-  const base = { date, day: programDay(date, startDate), week, phase, dayMode, lowEnergy, dayType: weekday(date) === 0 ? ("SUNDAY" as const) : ("WEEKDAY" as const) };
+  const base = { date, day: planDay(date, plan), days: plan.days, week, phase, dayMode, lowEnergy, dayType: weekday(date) === 0 ? ("SUNDAY" as const) : ("WEEKDAY" as const) };
 
   // Off: nothing planned; due flashcards stay available, marked optional
   if (dayMode === "OFF") {
@@ -259,9 +261,15 @@ export function buildToday(args: {
     return { ...base, sections: [section("warmup", "Interview warm-up", 30, [], WARMUP)] };
   }
 
+  // A plan that keeps Sundays free: due flashcards stay available, marked optional (keep-warm Sundays are ordinary days)
+  if (weekday(date) === 0 && !keepWarm && plan.sundayMinutes === 0) {
+    const cards = takeReviews(flashcardReviews(), FLASHCARD_CAP);
+    return { ...base, sections: dropEmpty([section("rest", "Sunday off", 0, [], REST_SUNDAY), section("flashcards", "Optional flashcards", FLASHCARD_CAP, cards)]) };
+  }
+
   /** Time nobody used goes to the tracks that still have work, in this order; returns what's still left. */
   const spread = (spare: number, entriesByTrack: Map<Track, Entry[]>, sunday = false) => {
-    for (const track of SPARE_ORDER) {
+    for (const track of SPARE_ORDER.filter(inPlan)) {
       if (spare < 10) break;
       const q = queuesOf(track, sunday);
       const extra = take(fillTakingTurns(spare, 0, q.queues, q.firstFit));
@@ -272,6 +280,7 @@ export function buildToday(args: {
   };
 
   if (isSunday) {
+    const SUNDAY = sundayTemplate(plan);
     // Fixed blocks first. A block may take one oversized task only while DSA upsolving and review
     // catch-up can still give up that much time, so two long tasks can't overrun the day.
     let slack = scale(SUNDAY.DSA) + scale(SUNDAY.CATCH_UP);
@@ -289,19 +298,20 @@ export function buildToday(args: {
     const spare = blocks.reduce((n, [budget, entries]) => n + unused(budget, entries), 0);
     // Oversized tasks are paid for out of DSA upsolving, then review catch-up
     let over = blocks.reduce((n, [budget, entries]) => n + Math.max(0, sum(entries) - budget), 0);
-    const dsaBudget = Math.max(0, scale(SUNDAY.DSA) + spare - over);
+    // Without DSA in the plan, spare block time stays spare rather than becoming DSA upsolving
+    const dsaBudget = inPlan("DSA") ? Math.max(0, scale(SUNDAY.DSA) + spare - over) : 0;
     over = Math.max(0, over - scale(SUNDAY.DSA) - spare);
-    const upsolve = fillTrack("DSA", dsaBudget, 0, Math.min(scale(60), dsaBudget), true);
+    const upsolve = dsaBudget > 0 ? fillTrack("DSA", dsaBudget, 0, Math.min(scale(60), dsaBudget), true) : [];
     const catchUpBudget = Math.max(0, scale(SUNDAY.CATCH_UP) - over);
     const catchUp = takeReviews(reviewCandidates(() => true), catchUpBudget);
     // Whatever DSA couldn't use goes to the other tracks
     const byTrack = new Map<Track, Entry[]>([["DSA", upsolve], ["LLD", lld], ["HLD", hld], ["WEBDEV", webdev], ["AI", ai], ["CAREER", career]]);
-    spread(dsaBudget - sum(upsolve), byTrack, true);
+    spread(inPlan("DSA") ? dsaBudget - sum(upsolve) : spare, byTrack, true);
 
     return {
       ...base,
       sections: dropEmpty([
-        section("contest", "Contest", SUNDAY.CONTEST, [], CONTEST),
+        ...(SUNDAY.CONTEST > 0 ? [section("contest", "Contest", SUNDAY.CONTEST, [], CONTEST)] : []),
         section("upsolve", "Upsolve + DSA", dsaBudget, upsolve),
         section("lld", "LLD machine coding", scale(SUNDAY.LLD), lld),
         section("hld", "HLD mock design", scale(SUNDAY.HLD), hld),
@@ -309,19 +319,19 @@ export function buildToday(args: {
         section("ai", "AI engineering", scale(SUNDAY.AI), ai),
         section("reviews", "Review catch-up", catchUpBudget, catchUp),
         section("career", "Career", scale(SUNDAY.CAREER), career),
-        section("retro", "Retro", SUNDAY.RETRO, [], RETRO),
+        ...(SUNDAY.RETRO > 0 ? [section("retro", "Retro", SUNDAY.RETRO, [], RETRO)] : []),
       ]),
     };
   }
 
   // Weekday (and every keep-warm day): one pool, per-track budgets
-  const b = DAILY_BUDGET[phase];
+  const b = dailyBudget(plan, phase);
   const dayTotal = scale(Object.values(b).reduce((n, m) => n + m, 0));
   // Due flashcards lead the day (Features §2: reviews first)
   const flashcards = takeReviews(flashcardReviews(), scale(b.CARDS));
   // First Perform week (before the final-week sweep): a timed set on Mon/Wed/Fri comes out of the DSA time
   // (roadmap-v1 §1.4). Three a week, not daily: the program simulation shows daily sets leave DSA core unfinished.
-  const mockDay = phase === "PERFORM" && !sweep && [1, 3, 5].includes(weekday(date));
+  const mockDay = phase === "PERFORM" && !sweep && inPlan("DSA") && performWeeksLeft(week, plan) === 2 && [1, 3, 5].includes(weekday(date));
   const mockBudget = mockDay ? scale(MOCK_MINUTES) : 0;
 
   // The smaller tracks first, each within its budget; DSA gets the rest of the day (what they leave, or
@@ -337,11 +347,12 @@ export function buildToday(args: {
     byTrack.set(track, entries);
     room -= sum(entries);
   }
-  const dsaBudget = Math.max(0, room);
-  const dsa = fillTrack("DSA", dsaBudget, 0, Math.round(dsaBudget * (sweeping ? 1 : DSA_REVIEW_SHARE)));
+  // DSA gets the rest of the day when it's in the plan; otherwise the rest is spare for the kept tracks
+  const dsaBudget = inPlan("DSA") ? Math.max(0, room) : 0;
+  const dsa = dsaBudget > 0 ? fillTrack("DSA", dsaBudget, 0, Math.round(dsaBudget * (sweeping ? 1 : DSA_REVIEW_SHARE))) : [];
   byTrack.set("DSA", dsa);
   // Keep warm is a deliberately light day: no extra work for its unused time
-  const spare = keepWarm ? 0 : spread(dsaBudget - sum(dsa), byTrack);
+  const spare = keepWarm ? 0 : spread(inPlan("DSA") ? dsaBudget - sum(dsa) : Math.max(0, room), byTrack);
 
   const track = (key: string, title: string, t: Track) => section(key, title, t === "DSA" ? dsaBudget : scale(b[t as keyof typeof b]), byTrack.get(t) ?? []);
   return {
@@ -360,11 +371,10 @@ export function buildToday(args: {
   };
 }
 
-/**
- * Sunday template, 12 h (Features §6): contest, DSA upsolving, LLD machine coding, HLD mock design,
- * WebDev, AI engineering, review catch-up, career and the retro.
- */
-const SUNDAY = { CONTEST: 90, DSA: 90, LLD: 120, HLD: 90, WEBDEV: 90, AI: 90, CATCH_UP: 60, CAREER: 60, RETRO: 30 };
+/** Weeks of Perform left including this one: timed sets run in the first of two Perform weeks only. */
+function performWeeksLeft(week: number, plan: PlanConfig): number {
+  return programWeeks(plan) - week + 1;
+}
 
 /** Where unused time goes once DSA has had its turn (DSA itself gets it first). */
 const SPARE_ORDER: Track[] = ["DSA", "WEBDEV", "LLD", "AI", "HLD"];

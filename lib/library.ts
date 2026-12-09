@@ -2,10 +2,10 @@ import { fromDbDate, type ISODate } from "./dates";
 import { isRealNote } from "./mock";
 import { APPLICATION_KIND } from "./pipeline";
 import type { Db } from "./workspace";
-import { PROGRAM_START, programEnd } from "./program";
+import { planEnd, planFromSetting } from "./plan";
 import { planRoadmap } from "./roadmap";
 import type { CardItem } from "./today";
-import type { ItemStatus, Result } from "./types";
+import type { ItemStatus, Result, Track } from "./types";
 
 export interface LibraryItem extends CardItem {
   priority: "CORE" | "STRETCH";
@@ -24,6 +24,8 @@ export interface Library {
   today: ISODate;
   startDate: ISODate;
   endDate: ISODate;
+  /** Tracks in the user's plan (the Library shows these) */
+  tracks: Track[];
   /** Roadmap order: by planned day, then backlog order; unplanned and skipped last */
   items: LibraryItem[];
 }
@@ -34,15 +36,17 @@ export async function getLibrary(db: Db, today: ISODate): Promise<Library> {
     db.item.findMany({
       where: { kind: { not: APPLICATION_KIND } },
       include: {
-        attempts: { orderBy: { createdAt: "desc" }, take: 5, select: { note: true, result: true, reviewId: true } },
+        attempts: { where: { source: "PLAN" }, orderBy: { createdAt: "desc" }, take: 5, select: { note: true, result: true, reviewId: true } },
         after: { select: { title: true, status: true } },
       },
     }),
     db.setting.findFirst(),
   ]);
-  const startDate = setting ? fromDbDate(setting.startDate) : PROGRAM_START;
+  const plan = planFromSetting(setting);
+  const startDate = plan.startDate;
   const { plannedOn } = planRoadmap({
     startDate,
+    plan,
     items: rows.map((i) => ({
       id: i.id,
       track: i.track,
@@ -93,5 +97,5 @@ export async function getLibrary(db: Db, today: ISODate): Promise<Library> {
       (a.plannedOn ?? "").localeCompare(b.plannedOn ?? "") ||
       orderOf.get(a.id)! - orderOf.get(b.id)!
   );
-  return { today, startDate, endDate: programEnd(startDate), items };
+  return { today, startDate, endDate: planEnd(plan), tracks: plan.tracks, items };
 }

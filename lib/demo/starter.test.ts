@@ -19,7 +19,7 @@ describe("demo starter workspace", () => {
   });
 
   it("leaves out everything about the owner", () => {
-    expect(s.items.some((i) => isPersonalSeed({ ...i, url: i.url ?? null }) && !i.key.startsWith("demo:"))).toBe(false);
+    expect(s.items.some((i) => isPersonalSeed({ ...i, url: i.url ?? null }) && !/^(demo:|career:generic:)/.test(i.key))).toBe(false);
     const careerSeedTitles = buildSeedItems()
       .filter((x) => x.track === "CAREER")
       .map((x) => x.title);

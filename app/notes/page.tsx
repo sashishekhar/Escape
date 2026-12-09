@@ -23,7 +23,7 @@ export default function NotesPage() {
 async function Notes() {
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
-  const { db } = await requirePageScope();
+  const { db } = await requirePageScope({ scheduler: true });
   return (
     <div className="space-y-5">
       <Link href="/notes/sheet" className={cn(buttonVariants(), PX_BTN.secondary)}>

@@ -1,7 +1,7 @@
 import type { TrackProgress } from "./data";
 import { addDays } from "./dates";
 import { DAY_MODE_LABEL } from "./day-mode";
-import { PHASE_LABEL, PROGRAM_DAYS } from "./program";
+import { PHASE_LABEL } from "./program";
 import type { TodayView, ViewSection } from "./today";
 import { formatMinutes } from "./track-style";
 import { TRACK_LABEL } from "./types";
@@ -59,7 +59,7 @@ export function renderMorningEmail(args: {
     (view.phase === "KEEP_WARM"
       ? `${PHASE_LABEL[view.phase]}: the program is done, staying sharp for interviews`
       : view.day >= 1
-      ? `Week ${view.week} · Day ${view.day}/${PROGRAM_DAYS} · ${PHASE_LABEL[view.phase]}`
+      ? `Week ${view.week} · Day ${view.day}/${view.days} · ${PHASE_LABEL[view.phase]}`
       : `Starts in ${1 - view.day} day${view.day === 0 ? "" : "s"}`) + modeNote;
   const sections = view.sections;
   const total = minutes(sections);

@@ -23,7 +23,7 @@ async function Today() {
   await connection();
 
   if (!process.env.DATABASE_URL) return <MissingDb />;
-  const { db } = await requirePageScope();
+  const { db } = await requirePageScope({ scheduler: true });
 
   const view = await getTodayView(db, todayIST());
   return (

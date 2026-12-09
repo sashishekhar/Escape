@@ -12,35 +12,16 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ISODate } from "@/lib/dates";
 import type { Library, LibraryItem } from "@/lib/library";
 import { RESULT_STYLE, TRACK_STYLE, formatMinutes } from "@/lib/track-style";
-import { TRACK_LABEL, type Track } from "@/lib/types";
+import { KIND_LABEL, TRACK_LABEL, type Track } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-const TRACKS: Track[] = ["DSA", "HLD", "LLD", "WEBDEV", "AI", "CAREER"];
-
-const KIND_LABEL: Record<string, string> = {
-  PROBLEM: "Problem",
-  REVISE: "Revision",
-  WATCH: "Video",
-  STUDY: "Worked solution",
-  RECALL: "Recall",
-  IMPLEMENT: "Implement",
-  CONCEPT: "Concept",
-  CHEATSHEET: "Cheat sheet",
-  READ: "Code walkthrough",
-  EXERCISE: "JS exercise",
-  WALKTHROUGH: "Project task",
-  HANDS_ON: "Hands-on",
-  MOCK_WATCH: "Mock to watch",
-  TASK: "Task",
-};
 
 const fmt = (d: ISODate, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { ...opts, timeZone: "UTC" });
 
 /** Every quest, one vertical at a time, in roadmap order. Clearing one here logs it like on Today, so Today adjusts. */
 export function LibraryView({ library }: { library: Library }) {
-  const { today } = library;
-  const [track, setTrack] = useState<Track>("DSA");
+  const { today, tracks: TRACKS } = library;
+  const [track, setTrack] = useState<Track>(TRACKS[0] ?? "DSA");
   const [backlogOnly, setBacklogOnly] = useState(false);
   const [hideCleared, setHideCleared] = useState(false);
   const [query, setQuery] = useState("");

@@ -23,7 +23,7 @@ export default function RevisionSheetPage() {
 async function Sheet() {
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
-  const { db } = await requirePageScope();
+  const { db } = await requirePageScope({ scheduler: true });
   const tracks = await getRevisionSheet(db);
 
   return (

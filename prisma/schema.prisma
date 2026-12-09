@@ -50,6 +50,19 @@ enum ReviewStatus {
   DONE
 }
 
+/// How a user studies (Setting.studyMode): the auto-planned program, or self-study only. Null = not onboarded yet.
+enum StudyMode {
+  SCHEDULER
+  SELF_STUDY
+}
+
+/// Where an attempt or review belongs: the auto-planned program (Today, Cards) or the Study section.
+/// Study work is extra on top of Today's plan and its notes, time and flashcards stay inside Study.
+enum Source {
+  PLAN
+  STUDY
+}
+
 /// Demo sessions (lib/demo): ACTIVE until it expires, is ended, or the cleanup sweep finds it past its time.
 enum DemoStatus {
   ACTIVE
@@ -58,9 +71,10 @@ enum DemoStatus {
 }
 
 /**
- * Owner of every user-owned row. The live database holds exactly one, id "owner" (OWNER_WORKSPACE_ID in
- * lib/workspace.ts). The demo database (DEMO_DATABASE_URL) holds one per demo session and never an "owner" row,
- * so a demo write that somehow lost its workspaceId falls back to "owner" and fails its foreign key.
+ * Owner of every user-owned row. The live database holds one per user account: the original owner's is
+ * id "owner" (OWNER_WORKSPACE_ID in lib/workspace.ts), every later signup gets a cuid. The demo database
+ * (DEMO_DATABASE_URL) holds one per demo session and never an "owner" row, so a demo write that somehow
+ * lost its workspaceId falls back to "owner" and fails its foreign key.
  */
 model Workspace {
   id          String       @id @default(cuid())
@@ -70,6 +84,46 @@ model Workspace {
   reviews     Review[]
   setting     Setting?
   demoSession DemoSession?
+  user        User?
+}
+
+/// A registered account (lib/accounts.ts). One workspace each; deleting the workspace deletes the user.
+model User {
+  id           String    @id @default(cuid())
+  /// Stored lowercased and trimmed
+  email        String    @unique
+  name         String?
+  /// scrypt$N$r$p$salt$hash (lib/password.ts)
+  passwordHash String
+  workspaceId  String    @unique
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  sessions     Session[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+/// A signed-in browser. The cookie holds a random token; only its SHA-256 is stored (lib/auth.ts).
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  /// Sliding: pushed forward (at most daily) while the session is used
+  expiresAt  DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// One throttled event (failed login, signup) per row, keyed by a hashed bucket (lib/rate-limit.ts)
+model RateLimitEvent {
+  id        String   @id @default(cuid())
+  bucket    String
+  createdAt DateTime @default(now())
+
+  @@index([bucket, createdAt])
 }
 
 /// A visitor's temporary demo (lib/demo/session.ts). Only the SHA-256 of the cookie token is stored.
@@ -149,6 +203,7 @@ model Attempt {
   minutes     Int
   confidence  Int
   note        String?
+  source      Source    @default(PLAN)
   createdAt   DateTime  @default(now())
 
   @@index([workspaceId, doneOn])
@@ -168,18 +223,31 @@ model Review {
   step        Int          @default(0)
   status      ReviewStatus @default(PENDING)
   completedOn DateTime?    @db.Date
+  /// Study flashcards and rematches show only in the Study section; PLAN ones on Today and Cards
+  source      Source       @default(PLAN)
   attempts    Attempt[]
   createdAt   DateTime     @default(now())
 
   @@index([workspaceId, status, dueOn])
 }
 
-/// One per workspace (the live database's row is id 1, workspace "owner")
+/// One per workspace (the live database's original row is id 1, workspace "owner")
 model Setting {
-  id             Int       @id @default(autoincrement())
-  workspaceId    String    @unique @default("owner")
-  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  startDate      DateTime  @db.Date
+  id             Int        @id @default(autoincrement())
+  workspaceId    String     @unique @default("owner")
+  workspace      Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  startDate      DateTime   @db.Date
   /// IST dates (YYYY-MM-DD) where low-energy mode is on
   lowEnergyDates String[]
+  /// Null until the user picks how to study (/onboarding)
+  studyMode      StudyMode?
+  /// The auto-planned program (lib/plan.ts): its length, tracks and daily time. Defaults are the original owner's plan.
+  programDays    Int        @default(111)
+  tracks         Track[]    @default([DSA, HLD, LLD, WEBDEV, AI, CAREER])
+  /// Mon–Sat minutes per day
+  weekdayMinutes Int        @default(360)
+  /// Sunday minutes; 0 makes Sunday a rest day
+  sundayMinutes  Int        @default(720)
+  /// Opted in to the 07:00 IST morning brief
+  emailBrief     Boolean    @default(false)
 }

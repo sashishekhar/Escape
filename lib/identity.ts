@@ -3,32 +3,32 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { ActionResult } from "./action";
-import { SESSION_COOKIE, verifySession } from "./auth";
+import { countSessions, resolveSession, type Account } from "./accounts";
+import { SESSION_COOKIE } from "./auth";
 import { DemoError, lockLiveSession, resolveDemoSession, type DemoContext } from "./demo/session";
 import { DEMO_COOKIE } from "./demo/token";
 import { pickIdentity } from "./identity-rule";
 import { demoEnabled, getDemoPrisma, prisma } from "./prisma";
-import { authEnabled } from "./session";
-import { OWNER_WORKSPACE_ID, ScopeError, scopedClient, type Db, type ScopedClient } from "./workspace";
+import { ScopeError, scopedClient, type Db, type ScopedClient } from "./workspace";
 
 /**
  * Who is asking, resolved on the server for every page, action and route (never from request data):
  *
- *   valid owner session cookie  → the owner's workspace in the live database
- *   demo cookie (demo enabled)  → that demo's workspace in the demo database, if the session is live
- *   no password set (dev only)  → owner
- *   otherwise                   → denied
+ *   valid account session cookie  → that account's workspace in the live database
+ *   demo cookie (demo enabled)     → that demo's workspace in the demo database, if the session is live
+ *   otherwise                      → denied
  *
- * A valid owner session wins over a demo cookie (only the owner can have one, so nothing of the owner's
- * can reach a visitor this way), and starting a demo is refused while an owner session is valid
- * (app/actions/demo.ts). A demo cookie never authenticates as the owner.
+ * A signed-in account wins over a demo cookie, and starting a demo is refused while signed in
+ * (app/actions/demo.ts). A demo cookie never authenticates as an account.
  */
 
 export interface Scope {
-  kind: "owner" | "demo";
+  kind: "user" | "demo";
   workspaceId: string;
   /** Every Item/Attempt/Review/Setting query through this is limited to `workspaceId` (lib/workspace.ts) */
   db: ScopedClient;
+  /** The signed-in account (kind "user") */
+  account: Account | null;
   demo: DemoContext | null;
 }
 
@@ -38,11 +38,11 @@ export const getScope = cache(async (): Promise<Scope | Denied> => {
   // Request time only: session checks read the clock, which Cache Components forbids while prerendering
   await connection();
   const jar = await cookies();
-  const ownerValid = authEnabled() && verifySession(jar.get(SESSION_COOKIE)?.value, process.env.APP_PASSWORD);
+  const account = await resolveSession(prisma, jar.get(SESSION_COOKIE)?.value);
   const demoToken = jar.get(DEMO_COOKIE)?.value;
-  const kind = pickIdentity({ authOn: authEnabled(), ownerValid, hasDemoCookie: demoToken !== undefined, demoOn: demoEnabled() });
+  const kind = pickIdentity({ userValid: !!account, hasDemoCookie: demoToken !== undefined, demoOn: demoEnabled() });
 
-  if (kind === "owner") return { kind, workspaceId: OWNER_WORKSPACE_ID, db: scopedClient(prisma, OWNER_WORKSPACE_ID), demo: null };
+  if (kind === "user" && account) return { kind, workspaceId: account.workspaceId, db: scopedClient(prisma, account.workspaceId), account, demo: null };
   if (kind === "none") return { denied: "login" };
 
   const resolved = await resolveDemoSession(getDemoPrisma(), demoToken);
@@ -51,15 +51,35 @@ export const getScope = cache(async (): Promise<Scope | Denied> => {
     return { denied: "demo-ended" };
   }
   const { session } = resolved;
-  return { kind: "demo", workspaceId: session.workspaceId, db: scopedClient(getDemoPrisma(), session.workspaceId), demo: session };
+  return { kind: "demo", workspaceId: session.workspaceId, db: scopedClient(getDemoPrisma(), session.workspaceId), account: null, demo: session };
 });
 
 export const isDenied = (s: Scope | Denied): s is Denied => "denied" in s;
 
-/** For pages: the scope, or a redirect to log in / to the demo-ended screen. */
-export async function requirePageScope(): Promise<Scope> {
+/** How this workspace studies (Setting.studyMode); null until onboarding. One query per request. */
+export const getStudyMode = cache(async (scope: Scope) => {
+  const setting = await scope.db.setting.findFirst({ select: { studyMode: true } });
+  return setting?.studyMode ?? null;
+});
+
+/** Live sessions of the signed-in account (Account page). */
+export async function accountSessionCount(scope: Scope): Promise<number> {
+  return scope.account ? countSessions(prisma, scope.account.userId) : 0;
+}
+
+/**
+ * For pages: the scope, or a redirect to log in / to the demo-ended screen. Every page except
+ * onboarding and the account page also needs a chosen study mode, and the auto-planned pages
+ * (`scheduler: true`) need the scheduler: self-study accounts go to /study.
+ */
+export async function requirePageScope(opts: { onboarding?: boolean; scheduler?: boolean } = {}): Promise<Scope> {
   const scope = await getScope();
   if (isDenied(scope)) redirect(scope.denied === "login" ? "/login" : "/demo/ended");
+  if (!opts.onboarding) {
+    const mode = await getStudyMode(scope);
+    if (!mode) redirect("/onboarding");
+    if (opts.scheduler && mode !== "SCHEDULER") redirect("/study");
+  }
   return scope;
 }
 

@@ -1,11 +1,13 @@
 import "dotenv/config";
+import { randomUUID } from "node:crypto";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaClient } from "../generated/prisma/client";
 import { fromDbDate, toDbDate } from "../lib/dates";
 import { PROGRAM_START } from "../lib/program";
-import { buildSeedItems, newItemOrders, seedUpdate, staleSeedKeys, untouchedStaleKeys } from "./seed-items";
+import { isPersonalSeed } from "../lib/starter";
+import { buildSeedItems, newItemOrders, seedUpdate, staleSeedKeys, untouchedStaleKeys, type Seed } from "./seed-items";
 
-/** The seed only ever writes the owner's workspace (lib/workspace.ts OWNER_WORKSPACE_ID) */
+/** The original owner's workspace (lib/workspace.ts OWNER_WORKSPACE_ID): the full syllabus, personal parts included */
 const workspaceId = "owner";
 
 const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL! }) });
@@ -14,12 +16,17 @@ const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString: pr
  * `npx prisma db seed`: safe at any time. Existing items get content updates only; new ones are appended.
  * `SEED_SYNC=1 npx prisma db seed`: before you've logged anything, make the backlogs match the seed files
  * exactly: remove syllabus items that were dropped, and reset order and core/bonus to the files.
- * Custom items and job applications are never touched. Refuses once any attempt exists.
- * Owner workspace only; refuses to run against the demo database (it holds visitors' workspaces).
+ * Custom items and job applications are never touched. Refuses once any attempt exists. (Owner only.)
+ *
+ * Every other account gets the same content refresh for its generic syllabus (lib/starter.ts): changed
+ * text and links, new items appended, dropped items removed only if never touched. Their order,
+ * bonus/core choices, progress and plan-dated career tasks are theirs and never touched.
+ * Refuses to run against the demo database (its workspaces belong to demo sessions, not accounts).
  */
 async function main() {
-  const visitors = await prisma.workspace.count({ where: { id: { not: workspaceId } } });
-  if (visitors > 0) throw new Error("This looks like the demo database (it has demo workspaces). The seed is for the live database only.");
+  const demoWorkspaces = await prisma.workspace.count({ where: { id: { not: workspaceId }, user: { is: null } } });
+  const demoSessions = await prisma.demoSession.count();
+  if (demoWorkspaces > 0 || demoSessions > 0) throw new Error("This looks like the demo database (it has demo workspaces). The seed is for the live database only.");
   await prisma.workspace.upsert({ where: { id: workspaceId }, create: { id: workspaceId }, update: {} });
 
   const sync = process.env.SEED_SYNC === "1";
@@ -78,7 +85,54 @@ async function main() {
   }
 
   const counts = await prisma.item.groupBy({ by: ["track"], where: { workspaceId }, _count: true });
-  console.log("Seeded:", Object.fromEntries(counts.map((c) => [c.track, c._count])));
+  console.log("Seeded the owner:", Object.fromEntries(counts.map((c) => [c.track, c._count])));
+
+  await refreshAccounts(seeds);
+}
+
+/** The generic syllabus in every other account's workspace: content updates, new items, untouched drops. */
+async function refreshAccounts(all: Seed[]) {
+  const accounts = await prisma.user.findMany({ where: { workspaceId: { not: workspaceId } }, select: { workspaceId: true } });
+  if (!accounts.length) return;
+  const ids = accounts.map((a) => a.workspaceId);
+
+  // Same as lib/starter.ts buildWorkspaceItems: no personal items, nor follow-ups of one
+  const seeds: Seed[] = [];
+  const kept = new Set<string>();
+  for (const seed of all) {
+    if (isPersonalSeed(seed) || (seed.afterKey && !kept.has(seed.afterKey))) continue;
+    seeds.push(seed);
+    kept.add(seed.key);
+  }
+
+  // Content: one statement per item across every account (availableOn is per-account, so it's left alone)
+  for (const seed of seeds) {
+    const { availableOn: _dated, ...content } = seedUpdate(seed);
+    void _dated;
+    await prisma.item.updateMany({ where: { workspaceId: { in: ids }, key: seed.key }, data: content });
+  }
+
+  let added = 0;
+  let removed = 0;
+  for (const ws of ids) {
+    const existing = await prisma.item.findMany({
+      where: { workspaceId: ws },
+      select: { id: true, key: true, track: true, order: true, status: true, _count: { select: { attempts: true } } },
+    });
+    const idOf = new Map(existing.map((e) => [e.key, e.id]));
+    const orders = newItemOrders(seeds, existing);
+    const missing = seeds.filter((s) => !idOf.has(s.key));
+    for (const s of missing) idOf.set(s.key, randomUUID());
+    if (missing.length) {
+      await prisma.item.createMany({
+        data: missing.map(({ afterKey, ...s }) => ({ ...s, id: idOf.get(s.key)!, workspaceId: ws, order: orders.get(s.key) ?? s.order, afterId: afterKey ? idOf.get(afterKey) ?? null : null })),
+      });
+      added += missing.length;
+    }
+    const untouched = untouchedStaleKeys(seeds, existing.map((e) => ({ key: e.key, status: e.status, attempts: e._count.attempts })));
+    if (untouched.length) removed += (await prisma.item.deleteMany({ where: { workspaceId: ws, key: { in: untouched } } })).count;
+  }
+  console.log(`Refreshed ${ids.length} other account${ids.length === 1 ? "" : "s"}: ${added} items added, ${removed} dropped items removed.`);
 }
 
 main()

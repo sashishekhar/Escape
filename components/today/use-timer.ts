@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { storageKey } from "@/lib/storage-key";
 
-// Per identity (lib/storage-key.ts): a demo's timers never mix with the owner's
+// Per identity (lib/storage-key.ts): timers never mix between accounts or demos
 const key = (id: string) => storageKey(`escape:timer:${id}`);
 
 /** Start/stop timer per card, persisted in localStorage so it survives reloads and tab switches. */

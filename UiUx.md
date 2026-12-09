@@ -71,11 +71,20 @@ Result colours: Clean = `dsa`, Hinted = `coin`, Failed = `rematch` (`RESULT_STYL
 ### 3.5 Journal: Notes (`/notes`)
 - Search plus a track filter. Notes are grouped by track · pattern, with a result tag and date. This becomes the week-8 revision sheet.
 
-### 3.6 Login (`/login`)
-- A title screen: big ESCAPE wordmark, password panel, **▶ Start**, and a blinking "Press start".
+### 3.6 Login (`/login`) and signup (`/signup`)
+- A title screen: big ESCAPE wordmark, email + password panel, **▶ Start**, and a blinking "Press start". Signup is the same screen with **▶ New game**.
+
+### 3.7 Onboarding (`/onboarding`)
+- Two big choices, Auto-planned and Self-study. Auto-planned adds track cards (with core hours left), days with quick chips (30 / 60 / 90 / 16 weeks), start date, weekday and Sunday hours, and a live "does it fit?" panel (amber when it doesn't, never red).
+
+### 3.8 Study (`/study`)
+- Track tabs, a progress bar, Study time today, a Continue card (the same quest card as Today), due Study rematches, then the syllabus as collapsible sections with ✓ rows. Study cards at `/study/cards`.
+
+### 3.9 Account (`/account`)
+- Signed-in email, log out, how you study, save file, morning brief switch, password, devices, delete account.
 
 ## 4. Responsive Layout
-- **Mobile (< 768 px):** single column, bottom tab bar (Quests · Cards · Journal · Backlog · Stats) with icons and pixel labels.
+- **Mobile (< 768 px):** single column, bottom tab bar (Quests · Study · Cards · Journal · Jobs · Stats; Library and Account open from Stats) with icons and pixel labels. Self-study accounts: Study · Jobs · Account.
 - **Desktop:** a top bar with the blinking `ESCAPE_` wordmark; content in a single 3xl column.
 
 ## 5. PWA

@@ -1,7 +1,7 @@
 # App Description: Escape — 8-Week Interview Prep Autopilot
 
 ## 1. Purpose
-Escape is a single-user prep app for moving from a core electrical job to a **remote-first, product-based software role (≥ 20 LPA)**.
+Escape started as a single-user prep app for moving from a core electrical job to a **remote-first, product-based software role (≥ 20 LPA)**. Since Dec 2026 anyone can sign up: each account chooses an auto-planned program (its own tracks, days and hours) or self-study, and the original history belongs to the owner's account.
 
 Its single job is to **remove the daily decision of "what should I practice, revise or learn today?"** You open the app and it already shows today's list. Each item has a link, a timer and a way to log it.
 
@@ -48,6 +48,6 @@ Weekly: **6 × 6 h + 12 h = 48 h**. There are no commute or desk slots (changed 
 - Server Actions for mutations; Route Handler for the cron job
 - Resend for the morning email, triggered by Vercel Cron
 - Vitest for the queue and scheduling logic
-- Single-user auth: password from an environment variable, stored in a signed cookie and checked in middleware
+- Built-in accounts (since Dec 2026): email + password (scrypt), database sessions, rate-limited login and signup; one workspace per account, every query scoped to it
 
 This app is also a **portfolio project**. Deploy it, keep the repo public, and explain the queue algorithm in the README.

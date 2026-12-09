@@ -16,7 +16,7 @@ import {
 
 // Device-local store for logs waiting to sync (see lib/outbox.ts). One module-level cache, shared by
 // every component through useSyncExternalStore, and kept in step across tabs via the storage event.
-// The key is per identity (lib/storage-key.ts): a demo's queue is kept apart from the owner's.
+// The key is per identity (lib/storage-key.ts): each account's and each demo's queue is kept apart.
 
 const EMPTY: OutboxLog[] = [];
 const listeners = new Set<() => void>();

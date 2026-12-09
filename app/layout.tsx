@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Press_Start_2P, VT323 } from "next/font/google";
 import { Suspense } from "react";
 import { DemoBanner } from "@/components/demo/demo-banner";
-import { Nav, NavFallback } from "@/components/nav";
+import { NavFallback } from "@/components/nav";
+import { NavServer } from "@/components/nav-server";
 import { SwRegister } from "@/components/sw-register";
 import { OutboxSync } from "@/components/sync/outbox-sync";
 import { Toaster } from "@/components/ui/sonner";
@@ -39,9 +40,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <DemoBanner />
         </Suspense>
-        {/* usePathname() needs a Suspense boundary on routes with params unknown at build time (/tracks/[track]) */}
+        {/* Reads the session (and usePathname() needs a boundary on /tracks/[track]), so it streams in */}
         <Suspense fallback={<NavFallback />}>
-          <Nav />
+          <NavServer />
         </Suspense>
         <div className="flex-1 pb-28 md:pb-0">{children}</div>
         <Toaster />

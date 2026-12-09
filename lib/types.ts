@@ -22,3 +22,23 @@ export const REVISE_KIND = "REVISE"; // DSA pattern revision at the desk, before
 export const PROBLEM_KIND = "PROBLEM"; // a DSA problem you solve (seeded or added by you)
 export const PAPER_KIND = "PAPER"; // AI: a research paper, read on the commute
 export const BUILD_KIND = "BUILD"; // AI: one part of a hands-on build at the desk
+
+/** What each item kind is called on screen (Library, Study) */
+export const KIND_LABEL: Record<string, string> = {
+  PROBLEM: "Problem",
+  REVISE: "Revision",
+  WATCH: "Video",
+  STUDY: "Worked solution",
+  RECALL: "Recall",
+  IMPLEMENT: "Implement",
+  CONCEPT: "Concept",
+  CHEATSHEET: "Cheat sheet",
+  READ: "Reading",
+  PAPER: "Paper",
+  BUILD: "Build",
+  EXERCISE: "JS exercise",
+  WALKTHROUGH: "Project task",
+  HANDS_ON: "Hands-on",
+  MOCK_WATCH: "Mock to watch",
+  TASK: "Task",
+};
