@@ -1,20 +1,31 @@
 /**
- * localStorage keys for the current identity. The owner's keys are unchanged ("escape:outbox:v1"…), so
- * existing queued logs keep working. In a demo they're namespaced by the demo's public id (the
- * `escape_demo_ns` cookie, set by app/actions/demo.ts), so a demo can never replay the owner's queued logs,
- * or the owner a demo's, on a shared device.
+ * localStorage keys for the current identity, so two people on one device never see or replay each
+ * other's queued logs, timers or mocks:
+ * - a demo: namespaced by the demo's public id (the `escape_demo_ns` cookie, app/actions/demo.ts);
+ * - an account: namespaced by a non-secret per-account id (the `escape_ns` cookie, set at login);
+ * - neither (older sessions): the original keys ("escape:outbox:v1"…).
  */
 
 const NS_COOKIE = "escape_demo_ns";
 const DEMO_PREFIX = "escape:demo:";
+export const ACCOUNT_NS_COOKIE = "escape_ns";
+const ACCOUNT_PREFIX = "escape:u:";
 
 export function demoNamespace(cookie: string = typeof document === "undefined" ? "" : document.cookie): string | null {
   const match = cookie.match(/(?:^|;\s*)escape_demo_ns=([A-Za-z0-9_-]{12})(?:;|$)/);
   return match ? match[1] : null;
 }
 
-export function storageKey(base: string, ns: string | null = demoNamespace()): string {
-  return ns ? `${DEMO_PREFIX}${ns}:${base.replace(/^escape:/, "")}` : base;
+export function accountNamespace(cookie: string = typeof document === "undefined" ? "" : document.cookie): string | null {
+  const match = cookie.match(/(?:^|;\s*)escape_ns=([A-Za-z0-9_-]{12})(?:;|$)/);
+  return match ? match[1] : null;
+}
+
+export function storageKey(base: string, ns: string | null = demoNamespace(), account: string | null = accountNamespace()): string {
+  const rest = base.replace(/^escape:/, "");
+  if (ns) return `${DEMO_PREFIX}${ns}:${rest}`;
+  if (account) return `${ACCOUNT_PREFIX}${account}:${rest}`;
+  return base;
 }
 
 /** Removes local data of demos other than the current one (ended, expired or reset elsewhere). */

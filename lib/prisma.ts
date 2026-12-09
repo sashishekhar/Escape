@@ -11,8 +11,8 @@ function createClient(connectionString: string | undefined) {
 }
 
 /**
- * The live database: the owner's study data. App code reaches it through lib/identity.ts (scoped to the
- * "owner" workspace); only owner-only server code (the morning cron, the backup export) uses it directly.
+ * The live database: every account's study data. App code reaches it through lib/identity.ts (scoped to the
+ * caller's workspace); accounts code (lib/accounts.ts), the morning cron and the backup export use it directly.
  */
 // Singleton: avoids exhausting connections on hot reload and in serverless instances
 export const prisma = globalForPrisma.prisma ?? createClient(process.env.DATABASE_URL);

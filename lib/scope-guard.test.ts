@@ -26,6 +26,9 @@ const RAW_CLIENT_ALLOWED = new Set([
   "app/api/cron/morning/route.ts", // owner only, wraps it in scopedClient(owner)
   "app/api/cron/demo-cleanup/route.ts", // demo database only
   "app/actions/demo.ts", // demo database only (session lifecycle)
+  "lib/accounts.ts", // User / Session / RateLimitEvent: not workspace data; workspace rows written with explicit ids
+  "app/actions/auth.ts", // sign up / log in / log out, through lib/accounts.ts
+  "app/actions/account.ts", // the signed-in user's own account, through lib/accounts.ts
 ]);
 
 describe("workspace scoping guard", () => {
@@ -42,13 +45,14 @@ describe("workspace scoping guard", () => {
   });
 
   it("every Server Action resolves the caller's identity", () => {
+    // auth.ts runs before there's an identity (sign up, log in) or ends it (log out)
     const actions = files("app/actions").filter((f) => f !== "app/actions/auth.ts");
     for (const f of actions) {
       const text = src(f);
       const exported = [...text.matchAll(/export async function (\w+)\(/g)].map((m) => m[1]);
       for (const name of exported) {
         const body = text.slice(text.indexOf(`export async function ${name}(`)).split(/\nexport /)[0];
-        expect(/actionScope\(\)|getScope\(\)|return run\(/.test(body), `${f}: ${name} doesn't check identity`).toBe(true);
+        expect(/actionScope\(\)|accountScope\(\)|getScope\(\)|return run\(/.test(body), `${f}: ${name} doesn't check identity`).toBe(true);
       }
     }
   });
@@ -58,7 +62,7 @@ describe("workspace scoping guard", () => {
     for (const f of pages) {
       const text = src(f);
       if (/from "@\/lib\/(data|today|library)"/.test(text) && /\bget[A-Z]\w*\(db/.test(text)) {
-        expect(text, f).toMatch(/requirePageScope\(\)/);
+        expect(text, f).toMatch(/requirePageScope\(/);
       }
     }
   });

@@ -4,7 +4,7 @@ import { getCalibration, getDsaStrength, toApplication } from "./data";
 import { pickWarmup, resolveDayMode, type WarmupCandidate } from "./day-mode";
 import { dueSteps, hasInterviewOn, isApplication, type DueStep } from "./pipeline";
 import type { Db } from "./workspace";
-import { PROGRAM_START } from "./program";
+import { planFromSetting } from "./plan";
 import { isMockNote, isRealNote } from "./mock";
 import { weakBefore } from "./review";
 import { buildToday, type Entry, type Section, type Today } from "./queue";
@@ -47,12 +47,14 @@ export interface ViewSection extends Omit<Section, "entries"> {
 export async function getTodayView(db: Db, date: ISODate): Promise<TodayView> {
   const [allItems, reviews, setting, dsaStrength, calibration] = await Promise.all([
     db.item.findMany({
-      // Latest few: [0] gives the latest result; the note is the latest real one (a bare [Mock] tag isn't)
-      include: { attempts: { orderBy: { createdAt: "desc" }, take: 5, select: { note: true, result: true, doneOn: true, reviewId: true } } },
+      // Latest few: [0] gives the latest result; the note is the latest real one (a bare [Mock] tag isn't).
+      // Today's own history only: Study's notes and results stay in Study.
+      include: { attempts: { where: { source: "PLAN" }, orderBy: { createdAt: "desc" }, take: 5, select: { note: true, result: true, doneOn: true, reviewId: true } } },
     }),
     db.review.findMany({
-      // All pending reviews: buildToday decides what's due (the week-8 sweep pulls weak ones forward)
-      where: { OR: [{ status: "PENDING" }, { completedOn: new Date(`${date}T00:00:00Z`) }] },
+      // All pending reviews: buildToday decides what's due (the week-8 sweep pulls weak ones forward).
+      // Study's flashcards and rematches show in Study only.
+      where: { source: "PLAN", OR: [{ status: "PENDING" }, { completedOn: new Date(`${date}T00:00:00Z`) }] },
       include: { item: { select: { track: true } } },
     }),
     db.setting.findFirst(),
@@ -60,6 +62,12 @@ export async function getTodayView(db: Db, date: ISODate): Promise<TodayView> {
     getDsaStrength(db, date),
     getCalibration(db, date),
   ]);
+  // Finished today in the Study section: extra on top of today's plan, so it doesn't fill a track's budget
+  const studyDoneToday = new Set(
+    (
+      await db.attempt.findMany({ where: { source: "STUDY", reviewId: null, doneOn: new Date(`${date}T00:00:00Z`) }, select: { itemId: true } })
+    ).map((a) => a.itemId)
+  );
   // Applications live in the Item table but are never study quests
   const items = allItems.filter((i) => !isApplication(i));
   const applications = allItems.filter(isApplication).map(toApplication);
@@ -87,9 +95,11 @@ export async function getTodayView(db: Db, date: ISODate): Promise<TodayView> {
   const isWeak = (itemId: string) =>
     weakBefore((itemById.get(itemId)?.attempts ?? []).map((a) => ({ result: a.result, doneOn: fromDbDate(a.doneOn) })), date);
 
+  const plan = planFromSetting(setting);
   const today = buildToday({
     date,
-    startDate: setting ? fromDbDate(setting.startDate) : PROGRAM_START,
+    startDate: plan.startDate,
+    plan,
     dayMode,
     dsaStrength,
     items: items.map((i) => ({
@@ -108,6 +118,7 @@ export async function getTodayView(db: Db, date: ISODate): Promise<TodayView> {
       pattern: i.pattern,
       diagnostic: i.diagnostic,
       priority: i.priority,
+      studyDone: studyDoneToday.has(i.id),
     })),
     reviews: reviews.map((r) => ({
       id: r.id,

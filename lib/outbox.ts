@@ -20,6 +20,8 @@ export interface OutboxLog {
   note?: string;
   /** IST date the card was cleared on the device */
   doneOn: ISODate;
+  /** Cleared in the Study section (its own notes and flashcards) rather than from Today; absent = PLAN */
+  source?: "PLAN" | "STUDY";
 }
 
 /** Minimal Storage subset, so tests can pass a Map-backed fake. */

@@ -242,7 +242,8 @@ export async function sweepDemoSessions(
   // Workspaces whose session row is gone or never got one (a crash between the two inserts can't
   // happen inside the creation transaction, but this keeps the demo database tidy regardless)
   await db.workspace.deleteMany({
-    where: { id: { not: OWNER_WORKSPACE_ID }, demoSession: { is: null }, createdAt: { lt: new Date(now.getTime() - DEMO.lifetimeMs) } },
+    // Never an account's workspace (the demo database has none, but this sweep must not be the thing that finds out)
+    where: { id: { not: OWNER_WORKSPACE_ID }, demoSession: { is: null }, user: { is: null }, createdAt: { lt: new Date(now.getTime() - DEMO.lifetimeMs) } },
   });
   return result;
 }

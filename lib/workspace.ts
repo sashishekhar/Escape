@@ -2,7 +2,7 @@ import type { PrismaClient } from "../generated/prisma/client";
 
 /**
  * Workspace scoping. Every user-owned row (Item, Attempt, Review, Setting) belongs to a Workspace.
- * The live database has exactly one, "owner"; the demo database has one per demo session.
+ * The live database has one per account (the original owner's is "owner"); the demo database has one per demo session.
  *
  * App code never queries user-owned models through a bare PrismaClient: it gets a client from
  * `scopedClient(base, workspaceId)` (via lib/identity.ts), which writes the trusted workspaceId into

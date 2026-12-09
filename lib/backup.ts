@@ -10,7 +10,7 @@ export const BACKUP_VERSION = 1;
 
 type Db = Pick<PrismaClient, "item" | "attempt" | "review" | "setting">;
 
-/** One workspace's rows (the owner's: the live database holds no other). */
+/** One workspace's rows (an account's own; the export route passes the caller's workspace). */
 export async function exportBackup(db: Db, workspaceId: string, now = new Date()) {
   const where = { workspaceId };
   const [items, attempts, reviews, settings] = await Promise.all([
@@ -61,7 +61,7 @@ export async function restoreBackup(db: TxDb, backup: Backup): Promise<Record<st
   const [items, attempts] = await Promise.all([db.item.count(), db.attempt.count()]);
   if (items || attempts) throw new Error(`Target database isn't empty (${items} items, ${attempts} attempts). Restore into an empty database.`);
 
-  // Every row belongs to a workspace; backups only ever hold the owner's
+  // Every row belongs to a workspace; a backup holds one account's rows (old backups: the owner's)
   const workspaceIds = new Set(
     [...backup.items, ...backup.attempts, ...backup.reviews, ...backup.settings].map((r) => (r.workspaceId as string | undefined) ?? "owner")
   );

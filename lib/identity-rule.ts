@@ -12,17 +12,18 @@ export function demoEnabled(env: Record<string, string | undefined> = process.en
   return !!demo && !!live && !sameDatabase(demo, live);
 }
 
-export type IdentityKind = "owner" | "demo" | "none";
+export type IdentityKind = "user" | "demo" | "none";
 
 /**
- *   valid owner session cookie  → owner (wins over a demo cookie: only the owner can have one)
- *   demo cookie, demo enabled   → demo (then validated against the database)
- *   no password set (dev only)  → owner
- *   otherwise                   → none
+ *   signed-in account (valid session)  → user (wins over a demo cookie)
+ *   demo cookie, demo enabled          → demo (then validated against the demo database)
+ *   otherwise                          → none (log in)
+ *
+ * The proxy can't reach the database, so it passes the cookie's shape as `userValid`; lib/identity.ts
+ * passes the real database check.
  */
-export function pickIdentity(input: { authOn: boolean; ownerValid: boolean; hasDemoCookie: boolean; demoOn: boolean }): IdentityKind {
-  if (input.ownerValid) return "owner";
+export function pickIdentity(input: { userValid: boolean; hasDemoCookie: boolean; demoOn: boolean }): IdentityKind {
+  if (input.userValid) return "user";
   if (input.hasDemoCookie && input.demoOn) return "demo";
-  if (!input.authOn) return "owner";
   return "none";
 }

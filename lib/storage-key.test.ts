@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OUTBOX_KEY } from "./outbox";
-import { clearStaleDemoStorage, demoNamespace, storageKey } from "./storage-key";
+import { accountNamespace, clearStaleDemoStorage, demoNamespace, storageKey } from "./storage-key";
 
 function fakeStorage(keys: string[]) {
   const data = new Map(keys.map((k) => [k, "1"]));
@@ -15,8 +15,14 @@ function fakeStorage(keys: string[]) {
 }
 
 describe("storage keys", () => {
-  it("keeps the owner's keys exactly as before", () => {
-    expect(storageKey(OUTBOX_KEY, null)).toBe("escape:outbox:v1");
+  it("keeps the original keys when there's no namespace", () => {
+    expect(storageKey(OUTBOX_KEY, null, null)).toBe("escape:outbox:v1");
+  });
+  it("keeps each account's data apart, and a demo apart from any account", () => {
+    expect(storageKey(OUTBOX_KEY, null, "acct12345678")).toBe("escape:u:acct12345678:outbox:v1");
+    expect(storageKey(OUTBOX_KEY, "abcdefghijkl", "acct12345678")).toBe("escape:demo:abcdefghijkl:outbox:v1");
+    expect(accountNamespace("x=1; escape_ns=acct12345678")).toBe("acct12345678");
+    expect(accountNamespace("escape_ns=bad")).toBeNull();
   });
   it("puts a demo's data under its own namespace", () => {
     expect(storageKey(OUTBOX_KEY, "abcdefghijkl")).toBe("escape:demo:abcdefghijkl:outbox:v1");

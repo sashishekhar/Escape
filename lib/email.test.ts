@@ -16,6 +16,7 @@ const card = (title: string, est: number, over: Partial<Card> = {}): Card => ({
 const view: TodayView = {
   date: "2026-10-19",
   day: 5,
+  days: 111,
   week: 1,
   phase: "REACTIVATE",
   dayType: "WEEKDAY",

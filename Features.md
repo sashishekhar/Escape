@@ -115,3 +115,12 @@ Each track block takes that track's practice and learning items, like a weekday.
 - AI follow-up questions on a logged solution or design note ("What if the input streams?").
 - Interview pipeline tracker (applied → OA → rounds → offer) once interviews start.
 - Mock-interview mode: random previously solved problem, title hidden, 45-min timer.
+
+---
+
+## 10. Accounts, plans and Study (Dec 2026)
+- **Accounts:** open signup with email + password, no third-party auth (`lib/accounts.ts`). Login and signup are rate-limited; sessions live in the database (only a token hash is stored) and slide forward with use. Account page: change password (signs out other devices), sign out the others, download a backup, morning brief on/off, delete the account. No reset email: `scripts/reset-password.ts`.
+- **Workspaces:** every account has its own copy of the generic syllabus (no owner walkthroughs or owner career plan; generic career tasks dated from its own start). The original owner's account keeps the existing history.
+- **Onboarding:** *Auto-planned* (tracks, days, start date, weekday and Sunday hours, with a preview of whether the core work fits) or *Self-study*. Changeable any time from Account.
+- **A plan of your own** (`lib/plan.ts`): left-out tracks give their minutes to the kept ones in proportion; the day is scaled to your hours; Sunday 0 h = rest day; phases scale with the program length (Reactivate 2 weeks if ≥ 6 weeks; Perform the last 2 weeks, or 1 under 6). The original plan reproduces the old budgets exactly.
+- **Study** (`/study`): any track, any order, a Continue pointer, switch tracks mid-day. Finishing an item marks it done everywhere, but Study's notes, time and flashcards (`source: STUDY`) never show on Today, Cards, the Journal or Stats, and Study work never fills Today's budgets: it's extra on top of the plan. Study has its own flashcards (`/study/cards`) and rematches. Leaving the auto-planned program moves its pending reviews into Study.

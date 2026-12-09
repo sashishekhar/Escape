@@ -19,10 +19,12 @@ const logSchema = z
     note: z.string().max(4000).optional(),
     /** IST date the card was cleared on the device; only differs from today for offline replays */
     doneOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    /** Finished in the Study section: its note and flashcards stay there. Reviews keep their own source. */
+    source: z.enum(["PLAN", "STUDY"]).default("PLAN"),
   })
   .refine((v) => !!v.itemId !== !!v.reviewId, { message: "Provide exactly one of itemId or reviewId" });
 
-export type LogInput = z.infer<typeof logSchema>;
+export type LogInput = z.input<typeof logSchema>;
 
 /** Logs an attempt on an item or a review and schedules the next spaced review. */
 export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDueOn: string | null }>> {
@@ -30,7 +32,7 @@ export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDu
   if ("success" in scope) return scope;
   const parsed = logSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
-  const { itemId, reviewId, result, minutes, confidence } = parsed.data;
+  const { itemId, reviewId, result, minutes, confidence, source } = parsed.data;
   const note = parsed.data.note?.trim() || null;
   const today = replayDate(parsed.data.doneOn, todayIST());
   const doneOn = toDbDate(today);
@@ -45,7 +47,8 @@ export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDu
         const claimed = await tx.review.updateMany({ where: { id: reviewId, status: "PENDING" }, data: { status: "DONE", completedOn: doneOn } });
         if (claimed.count === 0) throw new Error("Review already logged");
 
-        await tx.attempt.create({ data: { itemId: review.itemId, reviewId, doneOn, result, minutes, confidence, note } });
+        // A review belongs where it was scheduled (Today or Study), whichever page it's answered from
+        await tx.attempt.create({ data: { itemId: review.itemId, reviewId, doneOn, result, minutes, confidence, note, source: review.source } });
 
         const next = nextReview(review.gaps, review.step, isReviewSuccess(result, confidence), today);
         if (!next) return null;
@@ -57,6 +60,7 @@ export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDu
             gaps: review.gaps,
             step: next.step,
             dueOn: toDbDate(next.dueOn),
+            source: review.source,
           },
         });
         return next.dueOn;
@@ -67,13 +71,14 @@ export async function logAttempt(input: LogInput): Promise<ActionResult<{ nextDu
       const claimed = await tx.item.updateMany({ where: { id: item.id, status: { not: "DONE" } }, data: { status: "DONE", completedOn: doneOn } });
       if (claimed.count === 0) throw new Error("Already logged");
 
-      await tx.attempt.create({ data: { itemId: item.id, doneOn, result, minutes, confidence, note } });
+      await tx.attempt.create({ data: { itemId: item.id, doneOn, result, minutes, confidence, note, source } });
 
       const plan = planReviews({ track: item.track, kind: item.kind, result, confidence, estMinutes: item.estMinutes });
       if (!plan) return null;
       const dueOn = addDays(today, plan.gaps[0]);
+      // Study's flashcards stay in Study, Today's on Today and Cards
       await tx.review.create({
-        data: { itemId: item.id, mode: plan.mode, estMinutes: plan.estMinutes, gaps: plan.gaps, step: 0, dueOn: toDbDate(dueOn) },
+        data: { itemId: item.id, mode: plan.mode, estMinutes: plan.estMinutes, gaps: plan.gaps, step: 0, dueOn: toDbDate(dueOn), source },
       });
       return dueOn;
     });

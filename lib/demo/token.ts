@@ -8,7 +8,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 export const DEMO_COOKIE = "escape_demo";
 /**
  * Non-secret, readable by client JS: the session's public id, used only to namespace this demo's
- * localStorage (offline outbox, timers, mock in progress) away from the owner's (lib/storage-key.ts).
+ * localStorage (offline outbox, timers, mock in progress) away from any account's (lib/storage-key.ts).
  */
 export const DEMO_NS_COOKIE = "escape_demo_ns";
 

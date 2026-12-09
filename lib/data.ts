@@ -5,9 +5,10 @@ import { CALIBRATION_DAYS, calibrated, calibrationFactors } from "./calibration"
 import { restDays } from "./day-mode";
 import { buildRevisionSheet } from "./revision";
 import { REAL_NOTE, isMockNote, isRealNote, mockStats, type MockCandidate } from "./mock";
-import { PROGRAM_START, programEnd } from "./program";
+import { planEnd, planFromSetting } from "./plan";
 import { projectTrack, type Projection } from "./projection";
 import { patternKey, patternStrength } from "./strength";
+import { buildStudyTrack, studyTabs } from "./study";
 import { PROBLEM_KIND, type Result, type Track } from "./types";
 
 export const TRACKS: Track[] = ["DSA", "HLD", "LLD", "WEBDEV", "AI", "CAREER"];
@@ -35,7 +36,7 @@ export async function getApplications(db: Db): Promise<Application[]> {
 
 export async function getPipeline(db: Db, today: ISODate) {
   const [applications, setting] = await Promise.all([getApplications(db), db.setting.findFirst()]);
-  const startDate = setting ? fromDbDate(setting.startDate) : PROGRAM_START;
+  const startDate = planFromSetting(setting).startDate;
   return { applications: sortApplications(applications), counts: applicationCounts(applications, today, startDate) };
 }
 
@@ -46,6 +47,7 @@ export async function getCalibration(db: Db, today: ISODate): Promise<Map<string
   const attempts = await db.attempt.findMany({
     where: {
       reviewId: null,
+      source: "PLAN",
       doneOn: { gte: toDbDate(addDays(today, -CALIBRATION_DAYS)), lt: toDbDate(today) },
       item: { kind: { not: APPLICATION_KIND } },
     },
@@ -88,6 +90,7 @@ export async function getDsaStrength(db: Db, before: ISODate): Promise<Map<strin
   const attempts = await db.attempt.findMany({
     where: {
       doneOn: { lt: toDbDate(before) },
+      source: "PLAN",
       item: { track: "DSA", kind: PROBLEM_KIND },
       OR: [{ reviewId: null }, { review: { is: { mode: "DESK" } } }],
     },
@@ -118,10 +121,11 @@ export interface Flashcard {
   total: number;
 }
 
-export async function getReviewDeck(db: Db, today: ISODate) {
+/** Due flashcards for Cards (PLAN) or for the Study section (STUDY); the two decks never mix. */
+export async function getReviewDeck(db: Db, today: ISODate, source: "PLAN" | "STUDY" = "PLAN") {
   const [due, upcoming] = await Promise.all([
     db.review.findMany({
-      where: { status: "PENDING", dueOn: { lte: toDbDate(today) } },
+      where: { source, status: "PENDING", dueOn: { lte: toDbDate(today) } },
       orderBy: { dueOn: "asc" },
       include: {
         item: {
@@ -130,14 +134,14 @@ export async function getReviewDeck(db: Db, today: ISODate) {
             track: true,
             pattern: true,
             url: true,
-            attempts: { where: REAL_NOTE, orderBy: { createdAt: "desc" }, take: 1, select: { note: true } },
+            attempts: { where: { ...REAL_NOTE, source }, orderBy: { createdAt: "desc" }, take: 1, select: { note: true } },
           },
         },
       },
     }),
     db.review.groupBy({
       by: ["dueOn"],
-      where: { status: "PENDING", dueOn: { gt: toDbDate(today), lte: toDbDate(addDays(today, 7)) } },
+      where: { source, status: "PENDING", dueOn: { gt: toDbDate(today), lte: toDbDate(addDays(today, 7)) } },
       _count: true,
       orderBy: { dueOn: "asc" },
     }),
@@ -180,7 +184,8 @@ export interface NoteEntry {
 
 export async function getNotes(db: Db): Promise<NoteEntry[]> {
   const attempts = await db.attempt.findMany({
-    where: REAL_NOTE,
+    // The Journal is the plan's: Study's notes stay in Study
+    where: { ...REAL_NOTE, source: "PLAN" },
     orderBy: { createdAt: "desc" },
     include: { item: { select: { title: true, track: true, pattern: true, url: true } } },
   });
@@ -200,8 +205,8 @@ export async function getNotes(db: Db): Promise<NoteEntry[]> {
 
 export async function getRevisionSheet(db: Db) {
   const items = await db.item.findMany({
-    where: { kind: { not: APPLICATION_KIND }, attempts: { some: {} } },
-    include: { attempts: { orderBy: { createdAt: "desc" }, select: { note: true, result: true } } },
+    where: { kind: { not: APPLICATION_KIND }, attempts: { some: { source: "PLAN" } } },
+    include: { attempts: { where: { source: "PLAN" }, orderBy: { createdAt: "desc" }, select: { note: true, result: true } } },
   });
   return buildRevisionSheet(
     items.map((i) => ({
@@ -242,7 +247,7 @@ export async function getBacklog(db: Db, track: Track): Promise<BacklogItem[]> {
     where: { track, kind: { not: APPLICATION_KIND } },
     orderBy: { order: "asc" },
     include: {
-      attempts: { orderBy: { createdAt: "desc" }, take: 1, select: { result: true } },
+      attempts: { where: { source: "PLAN" }, orderBy: { createdAt: "desc" }, take: 1, select: { result: true } },
       after: { select: { title: true, status: true } },
     },
   });
@@ -293,14 +298,16 @@ export async function getProgress(db: Db, today: ISODate) {
       select: { id: true, track: true, kind: true, pattern: true, priority: true, status: true, estMinutes: true, order: true, afterId: true },
       orderBy: { order: "desc" },
     }),
-    db.attempt.findMany({ select: { itemId: true, reviewId: true, result: true, minutes: true, doneOn: true, createdAt: true, note: true } }),
-    db.review.count({ where: { status: "DONE" } }),
+    // Stats are the plan's: Study's time and logs show in Study
+    db.attempt.findMany({ where: { source: "PLAN" }, select: { itemId: true, reviewId: true, result: true, minutes: true, doneOn: true, createdAt: true, note: true } }),
+    db.review.count({ where: { status: "DONE", source: "PLAN" } }),
     getDsaStrength(db, addDays(today, 1)),
     db.setting.findFirst(),
     getCalibration(db, today),
   ]);
   const est = (i: { track: string; kind: string; estMinutes: number }) => calibrated(i.estMinutes, i.track, i.kind, calibration);
-  const endDate = programEnd(setting ? fromDbDate(setting.startDate) : PROGRAM_START);
+  const plan = planFromSetting(setting);
+  const endDate = planEnd(plan);
   const rest = restDays(setting?.lowEnergyDates ?? []);
   const trackOf = new Map(items.map((i) => [i.id, i.track]));
   // Follow-ups of a skipped parent can never unlock (skips made before skipping cascaded): not remaining work
@@ -315,7 +322,8 @@ export async function getProgress(db: Db, today: ISODate) {
     return false;
   };
 
-  const tracks: TrackProgress[] = TRACKS.map((track) => {
+  // The tracks in this user's plan
+  const tracks: TrackProgress[] = TRACKS.filter((t) => plan.tracks.includes(t)).map((track) => {
     const own = items.filter((i) => i.track === track);
     const core = own.filter((i) => i.priority === "CORE" && i.status !== "SKIPPED" && !orphaned(i));
     const minutesByDay: Record<ISODate, number> = {};
@@ -379,5 +387,40 @@ export async function getProgress(db: Db, today: ISODate) {
       reviewsDone,
       activeDays: new Set(attempts.map((a) => fromDbDate(a.doneOn))).size,
     },
+  };
+}
+
+// ---------- Study ----------
+
+/** One Study track for the page: its syllabus, where each item was finished, Study's own time and reviews. */
+export async function getStudy(db: Db, track: Track, today: ISODate) {
+  const [items, attempts, reviews] = await Promise.all([
+    db.item.findMany({
+      where: { kind: { not: APPLICATION_KIND } },
+      select: {
+        id: true, track: true, kind: true, title: true, url: true, pattern: true, difficulty: true, mode: true, estMinutes: true,
+        order: true, priority: true, status: true, completedOn: true, afterId: true, hint: true, diagnostic: true,
+      },
+    }),
+    db.attempt.findMany({
+      where: { item: { track } },
+      orderBy: { createdAt: "asc" },
+      select: { itemId: true, reviewId: true, source: true, doneOn: true, minutes: true, result: true, note: true },
+    }),
+    db.review.findMany({
+      where: { source: "STUDY", status: "PENDING", item: { track } },
+      select: { id: true, itemId: true, source: true, status: true, mode: true, dueOn: true, step: true, gaps: true, estMinutes: true },
+    }),
+  ]);
+  const studyItems = items.map((i) => ({ ...i, completedOn: fromDbDate(i.completedOn) }));
+  return {
+    tabs: studyTabs(studyItems, TRACKS),
+    track: buildStudyTrack({
+      track,
+      date: today,
+      items: studyItems,
+      attempts: attempts.map((a) => ({ ...a, doneOn: fromDbDate(a.doneOn), note: isRealNote(a.note) ? a.note : null })),
+      reviews: reviews.map((r) => ({ ...r, dueOn: fromDbDate(r.dueOn), total: r.gaps.length })),
+    }),
   };
 }

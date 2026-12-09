@@ -18,6 +18,8 @@ export interface LogTarget {
   card: Card;
   elapsedMinutes: number | null;
   clearTimer: () => void;
+  /** Logged from the Study section: its note and flashcards stay in Study */
+  source?: "PLAN" | "STUDY";
 }
 
 const RESULT_LABELS: Record<string, [string, string, string]> = {
@@ -85,6 +87,7 @@ function LogForm({ target, onClose }: { target: LogTarget; onClose: () => void }
         confidence,
         minutes: Math.max(1, Math.round(Number(minutes) || card.entry.estMinutes)),
         note,
+        ...(target.source === "STUDY" && !card.review && { source: "STUDY" as const }),
       });
       if (res.status === "error") {
         toast.error(res.error);
@@ -104,7 +107,7 @@ function LogForm({ target, onClose }: { target: LogTarget; onClose: () => void }
   return (
     <>
       <SheetHeader>
-        <HudLabel className="text-coin">Quest report</HudLabel>
+        <HudLabel className="text-coin">{target.source === "STUDY" ? "Study report" : "Quest report"}</HudLabel>
         <SheetTitle className="pr-6 text-xl leading-tight text-foreground">{card.item.title}</SheetTitle>
         <SheetDescription className="text-dim">{reviewLabel(card) ?? card.item.pattern ?? card.item.track}</SheetDescription>
       </SheetHeader>

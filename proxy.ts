@@ -1,33 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, verifySession } from "@/lib/auth";
-import { DEMO_COOKIE, DEMO_NS_COOKIE, isWellFormedToken } from "@/lib/demo/token";
+import { SESSION_COOKIE, isWellFormedSessionToken } from "@/lib/auth";
+import { DEMO_COOKIE, isWellFormedToken } from "@/lib/demo/token";
 import { demoEnabled, pickIdentity } from "@/lib/identity-rule";
 
 /** Walkthroughs of the owner's own projects: not part of the demo (lib/demo/starter.ts isPersonalSeed). */
 const OWNER_ONLY_PAGE = /^\/learn\/[\w-]*walkthrough[\w-]*$/;
 
 /**
- * Optimistic gate in front of every page except the login and demo screens, the cron routes and
- * static assets. Cheap checks only (no database): the real checks run server-side in lib/identity.ts
- * for every page, action and route, so this is never the only line of defense.
+ * Optimistic gate in front of every page except the login, signup and demo screens, the cron routes and
+ * static assets. Cheap checks only (cookie shape, no database): the real session check runs server-side in
+ * lib/identity.ts for every page, action and route, so this is never the only line of defense.
  */
 export function proxy(request: NextRequest) {
-  const password = process.env.APP_PASSWORD;
-  const authOn = !!password || process.env.NODE_ENV === "production";
-  const ownerValid = authOn && verifySession(request.cookies.get(SESSION_COOKIE)?.value, password);
+  const userCookie = isWellFormedSessionToken(request.cookies.get(SESSION_COOKIE)?.value);
   const demoToken = request.cookies.get(DEMO_COOKIE)?.value;
-  const kind = pickIdentity({ authOn, ownerValid, hasDemoCookie: demoToken !== undefined, demoOn: demoEnabled() });
+  const kind = pickIdentity({ userValid: userCookie, hasDemoCookie: demoToken !== undefined, demoOn: demoEnabled() });
   const isAction = request.method === "POST" && request.headers.has("next-action");
 
-  if (kind === "owner") {
-    const res = NextResponse.next();
-    // Owner wins; drop a leftover demo cookie so the two never coexist in this browser
-    if (ownerValid && demoToken !== undefined) {
-      res.cookies.delete(DEMO_COOKIE);
-      res.cookies.delete(DEMO_NS_COOKIE);
-    }
-    return res;
-  }
+  if (kind === "user") return NextResponse.next();
 
   if (kind === "demo") {
     // Server Actions answer for themselves (code DEMO_EXPIRED), so the page can say the demo ended
@@ -53,6 +43,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!login|demo|api/cron|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icon-|apple-touch-icon).*)",
+    "/((?!login|signup|demo|api/cron|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icon-|apple-touch-icon).*)",
   ],
 };

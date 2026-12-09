@@ -1,48 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { SESSION_DAYS, checkBearer, checkPassword, createSession, safeNextPath, verifySession } from "./auth";
+import { SESSION_DAYS, checkBearer, hashSessionToken, isWellFormedSessionToken, newSessionToken, safeNextPath, sessionExpiry, shouldExtend } from "./auth";
 
-const PW = "correct horse";
-const NOW = Date.parse("2026-10-14T10:00:00Z");
+const NOW = new Date("2026-12-09T10:00:00Z");
 
-describe("sessions", () => {
-  it("accepts a fresh session signed with the current password", () => {
-    expect(verifySession(createSession(PW, NOW), PW, NOW + 1000)).toBe(true);
+describe("session tokens", () => {
+  it("are 256-bit random, well-formed, and never stored as themselves", () => {
+    const a = newSessionToken();
+    expect(isWellFormedSessionToken(a)).toBe(true);
+    expect(a).not.toBe(newSessionToken());
+    expect(hashSessionToken(a)).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashSessionToken(a)).not.toContain(a);
+    expect(hashSessionToken(a)).toBe(hashSessionToken(a));
   });
 
-  it("rejects sessions after the password changes", () => {
-    expect(verifySession(createSession(PW, NOW), "new password", NOW)).toBe(false);
+  it("rejects malformed tokens before touching the database", () => {
+    for (const bad of [undefined, null, "", "short", "A".repeat(42), `${"A".repeat(42)}!`, "1700000000000.signature"]) {
+      expect(isWellFormedSessionToken(bad), String(bad)).toBe(false);
+    }
   });
 
-  it("expires after SESSION_DAYS", () => {
-    const token = createSession(PW, NOW);
-    expect(verifySession(token, PW, NOW + SESSION_DAYS * 86_400_000 - 1)).toBe(true);
-    expect(verifySession(token, PW, NOW + SESSION_DAYS * 86_400_000 + 1)).toBe(false);
-  });
-
-  it("rejects tampered, malformed and missing tokens", () => {
-    const [ts, sig] = createSession(PW, NOW).split(".");
-    expect(verifySession(`${Number(ts) + 1}.${sig}`, PW, NOW)).toBe(false);
-    expect(verifySession("garbage", PW, NOW)).toBe(false);
-    expect(verifySession(undefined, PW, NOW)).toBe(false);
-  });
-
-  it("fails closed when no password is configured", () => {
-    expect(verifySession(createSession(PW, NOW), undefined, NOW)).toBe(false);
-    expect(checkPassword("", undefined)).toBe(false);
+  it("slides the expiry, writing at most once a day", () => {
+    expect(sessionExpiry(NOW).getTime() - NOW.getTime()).toBe(SESSION_DAYS * 86_400_000);
+    expect(shouldExtend(NOW, new Date(NOW.getTime() + 86_400_000 - 1))).toBe(false);
+    expect(shouldExtend(NOW, new Date(NOW.getTime() + 86_400_000))).toBe(true);
   });
 });
 
-describe("credential checks", () => {
-  it("compares the password exactly", () => {
-    expect(checkPassword(PW, PW)).toBe(true);
-    expect(checkPassword(`${PW} `, PW)).toBe(false);
-  });
-
-  it("checks the cron bearer header", () => {
+describe("cron bearer", () => {
+  it("checks the header exactly and fails closed without a secret", () => {
     expect(checkBearer("Bearer s3cret", "s3cret")).toBe(true);
     expect(checkBearer("Bearer wrong", "s3cret")).toBe(false);
     expect(checkBearer(null, "s3cret")).toBe(false);
     expect(checkBearer("Bearer ", "")).toBe(false);
+    expect(checkBearer("Bearer undefined", undefined)).toBe(false);
   });
 });
 

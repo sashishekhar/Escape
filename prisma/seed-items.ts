@@ -1,13 +1,20 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { Prisma } from "../generated/prisma/client";
+import aiJson from "../seed/ai.json";
+import careerJson from "../seed/career.json";
+import dsaJson from "../seed/dsa.json";
+import hldJson from "../seed/hld.json";
+import lldJson from "../seed/lld.json";
+import striverJson from "../seed/striver.json";
+import webdevJson from "../seed/webdev.json";
 import { addDays, toDbDate } from "../lib/dates";
 import { AI_GUIDES, CHEATSHEETS, REFRESHERS, WALKTHROUGHS, guidePath, walkthroughProject, type Guide } from "../lib/guides";
 import { JS_WRITEUPS, STUDY_WRITEUPS, getWriteup, problemPath } from "../lib/problems";
 import { BUILD_KIND, CHEATSHEET_KIND, EXERCISE_KIND, PAPER_KIND, PROBLEM_KIND, READ_KIND, REVISE_KIND, STUDY_KIND } from "../lib/types";
 import { PROGRAM_START } from "../lib/program";
 
-const load = <T>(name: string): T[] => JSON.parse(readFileSync(join(process.cwd(), "seed", `${name}.json`), "utf8"));
+// Static imports, not fs reads: signup builds a workspace at request time, so the files must be bundled
+const SEED_FILES = { ai: aiJson, career: careerJson, dsa: dsaJson, hld: hldJson, lld: lldJson, striver: striverJson, webdev: webdevJson };
+const load = <T>(name: keyof typeof SEED_FILES): T[] => SEED_FILES[name] as unknown as T[];
 const leetcode = (slug: string) => `https://leetcode.com/problems/${slug}/`;
 const youtube = (query: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 
@@ -445,8 +452,11 @@ export function newItemOrders(seeds: Seed[], existing: { key: string; track: str
   return orders;
 }
 
-/** Keys the seed owns: syllabus items. Custom items (custom:) and job applications (app:) are yours. */
-export const isSeedKey = (key: string) => /^(dsa|hld|lld|webdev|ai|career):/.test(key);
+/**
+ * Keys the seed owns: syllabus items. Custom items (custom:), job applications (app:) and the generic
+ * career tasks each account's plan dates for itself (career:generic:, lib/starter.ts) are not.
+ */
+export const isSeedKey = (key: string) => /^(dsa|hld|lld|webdev|ai|career):/.test(key) && !key.startsWith("career:generic:");
 
 /**
  * SEED_SYNC (only before anything is logged): syllabus items in the database that the seed files no

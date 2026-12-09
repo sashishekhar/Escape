@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { ListSkeleton, MissingDb, PageShell } from "@/components/page-shell";
 import { CutButton } from "@/components/progress/cut-button";
 import { NewCycleButton } from "@/components/progress/new-cycle-button";
-import { DownloadIcon } from "lucide-react";
+import { CircleUserRoundIcon, DownloadIcon, LibraryBigIcon } from "lucide-react";
 import { HudLabel, PX_BTN, PixelBar, PixelTitle } from "@/components/retro";
 import { buttonVariants } from "@/components/ui/button";
 import { getProgress, type PatternStat, type TrackProgress } from "@/lib/data";
@@ -30,12 +30,23 @@ const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en
 async function ProgressView() {
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
-  const { db, kind } = await requirePageScope();
+  const { db, kind } = await requirePageScope({ scheduler: true });
   const today = todayIST();
   const { tracks, patterns, totals, calibration, endDate, mocks } = await getProgress(db, today);
 
   return (
     <div className="space-y-10">
+      {/* The phone's tab bar has no room for these */}
+      <nav className="flex flex-wrap gap-2 md:hidden">
+        <Link href="/library" className={cn(buttonVariants(), PX_BTN.secondary)}>
+          <LibraryBigIcon /> Library
+        </Link>
+        {kind === "user" && (
+          <Link href="/account" className={cn(buttonVariants(), PX_BTN.secondary)}>
+            <CircleUserRoundIcon /> Account
+          </Link>
+        )}
+      </nav>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           ["Time played", formatMinutes(totals.minutes)],
@@ -95,8 +106,8 @@ async function ProgressView() {
         </section>
       )}
 
-      {/* Backups are the owner's off-site copy of the live database; a demo has nothing worth keeping */}
-      {kind === "owner" && (
+      {/* Backups are an account's own off-site copy; a demo has nothing worth keeping */}
+      {kind === "user" && (
       <section className="space-y-2">
         <PixelTitle as="h2">▸ Save file</PixelTitle>
         <p className="text-sm text-dim">

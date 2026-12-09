@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { BacklogList } from "@/components/backlog/backlog-list";
 import { ListSkeleton, MissingDb, PageShell } from "@/components/page-shell";
 import { TRACKS, getBacklog } from "@/lib/data";
+import { planFromSetting } from "@/lib/plan";
 import { TRACK_LABEL, type Track } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { requirePageScope } from "@/lib/identity";
@@ -29,13 +30,15 @@ async function Backlog({ params }: { params: PageProps<"/tracks/[track]">["param
   const track = raw as Track;
   await connection();
   if (!process.env.DATABASE_URL) return <MissingDb />;
-  const { db } = await requirePageScope();
-  const items = await getBacklog(db, track);
+  const { db } = await requirePageScope({ scheduler: true });
+  const [items, setting] = await Promise.all([getBacklog(db, track), db.setting.findFirst()]);
+  // The tracks in this user's plan (plus this one, if it was opened directly)
+  const shown = TRACKS.filter((t) => t === track || planFromSetting(setting).tracks.includes(t));
 
   return (
     <div className="space-y-5">
       <nav className="flex flex-wrap gap-2">
-        {TRACKS.map((t) => (
+        {shown.map((t) => (
           <Link
             key={t}
             href={`/tracks/${t}`}

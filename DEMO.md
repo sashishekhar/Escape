@@ -12,7 +12,7 @@ Visitors open `/demo`, press **Try the live demo** and get their own temporary c
 | **Composite foreign keys** | An attempt or review can't point at an item in another workspace (`Attempt(itemId, workspaceId) → Item(id, workspaceId)`). |
 | **Guards** | `lib/scope-guard.test.ts` fails if code imports the raw Prisma client outside a short allowlist, or if an action or data page skips the identity check. Demo operations also refuse to run on a database that contains the `owner` workspace. |
 
-**Identity.** A valid owner session wins over a demo cookie; a demo cookie never authenticates as the owner. Starting a demo is refused while you're logged in (use a private window to preview it). Logging in clears any demo cookie in that browser.
+**Identity.** A signed-in account wins over a demo cookie; a demo cookie never authenticates as an account. Starting a demo is refused while you're logged in (use a private window to preview it). Logging in clears any demo cookie in that browser.
 
 **Session.** The cookie `escape_demo` holds a 256-bit random token (HttpOnly, Secure in production, SameSite=Lax, Max-Age = lifetime). The database stores only its SHA-256. A second cookie, `escape_demo_ns`, holds a random, non-secret id that keeps this demo's localStorage (offline outbox, timers, mock in progress) apart from the owner's. Demo pages are never stored in the offline page cache.
 
@@ -20,7 +20,7 @@ Visitors open `/demo`, press **Try the live demo** and get their own temporary c
 
 ## What a demo contains
 
-The public syllabus from `seed/*.json`, without the owner's material: no career-plan tasks and no walkthroughs of the owner's projects. Walkthrough pages also redirect for demo visitors. On top of that, fictional progress: the program started 20 days ago, a few items per track are done with made-up notes, spaced reviews are due, and there are three job applications at fictional companies. Nothing is copied from the live database. Building it is pure (`lib/demo/starter.ts`).
+The same generic syllabus every new account gets (`lib/starter.ts`): no owner career plan and no walkthroughs of the owner's projects. Walkthrough pages also redirect for demo visitors. On top of that, fictional progress: the program started 20 days ago, a few items per track are done with made-up notes, spaced reviews are due, and there are three job applications at fictional companies. Nothing is copied from the live database. Building it is pure (`lib/demo/starter.ts`).
 
 ## Limits
 
